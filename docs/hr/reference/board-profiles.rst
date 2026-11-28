@@ -59,12 +59,15 @@ route. Ove su vrijednosti release baseline, a ne trajni optimum.
    za predviđeni FPGA. Trenutačni ECP5 helper koristi ``--85k --speed 6``. Vidi `Hazard3-Doom #21 <https://github.com/ulx3s/Hazard3-Doom/issues/21>`_ i
    `Hazard3 #10 <https://github.com/ulx3s/Hazard3/issues/10>`_.
 
-Trenutačni ECP5 profili koriste ``--85k --speed 6 --package CABGA381``
-za ULX3S 85F, ``--12k --speed 6 --package CABGA381`` za ULX3S 12F te
-``--um-85k --speed 8 --package CABGA381`` za ULX4M-LD.
-Lokalne zamjene su ``ECP5_PNR_SPEED_GRADE`` i ``ECP5_PNR_PACKAGE``.
-HDMI izlaz je 640x480 (85F) ili 1024x600 (12F/ULX4M-LD); interni
-framebuffer je zasebna postavka. Vidi :doc:`timing-sweeps`.
+Zadani ECP5 čipovi su ``LFE5U-85F-6`` (ULX3S-85F), ``LFE5U-12F-6``
+(ULX3S-12F), ``LFE5U-45F-6`` (kompaktni ULX3S-45F sweep) i
+``LFE5UM-85F-8`` (ULX4M-LD). Oba 85F profila prihvaćaju 85F varijante
+LFE5U, LFE5UM i LFE5UM5G podržanih brzinskih razreda. Ugrađeni čip odaberite
+lokalno kroz ``ECP5_PNR_DEVICE`` ili u CI-u kroz ``ecp5_fpga_part``,
+neovisno o pločici i taktovima. Zadano kućište je ``CABGA381``. Fizička
+kompatibilnost i hardverska kvalifikacija zasebne su provjere. HDMI je 640x480
+za ULX3S-85F, 1024x600 za 12F/45F/ULX4M-LD. Vidi :doc:`timing-sweeps`
+za sve opcije i zajedničko otkrivanje taktova.
 
 Trenutačna FPGA provjera
 ------------------------

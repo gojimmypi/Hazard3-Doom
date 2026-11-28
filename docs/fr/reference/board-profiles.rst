@@ -62,12 +62,15 @@ optima permanents.
    `Hazard3-Doom #21 <https://github.com/ulx3s/Hazard3-Doom/issues/21>`_ et
    `Hazard3 #10 <https://github.com/ulx3s/Hazard3/issues/10>`_.
 
-Les profils ECP5 actuels utilisent ``--85k --speed 6 --package CABGA381``
-pour ULX3S 85F, ``--12k --speed 6 --package CABGA381`` pour ULX3S 12F
-et ``--um-85k --speed 8 --package CABGA381`` pour ULX4M-LD.
-Les overrides locaux sont ``ECP5_PNR_SPEED_GRADE`` et ``ECP5_PNR_PACKAGE``.
-La sortie HDMI est 640x480 (85F) ou 1024x600 (12F/ULX4M-LD) ; les modes
-internes du framebuffer sont indépendants. Voir :doc:`timing-sweeps`.
+Les FPGA ECP5 par défaut sont ``LFE5U-85F-6`` (ULX3S-85F), ``LFE5U-12F-6``
+(ULX3S-12F), ``LFE5U-45F-6`` (sweep compact ULX3S-45F) et
+``LFE5UM-85F-8`` (ULX4M-LD). Les deux profils 85F acceptent les variantes
+85F LFE5U, LFE5UM et LFE5UM5G aux grades pris en charge. Sélectionnez la
+puce installée via ``ECP5_PNR_DEVICE`` en local ou ``ecp5_fpga_part`` dans CI,
+indépendamment de la carte et des horloges. Boîtier par défaut : ``CABGA381``.
+Compatibilité physique et qualification matérielle restent distinctes.
+HDMI : 640x480 pour ULX3S-85F, 1024x600 pour 12F/45F/ULX4M-LD.
+Voir :doc:`timing-sweeps` pour les options et la découverte d’horloges commune.
 
 Validation FPGA actuelle
 ------------------------

@@ -174,6 +174,19 @@ The compatibility command below initializes only DoomGeneric:
 Normal builds use the pinned DoomGeneric fork. Development builds may use local
 DoomGeneric changes by setting `HAZARD3_DOOM_ALLOW_DIRTY_DOOMGENERIC=1`.
 
+### FPGA configuration and timing sweeps
+
+Board profiles, FPGA device selection and clock configurations
+are independent settings. Always select the exact FPGA part
+installed on the board.
+
+For available options, defaults and examples, see:
+
+- [Scripts README](./scripts/README.md)
+- [Board profiles](./docs/reference/board-profiles.rst)
+- [Timing and seed sweeps](./docs/reference/timing-sweeps.rst)
+- [SERV bootloader sweeps](./docs/bootloader-sweep.md)
+
 ## Board profiles
 
 | Board       | Memory profile                  | System clock | External-memory clock/profile |

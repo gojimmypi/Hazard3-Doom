@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 106
 
-Total bytes: 935495
+Total bytes: 954274
 
 ## Verification
 
@@ -27,7 +27,7 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 47350 | `a9a8e0de075b6beff2f6890eb0098c7f879f047e9d0d392d434e13904e337037` | REVIEW | Markdown documentation |
+| `README.md` | 54873 | `5077d4e4e8d5bec03b001e02474bd8ce1d941a9842a3fdb3206f2ab2c79726d2` | REVIEW | Markdown documentation |
 | `apply-doom-noncombat.py` | 6775 | `3a8062684727b572d903c3a53ef729d64438b6f3c2bdfdd5c426bfe5bec08658` | REVIEW | File |
 | `build-coremark.sh` | 7696 | `bf3456ab3951439cde96e6301f961526893f80e51e02ca5d19f0de933008e2f6` | REVIEW | Shell script |
 | `build-doom-noncombat.sh` | 5708 | `1a904b485825762b1502ede99245f64db1121e3d8a3d2fee944fad9a08218b23` | REVIEW | Shell script |
@@ -108,7 +108,7 @@ should be identified before a public release.
 | `start-openocd.bat` | 8333 | `da858356e9981d5b44447ea17b0f276bc0823848acdf20440c4a19f577b95e21` | REVIEW | File |
 | `start-openocd.sh` | 10021 | `2d08c7ec39d6724f1e28976a09d9d119ad97797a426ba6cc1d85c697f2f3125a` | REVIEW | Shell script |
 | `summarize-ecp5-sweep.py` | 21178 | `d02edbffadcb8777cc9bcfaf1096b3b254424d170074885793a13f0ac378c257` | REVIEW | File |
-| `sweep-ecp5-clocks.py` | 10380 | `c46aaffe566210ce0a202c9e1edaab81859e09424d7a0f21cf03e64150d6a641` | REVIEW | File |
+| `sweep-ecp5-clocks.py` | 13537 | `ce66a0bf04d1358d081b4f25a984e08e0a9c7b5a4266d16a47e7311773416c42` | REVIEW | File |
 | `sweep-ecp5-common.sh` | 20742 | `0c27aad108f8a3b005416fd7aa73cd8fb5ee8eff10c69327f6e5fd33338086aa` | REVIEW | Shell script |
 | `sweep-ecp5.sh` | 5034 | `92c47513d74441beb816e863c80da6b6681cfbb648dd9a19c85041066dc02ab1` | REVIEW | Shell script |
 | `sweep-peek-ulx3s-12f-best-peek.sh` | 1898 | `fc15e3672a893cc2abe7e292956a4d84437521b286d83224a764cdabf1e6d73e` | REVIEW | Shell script |
@@ -126,7 +126,7 @@ should be identified before a public release.
 | `sweep.sh` | 980 | `0ea3290a5ef9f6fe7a386d46add42cf7bb0e217023beb2b79713a463aa92f9d6` | REVIEW | Shell script |
 | `test-readthedocs.sh` | 11128 | `cb4c49cf3e3065fdc851d66c193b23966d615c10721cdb889e7ae4cdd0d70f4b` | REVIEW | Shell script |
 | `test-scripts.sh` | 29142 | `6f77c040770f0b1e7bacff383204ace1315a5497b389afece201a582313b170a` | REVIEW | Shell script |
-| `test-sweep-ecp5-clocks.py` | 12332 | `0369ba704d3614b8282c1c51d52093cd6a70494c624dc9e654b914a2fc37ecc5` | REVIEW | File |
+| `test-sweep-ecp5-clocks.py` | 20431 | `ba68ea2aac4f08cae1bb8c49e041d1149ef9272a9f96512a1c994a54132e0df9` | REVIEW | File |
 | `test-sweep-reporting.py` | 13978 | `3f1023f8130edd09dd1c593c5b79def48f05ce99e9e059034373d64398e79b30` | REVIEW | File |
 | `test-ulx5m-gs-bootloader-toolchain.py` | 4655 | `aae8647d29f774b4f96a966c1ad18f83d6f17c02e14c4cdb76e1ad98e8fed7e6` | REVIEW | File |
 | `test-ulx5m-serv-hardware.ps1` | 3240 | `eb028cda2d499010ce857758ee7353a3eb03e14204574e527fb7e5ad2b14846b` | REVIEW | File |

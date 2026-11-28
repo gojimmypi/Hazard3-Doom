@@ -241,8 +241,9 @@ Actions use the same routing code.
 Supported routed targets:
 
 ```text
-ulx3s-85f
 ulx3s-12f
+ulx3s-45f
+ulx3s-85f
 ulx4m-ld-85f
 ulx5m-gs
 ```
@@ -288,7 +289,9 @@ All routed targets accept explicit seeds, comma-separated seeds, ranges such as
 space. `SWEEP_JOBS` controls local concurrency. Each target writes
 `metadata.txt`, per-seed result CSV files, and an aggregate results CSV. A
 sweep with zero timing-passing seeds exits nonzero, but retains all results.
-The ULX3S and ULX5M-GS retain timing-passing routed bitstreams locally. ULX4M-LD
+All ECP5 targets pack timing-passing routes locally by default;
+`SWEEP_PACK_BITSTREAMS=0` disables packing. ULX5M-GS retains its existing
+packing behavior. ULX4M-LD
 results are under `build/ulx4m-ld-seed-sweep/<clock>-<cpu><tuning>/`; ULX5M-GS
 results are under `build/ulx5m-gs-seed-sweep-beta<value>/`.
 
@@ -304,6 +307,7 @@ SWEEP_ROUTE_TIMEOUT_SECONDS=900 \
 ```
 
 The GitHub seed-sweep workflow also applies a 7600-second whole-seed watchdog
+for ECP5 and a 600-second watchdog for GateMate (540-second route timeout)
 around each `sweep-ecp5.sh` invocation. This is a second safety net for hangs
 outside nextpnr itself; the normal nextpnr timeout should fire first.
 
@@ -343,6 +347,10 @@ must use exactly the same synthesized JSON.
 Run a new routed sweep whenever the FPGA netlist changes materially. A seed that
 was optimal for an earlier design is not expected to remain optimal after EBR,
 clock, cache, framebuffer, or other placement-sensitive changes.
+
+For the complete workflow input reference, see [ECP5 experimental sweep options](#ecp5-experimental-sweep-options) below and the [timing sweep documentation](../docs/reference/timing-sweeps.rst).
+The separate ULX5M-GS SERV bootloader workflow and its nine inputs are documented
+in [Bootloader timing sweep](../docs/bootloader-sweep.md).
 
 ## Submodule, Fork, and Source Status
 
@@ -416,6 +424,25 @@ map, linker placement, and loader protocol must match the FPGA configuration.
 - `git-exe.sh` - Sets the Git executable bit for one tracked file and prints the resulting index entry.
 - `check-nettype.sh` - Checks Git-tracked project RTL in `src/` and `tests/` for consistent `default_nettype` handling; vendored bootloader and submodule sources are excluded.
 - `generate-ecp5-seed-matrix.py` - Generates grouped seed jobs for the ECP5 sweep workflow without embedding Python in workflow YAML.
+- `test-fpga-regression.sh` - Unified FPGA regression entry point. Reuses the existing script tests, records Git and toolchain provenance, optionally prepares actual netlists and routes representative seeds, and builds documentation on request. The runner's own mock-based tests are in `test-fpga-regression.py`.
+
+From the repository root in Ubuntu/WSL Bash:
+
+```bash
+./scripts/test-fpga-regression.sh
+./scripts/test-fpga-regression.sh --synthesis
+./scripts/test-fpga-regression.sh --route
+./scripts/test-fpga-regression.sh --full
+./scripts/test-fpga-regression.sh --docs
+./scripts/test-fpga-regression.sh --route --require-timing-pass
+```
+
+The default mode includes the existing `test-scripts.sh` checks, runner self-tests, Git whitespace checks, and `actionlint` when installed (otherwise a warning). `--synthesis` prepares the five board targets using the canonical sweep dispatcher, including ECP5 clock discovery. `--route` adds one representative seed per target; `--full` adds alternate ECP5 parts, physical clock profiles, VexRiscv LiteDRAM, and all three documentation languages. A valid timing FAIL is a warning unless `--require-timing-pass` is specified; missing clocks, malformed results, timeouts, packing errors, and other failed required checks are failures. The ECP5 routing mode packs even timing-failing routes for diagnostic purposes; these images are not qualified for programming. GateMate retains its existing PASS-only packing behavior. No hardware is programmed.
+
+The manual GitHub Actions workflow **FPGA regression checks** (`.github/workflows/fpga-regression.yml`) calls the same runner. Select `fast`, `synthesis`, `route`, or `full`, the OSS CAD Suite release (default `2026-07-20`), optional documentation, and optional strict timing (`route`/`full` only). Fast mode does not install FPGA tools. Extended modes use one OSS CAD Suite release and the pinned xPack RISC-V GCC. ULX4M and ULX5M monitor preloads are rebuilt to match each tested clock and memory profile before synthesis. The workflow publishes the summary and retains logs for 14 days, including on ordinary failures. The 300-minute regression watchdog bounds serial runs; a timeout is a failure and partial results may be available. A new manual workflow must exist on the repository's default branch to be dispatchable.
+
+Each execution retains individual logs, copied route CSVs and available metadata, and a `summary.tsv` in `build/fpga-regression/run.*`. A required failure returns exit code 1; invalid options return 2. Normal sweep artifacts are reused or overwritten in the existing build directories, so do not run other builds concurrently. Prepare honors normal Makefile dependency tracking and may reuse existing netlists. For toolchain comparisons, select one OSS CAD Suite on PATH and use separate clean checkouts/build directories for each version. The runner does not change Git staging, install toolchains, or dispatch GitHub Actions. Documentation builds may create or update the existing local Sphinx environment.
+
 - `test-scripts.sh` - Runs syntax, lint, and safe smoke checks across the top-level Bash, Python, PowerShell, Windows command, and GDB script files. Add `--integration` to execute complete board builds and routed two-seed samples for every ECP5 target. Integration logs and isolated software products are written below `build/script-tests/`; normal FPGA and sweep products remain below `build/`. Hardware programming, UART/GDB sessions, intentionally mutating checkout operations, and destructive cleanup are excluded. The runner verifies that tracked repository and submodule state is unchanged.
 
 Fast validation and the longer integration sample are separate:
@@ -695,8 +722,8 @@ with `iverilog -g2012 -DSIM -DHAS_REGISTERED_READ_HITS`, the cache RTL,
 
 ## ECP5 experimental sweep options
 
-Local ECP5 sweeps and the `FPGA seed sweep` workflow accept the same
-settings. Unset settings retain the established board defaults:
+Local ECP5 sweeps and the `FPGA seed sweep` workflow share the same
+board profiles; CI exposes a deliberately smaller set of routing controls. Unset settings retain the established board defaults:
 
 | Board | Device | Speed | Package | System / video / TMDS (MHz) |
 | --- | --- | --- | --- | --- |
@@ -705,7 +732,7 @@ settings. Unset settings retain the established board defaults:
 | ULX3S 45F (compact) | `--45k` | 6 | CABGA381 | 40 / 50 / 250 |
 | ULX4M-LD 85F | `--um-85k` | 8 | CABGA381 | 40 / 50 / 250 |
 
-By default, the ULX3S 12F uses `LFE5U-12F-6`, the ULX3S 85F uses
+By default, the ULX3S 12F uses `LFE5U-12F-6`, the ULX3S 45F uses `LFE5U-45F-6`, the ULX3S 85F uses
 `LFE5U-85F-6`, and ULX4M-LD uses `LFE5UM-85F-8`. These are **board
 baselines**; the chip fitted to an individual unit may differ.
 
@@ -730,8 +757,12 @@ Set `ECP5_PNR_DEVICE` to the exact device family/capacity/speed, such as
 `LFE5UM5G-85F-8`, for local builds and sweeps. GitHub Actions offers the
 same choice as the single `ecp5_fpga_part` dropdown. The selection changes
 nextpnr's device/timing model **and** ecppack's JTAG IDCODE. It does not
-change the RTL, physical clock, or the installed chip. Do not use a faster
-chip model to qualify a slower chip's bitstream.
+change the RTL, physical clock, or the installed chip. Both 85F board profiles
+accept LFE5U-85F and LFE5UM-85F at grades 6/7/8, and LFE5UM5G-85F at grade 8.
+For example, use `ECP5_PNR_DEVICE=LFE5U-85F-6` on ULX4M-LD or
+`ECP5_PNR_DEVICE=LFE5UM-85F-8` on ULX3S-85F if that exact part is installed.
+These selections do not establish physical compatibility or hardware
+qualification. Do not use a faster chip model to qualify a slower chip's bitstream.
 
 `ECP5_PNR_SPEED_GRADE=6|7|8` remains available for local, same-family
 speed-only experiments. Omit `ECP5_PNR_DEVICE` when using this override;
@@ -747,23 +778,25 @@ bitstream packaging and CSV reporting. Board-specific synthesis and validation
 remain explicit: the 12F keeps its fixed 40 MHz PLL, memory profile and 32-EBR
 limit; the 85F keeps its selectable clock, cache/SRAM synthesis stamps, and
 physical clock PASS checks. Changing `ECP5_PNR_DEVICE` selects the actual chip,
-not a different board configuration. ULX4M-LD is unchanged by this refactor.
+not a different board configuration. The ULX4M-LD sweep shares the same clock discovery helper.
 
 For the **physical** ULX3S 85F or ULX4M system clock, use
 `HAZARD3_ULX3S_85F_SYS_CLK_MHZ` (25, 40, 50) or
 `HAZARD3_ULX4M_SYS_CLK_MHZ` (25, 40, 50). These options control the
-existing supported RTL clock profiles. ULX3S 12F remains fixed at 40 MHz.
+existing supported RTL clock profiles. ULX3S 12F and 45F remain fixed at 40 MHz.
 
 `SWEEP_SYS_TARGET_MHZ`, `SWEEP_VIDEO_TARGET_MHZ`, and
 `SWEEP_TMDS_TARGET_MHZ` accept decimal MHz for Fmax qualification and reporting.
 ULX4M also accepts `SWEEP_LITEDRAM_TARGET_MHZ` and
-`SWEEP_INIT_TARGET_MHZ` (defaults 60.01 and 25.00). Matching workflow
-inputs have lower-case names. None of these overrides changes the physical
+`SWEEP_INIT_TARGET_MHZ` (defaults 60.01 and 25.00). The similarly named CI `sweep_*_target_mhz` inputs are independent diagnostic thresholds, not local qualification overrides. None of these overrides changes the physical
 PLL frequencies or nextpnr constraints.
 
-**ECP5 routed sweeps:** the clock discovery helper identifies the oscillator and
-PLL/divider outputs in the frozen Yosys netlist, prints all aliases, and matches
-exact nextpnr clock names in the final routed timing report. Each reported
+**ECP5 routed sweeps:** all ECP5 profiles use the same clock discovery helper.
+It identifies the oscillator and PLL outputs by their hardware divider/feedback
+parameters and connected signal bits in the frozen Yosys netlist, not by
+flattened instance names or the FPGA part. Designs with LiteDRAM additionally
+check its PLL and edge-clock divider path. The helper prints all aliases and
+matches exact nextpnr clock names in the final routed timing report. Each reported
 constraint must match the physical board clock (within 0.01 MHz to account for
 nextpnr rounding). The ULX4M physical LiteDRAM clock is nominally 60 MHz; the
 existing 60.01 MHz Fmax qualification threshold remains in force. A missing,
@@ -821,10 +854,52 @@ from the current run when available. If none is available, history starts
 over. Same-board/ref workflow concurrency serializes normal runs.
 Compare identical design revisions, physical profiles, device and seed ranges
 when attributing changes to the toolchain. Download the history CSV periodically
-for permanent archival. The monthly dispatch uses the configured `SEEDS_PER_JOB`
+for permanent archival. The monthly workflow targets `develop` on the first of each month at 08:23 UTC,
+resolves the latest OSS CAD Suite, and dispatches all five targets for seeds
+1–260, four parallel jobs per board, `retain_bitstreams=false`, and
+`breadcrumb=monthly`. Dispatcher success means launches succeeded, not that
+child sweeps passed. The separate SERV bootloader workflow is not scheduled.
+The monthly dispatch uses the configured `SEEDS_PER_JOB`
 value for every board (default 2), including ULX3S-45F. The first ECP5 seed
 is routed separately as preflight; subsequent groups use the configured size.
 The dispatcher prints the group size for each target.
+
+### GitHub Actions input reference
+
+The current `.github/workflows/ulx4m-ld-seed-sweep.yml` defines these 25 inputs.
+`—` denotes an empty default or free input. See [Timing and Seed Sweeps](../docs/reference/timing-sweeps.rst) for semantics and compatibility rules.
+
+| Input | Default | Choices |
+| --- | --- | --- |
+| `breadcrumb` | — | — |
+| `target` | `ulx3s-85f` | `ulx3s-12f`, `ulx3s-45f`, `ulx3s-85f`, `ulx4m-ld-85f`, `ulx5m-gs` |
+| `ecp5_fpga_part` | `board-default` | `board-default`, `LFE5U-12F-6`, `LFE5U-12F-7`, `LFE5U-12F-8`, `LFE5U-45F-6`, `LFE5U-45F-7`, `LFE5U-45F-8`, `LFE5U-85F-6`, `LFE5U-85F-7`, `LFE5U-85F-8`, `LFE5UM-85F-6`, `LFE5UM-85F-7`, `LFE5UM-85F-8`, `LFE5UM5G-85F-8` |
+| `seed_first` | `1` | — |
+| `seed_last` | `50` | — |
+| `max_parallel` | `20` | `4`, `8`, `12`, `20` |
+| `seeds_per_job` | `2` | `1`, `2`, `3`, `4`, `5`, `9` |
+| `retain_bitstreams` | `false` | `false`, `true` |
+| `ulx3s_85f_sys_clk_mhz` | `25` | `25`, `40`, `50` |
+| `ulx3s_85f_50mhz_best_config` | `false` | `false`, `true` |
+| `hdmi_output_resolution` | `board-default` | `board-default`, `640x480`, `1024x600` |
+| `ulx3s_85f_extended_modes` | `0` | `1`, `0` |
+| `ulx3s_12f_memory_profile` | `32m` | `32m`, `64m` |
+| `ulx4m_sys_clk_mhz` | `40` | `25`, `40`, `50` |
+| `ulx4m_litedram_cpu` | `serv` | `serv`, `vexrisc` |
+| `ulx4m_heap_timingweight` | `30` | `10`, `20`, `30`, `40` |
+| `ulx5m_sys_clk_mhz` | `12` | `12`, `20`, `25` |
+| `ulx5m_heap_beta` | `0.6` | `0.4`, `0.5`, `0.6`, `0.7`, `0.8` |
+| `sweep_sys_target_mhz` | `board-default` | `board-default`, `12.00`, `20.00`, `25.00`, `40.00`, `50.00`, `55.00`, `60.00` |
+| `sweep_video_target_mhz` | `board-default` | `board-default`, `25.00`, `30.00`, `50.00`, `60.00` |
+| `sweep_tmds_target_mhz` | `board-default` | `board-default`, `125.00`, `150.00`, `200.00`, `250.00`, `300.00` |
+| `sweep_litedram_target_mhz` | `60.01` | `60.01` |
+| `sweep_init_target_mhz` | `25.00` | `25.00` |
+| `placer` | `heap` | `heap`, `sa` |
+| `oss_cad_suite_version` | `2026-07-20` | — |
+
+ECP5 reserves the first seed for preflight; at most 256 remaining groups
+are permitted. GateMate uses at most 256 groups without preflight.
+The same selected OSS CAD Suite release is used for synthesis and routing.
 
 Examples (experimental device selection; physical clocks unchanged):
 

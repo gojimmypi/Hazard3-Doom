@@ -62,13 +62,15 @@ configuration baselines, not timing guarantees.
    `Hazard3-Doom issue #21 <https://github.com/ulx3s/Hazard3-Doom/issues/21>`_ and
    `Hazard3 issue #10 <https://github.com/ulx3s/Hazard3/issues/10>`_.
 
-Current ECP5 profiles use ``--85k --speed 6 --package CABGA381`` for
-ULX3S 85F, ``--12k --speed 6 --package CABGA381`` for ULX3S 12F, and
-``--um-85k --speed 8 --package CABGA381`` for ULX4M-LD. Local builds
-and sweeps share ``ECP5_PNR_SPEED_GRADE`` / ``ECP5_PNR_PACKAGE`` overrides.
-HDMI output is fixed per board (640x480 for 85F; 1024x600 for 12F and
-ULX4M-LD); framebuffer modes are a separate setting. See
-:doc:`timing-sweeps` for choices and validation rules.
+Default ECP5 parts are ``LFE5U-85F-6`` (ULX3S-85F), ``LFE5U-12F-6``
+(ULX3S-12F), ``LFE5U-45F-6`` (compact ULX3S-45F sweep) and
+``LFE5UM-85F-8`` (ULX4M-LD). Both 85F profiles accept LFE5U, LFE5UM and
+LFE5UM5G 85F variants at supported grades. Set ``ECP5_PNR_DEVICE`` locally
+or ``ecp5_fpga_part`` in CI to the installed part, independently of board and
+clock configuration. Default package is ``CABGA381``. Physical compatibility
+and hardware qualification are separate. HDMI is 640x480 for ULX3S-85F and
+1024x600 for 12F/45F/ULX4M-LD. See :doc:`timing-sweeps` for the full options,
+shared clock discovery and validation rules.
 
 Current FPGA validation
 -----------------------

@@ -71,7 +71,7 @@ Current nominal timing requirements are:
      - 25 MHz
      - 125 MHz
      - n/a
-   * - ULX3S 12F
+   * - ULX3S 12F / 45F
      - 40 MHz
      - n/a
      - 50 MHz
@@ -153,36 +153,26 @@ frozen-netlist comparison and requires a new synthesis followed by a new sweep.
 Retaining an ULX4M-LD hardware-test bitstream
 ---------------------------------------------
 
-The ULX4M-LD sweep normally records timing logs/results and does not need to
-pack every exploratory route. When a seed is worth taking to hardware, retain a
-nextpnr text configuration explicitly. For the qualified seed-2 experiment:
+To retain a timing-passing ULX4M-LD bitstream, enable packing in the same
+route invocation. Run from Ubuntu/WSL Bash with the exact installed FPGA
+selected and a matching frozen netlist. Example using the historical seed-2
+route settings (not a new hardware qualification):
 
 .. code-block:: bash
 
    SWEEP_SKIP_SYNTH=1 \
+   SWEEP_PACK_BITSTREAMS=1 \
    SWEEP_JOBS=1 \
    SWEEP_ROUTE_TIMEOUT_SECONDS=1200 \
    SWEEP_NEXTPNR_HEAP_TIMINGWEIGHT=30 \
    SWEEP_NEXTPNR_HEAP_CRITEXP=3 \
    SWEEP_NEXTPNR_TMG_RIPUP=1 \
-   SWEEP_NEXTPNR_EXTRA_ARGS="--textcfg build/ulx4m-ld-test/fpga_ulx4m_ld-seed2.config" \
        ./scripts/sweep-ecp5.sh ulx4m-ld-85f 2
 
-Then pack that **already routed** configuration without rerunning nextpnr:
-
-.. code-block:: bash
-
-   ecppack \
-       --compress \
-       --svf build/ulx4m-ld-test/fpga_ulx4m_ld-seed2.svf \
-       --idcode 0x01113043 \
-       build/ulx4m-ld-test/fpga_ulx4m_ld-seed2.config \
-       build/ulx4m-ld-test/fpga_ulx4m_ld-seed2.bit
-
-Do not use a convenience bitstream script that silently invokes nextpnr again
-with different/default placer settings; that would create a different route
-from the timing result being qualified. Verify the netlist hash, route settings,
-seed, and final bitstream SHA256 before hardware testing.
+The sweep packs the same routed configuration using the selected FPGA IDCODE.
+Do not reroute with different settings merely to generate a bitstream. Verify
+the netlist hash, routing settings, seed and bitstream SHA256 before hardware
+testing. In CI, set ``retain_bitstreams=true``.
 
 Local sweep workflow
 --------------------
@@ -195,6 +185,7 @@ provide convenient direct entry points:
    ./scripts/sweep-ecp5.sh --list-targets
    ./scripts/sweep-ulx3s-85f.sh 1-32
    ./scripts/sweep-ulx3s-12f.sh 1-32
+   ./scripts/sweep-ulx3s-45f.sh 1-32
    ./scripts/sweep-ulx4m-ld.sh 1-32
 
 Local parallelism is controlled with ``SWEEP_JOBS``. For example:
@@ -226,7 +217,7 @@ GitHub Actions sweep
 
 The repository workflow is currently
 ``.github/workflows/ulx4m-ld-seed-sweep.yml``. Its displayed name is
-``FPGA seed sweep`` and its target selector supports ULX3S 85F, ULX3S 12F,
+``FPGA seed sweep`` and its target selector supports ULX3S 85F, ULX3S 12F, ULX3S 45F,
 ULX4M-LD 85F, and headless ULX5M-GS.
 
 The workflow is manually started with ``workflow_dispatch``. It deliberately
@@ -240,186 +231,230 @@ not used to cancel a sweep that is already collecting results.
 Configurable clock targets, ECP5 device and HDMI output
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The GitHub Actions choices and equivalent local environment variables are
-listed below. ``board-default`` is a visible dropdown choice, not a blank
-field. The workflow resolves it to a numeric value before invoking the script.
+Board, device and physical clocks are independent settings. The defaults below
+are design baselines, not proof of hardware compatibility or timing closure.
+All ECP5 workflow targets use ``CABGA381``. System clock choices are in MHz.
 
-.. list-table:: Board-specific defaults
+.. list-table::
    :header-rows: 1
-   :widths: 21 12 15 16 16 20
 
    * - Target
-     - nextpnr speed
+     - Default part
      - System MHz
-     - Video MHz
+     - Pixel MHz
      - TMDS MHz
-     - HDMI output raster
+     - Raster
    * - ``ulx3s-85f``
-     - 6
-     - 25 (40/50 experimental)
-     - 25.00
-     - 125.00
+     - ``LFE5U-85F-6``
+     - ``25 (25/40/50)``
+     - ``25``
+     - ``125``
      - ``640x480``
    * - ``ulx3s-12f``
-     - 6
-     - 40
-     - 50.00
-     - 250.00
+     - ``LFE5U-12F-6``
+     - ``40``
+     - ``50``
+     - ``250``
+     - ``1024x600``
+   * - ``ulx3s-45f``
+     - ``LFE5U-45F-6``
+     - ``40``
+     - ``50``
+     - ``250``
      - ``1024x600``
    * - ``ulx4m-ld-85f``
-     - 8
-     - 40
-     - 50.00
-     - 250.00
+     - ``LFE5UM-85F-8``
+     - ``40 (25/40/50)``
+     - ``50``
+     - ``250``
      - ``1024x600``
    * - ``ulx5m-gs``
-     - n/a (GateMate)
-     - 12 (20/25 selectable)
-     - n/a
-     - n/a
-     - headless
+     - ``GateMate``
+     - ``12 (12/20/25)``
+     - ``—``
+     - ``—``
+     - ``headless``
 
-All ECP5 entries use ``CABGA381``. The ULX4M-LD report also lists
-``SWEEP_LITEDRAM_TARGET_MHZ=60.01`` and ``SWEEP_INIT_TARGET_MHZ=25.00``.
+The device resolver accepts LFE5U-85F and LFE5UM-85F at grades 6/7/8,
+and LFE5UM5G-85F at grade 8, for either 85F board profile. ULX3S-12F
+also accepts LFE5U-45F; ULX3S-85F permits LFE5U-45F experiments subject to
+resource checks. The dedicated ULX3S-45F compact profile accepts LFE5U-45F
+at grades 6/7/8. It is a sweep target, not a hardware-qualified production
+Doom build. Select the exact installed chip; do not program a mismatched
+bitstream. Family and package migration require physical compatibility checks.
+The part selects the nextpnr timing model and ecppack IDCODE, not the clocks.
 
-``ecp5_speed_grade`` offers ``board-default``, ``6``, ``7``, and ``8``;
-``ecp5_package`` currently offers only ``CABGA381``. The system target
-choices are ``board-default``, ``12.00``, ``20.00``, ``25.00``, ``40.00``,
-and ``50.00``. Video choices are ``board-default``, ``25.00``, ``50.00``;
-TMDS choices are ``board-default``, ``125.00``, ``250.00``. LiteDRAM
-and initialization target choices are ``60.01`` and ``25.00`` respectively.
-These choices are global to the workflow; not every combination is meaningful
-for every board.
+All ECP5 designs share clock discovery using PLL divider/feedback parameters,
+output ports and connected netlist bits, independent of flattened instance
+names and device family. The final nextpnr report must contain every required
+clock and its correct physical constraint (0.01 MHz rounding tolerance).
+Equal-frequency domains are not interchangeable. Missing, ambiguous or
+incorrectly constrained clocks are errors, not ordinary timing misses.
+ULX4M additionally requires a physical 60 MHz LiteDRAM user clock (minimum
+Fmax 60.01 MHz) and a 25 MHz initialization clock.
 
-**Important:** ``SWEEP_SYS_TARGET_MHZ``, ``SWEEP_VIDEO_TARGET_MHZ``,
-``SWEEP_TMDS_TARGET_MHZ``, ``SWEEP_LITEDRAM_TARGET_MHZ``, and
-``SWEEP_INIT_TARGET_MHZ`` change **reported** targets and metadata only.
-They do not adjust PLLs, physical clocks, LPF/SDC timing constraints, or
-nextpnr PASS/FAIL. Set actual ULX3S 85F system-clock experiments using
-``HAZARD3_ULX3S_85F_SYS_CLK_MHZ=25|40|50`` and ULX4M-LD experiments
-using ``HAZARD3_ULX4M_SYS_CLK_MHZ=25|40|50``. Likewise, the nextpnr
-speed override models a different timing grade; it cannot change the
-physical FPGA speed grade or certify an unqualified build.
+In CI, experimental ``sweep_*_target_mhz`` inputs are diagnostic only;
+``board-default`` uses the baseline Fmax. Locally, ``SWEEP_*_TARGET_MHZ``
+may raise qualification requirements but cannot lower the board floor.
+Neither changes PLLs or LPF/SDC constraints. The local physical system clock
+controls are ``HAZARD3_ULX3S_85F_SYS_CLK_MHZ``, ``HAZARD3_ULX4M_SYS_CLK_MHZ``
+and ``ULX5M_SYS_CLK_MHZ``. ``SWEEP_HDMI_OUTPUT_RESOLUTION`` only validates the
+implemented raster; extended framebuffer modes are separate.
 
-The HDMI dropdown ``hdmi_output_resolution`` offers ``board-default``,
-``640x480``, and ``1024x600``. ``SWEEP_HDMI_OUTPUT_RESOLUTION`` provides
-the local equivalent. The current sweep implementations support 640x480
-only on ULX3S 85F, 1024x600 on ULX3S 12F and ULX4M-LD, and no HDMI on
-ULX5M-GS. An incompatible selection is rejected; the control does not
-synthesize a new raster or modify the framebuffer. The separate
-``ulx3s_85f_extended_modes`` (``HAZARD3_HDMI_EXTENDED_MODES``) controls
-optional **internal** framebuffer modes (default ``0``), not output timing.
+Local device selection uses ``ECP5_PNR_DEVICE`` (preferred). The legacy
+``ECP5_PNR_SPEED_GRADE`` override is same-family only; omit the device or
+ensure both agree. ``ECP5_PNR_PACKAGE`` defaults to ``CABGA381``.
 
-Example of a local 85F 50 MHz experiment on the real speed-6 model:
+Run these examples in Ubuntu/WSL Bash, not PowerShell or CMD:
 
 .. code-block:: bash
 
-   HAZARD3_ULX3S_85F_SYS_CLK_MHZ=50 \
-   ECP5_PNR_SPEED_GRADE=6 \
-   ECP5_PNR_PACKAGE=CABGA381 \
-   SWEEP_HDMI_OUTPUT_RESOLUTION=640x480 \
-   SWEEP_JOBS=4 ./scripts/sweep-ulx3s-85f.sh 1-32
+   ECP5_PNR_DEVICE=LFE5U-85F-6 SWEEP_JOBS=4 ./scripts/sweep-ulx4m-ld.sh 83-85
+   ECP5_PNR_DEVICE=LFE5UM-85F-8 HAZARD3_ULX3S_85F_SYS_CLK_MHZ=40 ./scripts/sweep-ulx3s-85f.sh 1-3
+   python3 scripts/sweep-ecp5-clocks.py profile ulx4m-ld-85f 40
 
-Changing speed grade, package, PLL selection, video profile, nextpnr version,
-or other synthesis/routing inputs invalidates prior timing comparisons;
-record the selected board, constraints, netlist SHA256, and toolchain.
+The 25 inputs below are the complete current manual-dispatch interface.
+``router1`` is fixed for ECP5 and ``router2`` for GateMate; other advanced
+routing settings are local experiments, not CI dropdowns. CI uses HeAP weight
+10 except ULX4M-LD (30), criticality exponent 2, no timing-driven rip-up and
+no alternate Router2 weights.
 
-.. warning:: GitHub Actions manual input limit
-
-   GitHub Actions currently permits at most 25 ``workflow_dispatch`` inputs.
-   The supplied combined workflow declares 32 inputs including HDMI and
-   therefore cannot expose these dropdowns through manual dispatch until at
-   least seven controls are consolidated. The local sweep scripts do not have
-   this GitHub Actions input-count limitation.
-
-Current workflow inputs
-~~~~~~~~~~~~~~~~~~~~~~~
-
-The defaults below describe the checked-in workflow at the time of this page.
-The workflow file remains authoritative if a default changes later.
-
-.. list-table:: GitHub sweep input guide
+.. list-table::
    :header-rows: 1
-   :widths: 22 18 60
+   :widths: 25 15 30 30
 
    * - Input
-     - Current default
-     - Purpose and selection guidance
+     - Default
+     - Choices (— = free input)
+     - Purpose
+   * - ``breadcrumb``
+     - —
+     - —
+     - Optional run-title label.
    * - ``target``
      - ``ulx3s-85f``
-     - Select ``ulx3s-85f``, ``ulx3s-12f``, ``ulx4m-ld-85f``, or ``ulx5m-gs``.
-   * - ``seed_first`` / ``seed_last``
-     - 1 / 50
-     - Inclusive seed range: up to 512 consecutive positive seeds per run,
-       with a maximum of 256 route jobs in the GitHub matrix.
+     - ``ulx3s-12f``, ``ulx3s-45f``, ``ulx3s-85f``, ``ulx4m-ld-85f``, ``ulx5m-gs``
+     - Board/SoC profile.
+   * - ``ecp5_fpga_part``
+     - ``board-default``
+     - ``board-default``, ``LFE5U-12F-6``, ``LFE5U-12F-7``, ``LFE5U-12F-8``, ``LFE5U-45F-6``, ``LFE5U-45F-7``, ``LFE5U-45F-8``, ``LFE5U-85F-6``, ``LFE5U-85F-7``, ``LFE5U-85F-8``, ``LFE5UM-85F-6``, ``LFE5UM-85F-7``, ``LFE5UM-85F-8``, ``LFE5UM5G-85F-8``
+     - Exact installed FPGA part; see compatibility rules below.
+   * - ``seed_first``
+     - ``1``
+     - —
+     - First positive signed 32-bit seed.
+   * - ``seed_last``
+     - ``50``
+     - —
+     - Last inclusive seed; matrix capacity limits range.
    * - ``max_parallel``
-     - 20
-     - Maximum number of GitHub route jobs running concurrently. Choices are
-       4, 8, 12, and 20.
+     - ``20``
+     - ``4``, ``8``, ``12``, ``20``
+     - Concurrent route jobs.
    * - ``seeds_per_job``
-     - 2
-     - Seeds routed serially inside one route job. Choices are 1 through 5.
-       Two limits the damage from a pathological long-running seed while still
-       reducing runner setup overhead.
+     - ``2``
+     - ``1``, ``2``, ``3``, ``4``, ``5``, ``9``
+     - Serial seeds per route job.
    * - ``retain_bitstreams``
-     - false
-     - Keep per-seed ``.bit`` files in artifacts. Leave disabled for broad
-       exploratory sweeps unless the bitstreams are needed for hardware tests.
+     - ``false``
+     - ``false``, ``true``
+     - Retain timing-passing bitstreams; ECP5 preflight still packs.
+   * - ``ulx3s_85f_sys_clk_mhz``
+     - ``25``
+     - ``25``, ``40``, ``50``
+     - Physical system clock, ULX3S-85F only.
+   * - ``ulx3s_85f_50mhz_best_config``
+     - ``false``
+     - ``false``, ``true``
+     - Experimental cache/SRAM profile; rejected on the current non-experimental branch.
+   * - ``hdmi_output_resolution``
+     - ``board-default``
+     - ``board-default``, ``640x480``, ``1024x600``
+     - Existing raster only, not a PLL override.
    * - ``ulx3s_85f_extended_modes``
-     - 0
-     - Enable optional internal framebuffer modes (not HDMI output resolution).
+     - ``0``
+     - ``1``, ``0``
+     - Internal framebuffer modes, ULX3S-85F only.
    * - ``ulx3s_12f_memory_profile``
      - ``32m``
-     - Select the 12F SDRAM map. Ignored by other targets.
+     - ``32m``, ``64m``
+     - Compact 12F/45F SDRAM map.
    * - ``ulx4m_sys_clk_mhz``
-     - 40
-     - Hazard3 CPU/AHB system clock for ULX4M-LD. Choices are 25, 40, and
-       50 MHz. The current qualified LiteDRAM user clock is a separate 60 MHz domain.
+     - ``40``
+     - ``25``, ``40``, ``50``
+     - Physical system clock, ULX4M-LD only.
    * - ``ulx4m_litedram_cpu``
      - ``serv``
-     - Select the CPU embedded in the generated LiteDRAM initialization core:
-       ``serv`` or ``vexrisc``. Ignored by other targets.
+     - ``serv``, ``vexrisc``
+     - Generated LiteDRAM initialization CPU.
+   * - ``ulx4m_heap_timingweight``
+     - ``30``
+     - ``10``, ``20``, ``30``, ``40``
+     - ULX4M-LD HeAP timing weight.
+   * - ``ulx5m_sys_clk_mhz``
+     - ``12``
+     - ``12``, ``20``, ``25``
+     - Physical system clock, GateMate only.
+   * - ``ulx5m_heap_beta``
+     - ``0.6``
+     - ``0.4``, ``0.5``, ``0.6``, ``0.7``, ``0.8``
+     - GateMate HeAP beta.
+   * - ``sweep_sys_target_mhz``
+     - ``board-default``
+     - ``board-default``, ``12.00``, ``20.00``, ``25.00``, ``40.00``, ``50.00``, ``55.00``, ``60.00``
+     - Diagnostic Fmax threshold, not physical system clock.
+   * - ``sweep_video_target_mhz``
+     - ``board-default``
+     - ``board-default``, ``25.00``, ``30.00``, ``50.00``, ``60.00``
+     - Diagnostic pixel Fmax threshold.
+   * - ``sweep_tmds_target_mhz``
+     - ``board-default``
+     - ``board-default``, ``125.00``, ``150.00``, ``200.00``, ``250.00``, ``300.00``
+     - Diagnostic TMDS Fmax threshold.
+   * - ``sweep_litedram_target_mhz``
+     - ``60.01``
+     - ``60.01``
+     - ULX4M-LD diagnostic LiteDRAM user Fmax.
+   * - ``sweep_init_target_mhz``
+     - ``25.00``
+     - ``25.00``
+     - ULX4M-LD diagnostic initialization Fmax.
    * - ``placer``
      - ``heap``
-     - Select nextpnr HeAP or simulated annealing (``sa``). HeAP is the normal
-       baseline; SA can be substantially slower and is best used on a targeted
-       seed subset.
-   * - ``router``
-     - ``router1``
-     - Select ``router1`` or ``router2``. Compare routers with the same netlist
-       and same seed set.
-   * - ``heap_timingweight``
-     - 10
-     - HeAP timing weight. Available values are 10, 20, 30, and 40. Higher is
-       not automatically better; test it as an A/B parameter.
-   * - ``heap_critexp``
-     - 2
-     - HeAP criticality exponent. Available values are 2, 3, and 4.
-   * - ``tmg_ripup``
-     - false
-     - Enable experimental timing-driven routing rip-up.
-   * - ``router2_alt_weights``
-     - false
-     - Enable Router2 alternate weights. This is meaningful when Router2 is
-       being evaluated.
-   * - ``nextpnr_extra_args``
-     - empty
-     - Advanced escape hatch for additional whitespace-separated nextpnr
-       arguments. Record experimental use carefully because it changes the
-       routing experiment.
-   * - ``synth_oss_cad_suite_version``
+     - ``heap``, ``sa``
+     - ECP5 placer; GateMate always uses heap.
+   * - ``oss_cad_suite_version``
      - ``2026-07-20``
-     - OSS CAD Suite snapshot used to synthesize the frozen netlist.
-   * - ``route_oss_cad_suite_version``
-     - ``2026-07-20``
-     - OSS CAD Suite snapshot used by route jobs. It can intentionally differ
-       from the synthesis snapshot for a controlled nextpnr version comparison.
+     - Any valid release date
+     - One release for both synthesis and routing (YYYY-MM-DD).
 
-``max_parallel`` and ``seeds_per_job`` solve different problems. For ``N`` seeds,
-the workflow creates approximately ``ceil(N / seeds_per_job)`` route jobs. At
-most ``max_parallel`` of those jobs run at once, while seeds within a job run
-serially. For the default 1-50 range with two seeds per job, that is 25 route
-jobs with at most 20 active concurrently.
+For ECP5, the first seed runs alone as ``preflight``: it must route, report
+valid clocks and pack successfully even if timing fails. A tool/report/pack
+error blocks the remaining matrix. The first seed counts exactly once. The
+remaining job count is ceil((N-1)/seeds_per_job), limited to 256. GateMate
+skips preflight and uses ceil(N/seeds_per_job), also limited to 256. A
+single-seed ECP5 run skips the remaining matrix. The default range 1–50
+with two seeds per job gives one preflight and 25 remaining jobs.
+
+Local ``SWEEP_PACK_BITSTREAMS`` defaults to 1 (pack PASS seeds), 0 skips
+packing, and 2 packs every completed route for diagnostics. CI preflight
+uses 2 but does not retain a timing-failing image; subsequent ECP5 jobs skip
+packing if ``retain_bitstreams=false``. GateMate packing is unchanged.
+
+The final workflow requires complete coverage, no tool errors and at least
+one baseline timing PASS. Experimental PASS cannot override that gate.
+``toolchain-performance.csv`` records timing, durations and provenance;
+``toolchain-history-<board>`` merges up to five recent available histories
+from the same repository, branch and board (and an earlier attempt of the
+current run if available). Requested retention is 90 days, subject to
+repository policy; archive important history externally.
+
+``monthly-fpga-seed-sweeps.yml`` runs at 08:23 UTC on the first of each month
+(or manually), targeting ``develop``. It resolves the latest OSS CAD Suite,
+dispatches all five boards with seeds 1–260, two seeds per job, four parallel
+route jobs per board, no retained per-seed bitstreams, and ``breadcrumb=monthly``.
+Dispatcher success means launches succeeded, not that the child sweeps passed.
+The separate SERV bootloader sweep is not dispatched by this schedule.
 
 Why two seeds per GitHub job
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -437,8 +472,8 @@ hide useful results from unrelated seeds.
 Workflow job architecture
 -------------------------
 
-The GitHub workflow has four logical jobs: ``prepare``, ``watch``, ``route``,
-and ``summarize``.
+The GitHub workflow has five logical jobs: ``prepare``, ``preflight`` (ECP5 only),
+``watch``, ``route``, and ``summarize``.
 
 .. list-table:: GitHub job-level timeouts
    :header-rows: 1
@@ -453,6 +488,9 @@ and ``summarize``.
    * - ``watch``
      - 360 minutes
      - Live artifact collector; normally ends when the expected route groups are accounted for.
+   * - ``preflight``
+     - 350 minutes
+     - First ECP5 seed, clock report and packing validation.
    * - ``route``
      - 350 minutes
      - Applies to a complete matrix group, including all serial seeds in that group.
@@ -484,7 +522,7 @@ This design prevents one route job from silently synthesizing a different
 netlist from another route job. Every route runner extracts the same archive
 and verifies the netlist SHA256 before invoking nextpnr.
 
-The frozen input artifact and per-group route artifacts currently use one-day
+The frozen input artifact and per-group route artifacts currently use seven-day
 retention because they primarily coordinate one workflow run. The complete
 summarized sweep artifact is retained for 14 days and should be downloaded or
 archived elsewhere when it becomes a long-term project checkpoint.
@@ -594,13 +632,13 @@ The current workflow has two levels of route protection:
      - Current value
      - Purpose
    * - Route timeout
-     - 7200 seconds
+     - ECP5: 7200 seconds; GateMate: 540 seconds
      - Limits the nextpnr route inside the sweep implementation.
    * - Route kill-after
      - 30 seconds
      - Sends a hard kill if a timed-out route does not terminate promptly.
    * - Whole-seed timeout
-     - 7600 seconds
+     - ECP5: 7600 seconds; GateMate: 600 seconds
      - Wraps the complete per-seed sweep invocation in the GitHub route job.
    * - Whole-seed kill-after
      - 30 seconds
@@ -630,7 +668,7 @@ launching the largest possible sweep. A useful progression is:
 #. Run the full 1-260 workflow only when a configuration is worth the compute
    cost or when a broad distribution is needed.
 
-For HeAP experiments, compare the default timing weight/criticality pair first,
+For local HeAP experiments, compare the default timing weight/criticality pair first,
 then test alternatives such as higher timing weights or criticality exponents
 with the same seeds. Treat ``tmg_ripup`` and Router2 alternate weights as
 explicit experiments, not automatic improvements.
@@ -639,10 +677,10 @@ Simulated annealing can be useful, but it can also be much slower than HeAP.
 Use a small targeted seed set and retain the timeout protection when evaluating
 SA.
 
-If the route tool itself is under investigation, keep the frozen synthesized
-netlist fixed and change only ``route_oss_cad_suite_version``. If synthesis is
-under investigation, a new synthesis snapshot creates a new netlist; compare
-its SHA256 and do not mix its seed rankings with the previous netlist.
+For CI toolchain comparisons, repeat the same configuration and seed set
+with a different ``oss_cad_suite_version``. Both stages use that version;
+a new synthesis may change the netlist hash. Do not attribute a full-toolchain
+comparison exclusively to nextpnr.
 
 Interpreting results
 --------------------

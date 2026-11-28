@@ -47,7 +47,7 @@ ograničenja u istom routeu.
      - 25 MHz
      - 125 MHz
      - n/a
-   * - ULX3S 12F
+   * - ULX3S 12F / 45F
      - 40 MHz
      - n/a
      - 50 MHz
@@ -129,37 +129,26 @@ poništava usporedbu sa zamrznutom netlistom i zahtijeva novu sintezu pa novi sw
 Čuvanje ULX4M-LD bitstreama za hardverski test
 ----------------------------------------------
 
-ULX4M-LD sweep uobičajeno sprema timing dnevnike/rezultate i ne mora pakirati
-svaki istraživački routing. Kada seed vrijedi odnijeti na hardver, izričito
-sačuvajte nextpnr tekstualnu konfiguraciju. Za kvalificirani seed-2 eksperiment:
+Za čuvanje ULX4M-LD bitstreama koji zadovoljava timing uključite pakiranje
+u istom pozivu routinga. U Ubuntu/WSL Bashu odaberite ugrađeni FPGA i
+odgovarajuću zamrznutu netlistu. Primjer s povijesnim postavkama seeda 2
+(ne predstavlja novu hardversku kvalifikaciju):
 
 .. code-block:: bash
 
    SWEEP_SKIP_SYNTH=1 \
+   SWEEP_PACK_BITSTREAMS=1 \
    SWEEP_JOBS=1 \
    SWEEP_ROUTE_TIMEOUT_SECONDS=1200 \
    SWEEP_NEXTPNR_HEAP_TIMINGWEIGHT=30 \
    SWEEP_NEXTPNR_HEAP_CRITEXP=3 \
    SWEEP_NEXTPNR_TMG_RIPUP=1 \
-   SWEEP_NEXTPNR_EXTRA_ARGS="--textcfg build/ulx4m-ld-test/fpga_ulx4m_ld-seed2.config" \
        ./scripts/sweep-ecp5.sh ulx4m-ld-85f 2
 
-Zatim zapakirajte tu **već routanu** konfiguraciju bez ponovnog pokretanja
-nextpnr-a:
-
-.. code-block:: bash
-
-   ecppack \
-       --compress \
-       --svf build/ulx4m-ld-test/fpga_ulx4m_ld-seed2.svf \
-       --idcode 0x01113043 \
-       build/ulx4m-ld-test/fpga_ulx4m_ld-seed2.config \
-       build/ulx4m-ld-test/fpga_ulx4m_ld-seed2.bit
-
-Nemojte koristiti praktičnu skriptu za bitstream koja potajno ponovno pokreće
-nextpnr s drugačijim/zadanim postavkama place alata; time bi nastao drugačiji
-routing od timing rezultata koji se kvalificira. Prije hardverskog testa
-provjerite hash netliste, routing postavke, seed i završni SHA256 bitstreama.
+Sweep pakira istu routanu konfiguraciju uz IDCODE odabranog FPGA-a.
+Nemojte ponovno routati s drugačijim postavkama samo radi izrade bitstreama.
+Prije hardverskog testa provjerite hash netliste, postavke routinga, seed i
+SHA256 bitstreama. U CI-u postavite ``retain_bitstreams=true``.
 
 Lokalni sweep
 -------------
@@ -172,6 +161,7 @@ nude izravne ulazne točke:
    ./scripts/sweep-ecp5.sh --list-targets
    ./scripts/sweep-ulx3s-85f.sh 1-32
    ./scripts/sweep-ulx3s-12f.sh 1-32
+   ./scripts/sweep-ulx3s-45f.sh 1-32
    ./scripts/sweep-ulx4m-ld.sh 1-32
 
 ``SWEEP_JOBS`` određuje lokalni paralelizam:
@@ -202,7 +192,7 @@ GitHub Actions sweep
 
 Trenutačni workflow je
 ``.github/workflows/ulx4m-ld-seed-sweep.yml``. U sučelju se prikazuje kao
-``FPGA seed sweep``, a birač cilja podržava ULX3S 85F, ULX3S 12F,
+``FPGA seed sweep``, a birač cilja podržava ULX3S 85F, ULX3S 12F, ULX3S 45F,
 ULX4M-LD 85F i ULX5M-GS bez HDMI-ja.
 
 Workflow se ručno pokreće preko ``workflow_dispatch`` i namjerno odvaja sintezu
@@ -214,173 +204,231 @@ novi run za isti cilj/ref ne služi za prekid već pokrenutog sweepa.
 Podesive ciljne frekvencije, ECP5 model i HDMI izlaz
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-GitHub Actions odabiri i odgovarajuće lokalne varijable okruženja opisani
-su niže. ``board-default`` je izričita opcija padajućeg izbornika, a ne
-prazna vrijednost. Workflow je prije pokretanja skripte pretvara u broj.
+Profil pločice, FPGA i fizički taktovi neovisne su postavke. Zadane
+vrijednosti nisu dokaz hardverske kompatibilnosti ili zatvaranja timinga.
+Svi ECP5 ciljevi workflowa koriste ``CABGA381``. Sistemske frekvencije su u MHz.
 
-.. list-table:: Zadane vrijednosti po pločici
+.. list-table::
    :header-rows: 1
-   :widths: 21 12 15 16 16 20
 
    * - Cilj
-     - nextpnr brzina
-     - Sustav MHz
-     - Video MHz
+     - Zadani FPGA
+     - Sistem MHz
+     - Pixel MHz
      - TMDS MHz
-     - HDMI izlaz
+     - Raster
    * - ``ulx3s-85f``
-     - 6
-     - 25 (40/50 eksperimentalno)
-     - 25.00
-     - 125.00
+     - ``LFE5U-85F-6``
+     - ``25 (25/40/50)``
+     - ``25``
+     - ``125``
      - ``640x480``
    * - ``ulx3s-12f``
-     - 6
-     - 40
-     - 50.00
-     - 250.00
+     - ``LFE5U-12F-6``
+     - ``40``
+     - ``50``
+     - ``250``
+     - ``1024x600``
+   * - ``ulx3s-45f``
+     - ``LFE5U-45F-6``
+     - ``40``
+     - ``50``
+     - ``250``
      - ``1024x600``
    * - ``ulx4m-ld-85f``
-     - 8
-     - 40
-     - 50.00
-     - 250.00
+     - ``LFE5UM-85F-8``
+     - ``40 (25/40/50)``
+     - ``50``
+     - ``250``
      - ``1024x600``
    * - ``ulx5m-gs``
-     - nije primjenjivo (GateMate)
-     - 12 (moguće 20/25)
-     - nije primjenjivo
-     - nije primjenjivo
-     - bez HDMI-ja
+     - ``GateMate``
+     - ``12 (12/20/25)``
+     - ``—``
+     - ``—``
+     - ``headless``
 
-Sve ECP5 pločice koriste kućište ``CABGA381``. Za ULX4M-LD dodatno se
-ispisuju ``SWEEP_LITEDRAM_TARGET_MHZ=60.01`` i
-``SWEEP_INIT_TARGET_MHZ=25.00``.
+Resolver prihvaća LFE5U-85F i LFE5UM-85F brzinskih razreda 6/7/8 te
+LFE5UM5G-85F razreda 8 za oba 85F profila. ULX3S-12F prihvaća i LFE5U-45F;
+ULX3S-85F dopušta LFE5U-45F pokuse uz provjeru resursa. Kompaktni profil
+ULX3S-45F prihvaća LFE5U-45F razreda 6/7/8. To je sweep cilj, ne hardverski
+kvalificiran produkcijski Doom build. Odaberite stvarno ugrađeni čip;
+ne programirajte neodgovarajući bitstream. Migraciju obitelji ili kućišta
+provjerite fizički. Odabir čipa određuje nextpnr timing model i ecppack
+IDCODE, ne taktove.
 
-``ecp5_speed_grade`` nudi ``board-default``, ``6``, ``7`` i ``8``, a
-``ecp5_package`` samo ``CABGA381``. Sustavske ciljne vrijednosti su
-``board-default``, ``12.00``, ``20.00``, ``25.00``, ``40.00`` i
-``50.00``; video vrijednosti su ``board-default``, ``25.00`` i ``50.00``;
-TMDS vrijednosti su ``board-default``, ``125.00`` i ``250.00``.
-LiteDRAM i init vrijednosti su ``60.01`` odnosno ``25.00``. Izbori se
-prikazuju za sve pločice, ali nisu svi smisleni za svaku pločicu.
+Svi ECP5 profili dijele otkrivanje taktova po parametrima PLL djelitelja i
+povratne veze, izlaznim portovima i spojenim bitovima netlista, neovisno o
+spljoštenim imenima instanci i FPGA obitelji. Završni nextpnr izvještaj mora
+sadržavati svaki obavezni takt s odgovarajućim fizičkim ograničenjem
+(tolerancija zaokruživanja 0,01 MHz). Domene jednake frekvencije nisu
+zamjenjive. Nedostajući, nejasan ili pogrešno ograničen takt je greška,
+ne običan timing FAIL. ULX4M dodatno zahtijeva fizički LiteDRAM korisnički
+takt 60 MHz (minimalni Fmax 60,01 MHz) i inicijalizacijski takt 25 MHz.
 
-**Važno:** ``SWEEP_SYS_TARGET_MHZ``, ``SWEEP_VIDEO_TARGET_MHZ``,
-``SWEEP_TMDS_TARGET_MHZ``, ``SWEEP_LITEDRAM_TARGET_MHZ`` i
-``SWEEP_INIT_TARGET_MHZ`` mijenjaju samo **prikazane** ciljne vrijednosti
-i metapodatke. Ne mijenjaju PLL-ove, LPF/SDC ograničenja ni nextpnr
-PASS/FAIL odluke. Za stvarni sustavski takt koristite
-``HAZARD3_ULX3S_85F_SYS_CLK_MHZ=25|40|50`` ili
-``HAZARD3_ULX4M_SYS_CLK_MHZ=25|40|50``. Promjena speed gradea mijenja
-timing model, ali ne i fizičku brzinsku klasu FPGA sklopa.
+CI eksperimentalni parametri ``sweep_*_target_mhz`` samo su dijagnostički;
+``board-default`` koristi osnovni Fmax. Lokalno ``SWEEP_*_TARGET_MHZ`` može
+povisiti kvalifikacijski prag, ali ne ispod minimuma profila. Ni jedno ne
+mijenja PLL ni LPF/SDC ograničenja. Lokalni fizički sistemski takt određuju
+``HAZARD3_ULX3S_85F_SYS_CLK_MHZ``, ``HAZARD3_ULX4M_SYS_CLK_MHZ`` i
+``ULX5M_SYS_CLK_MHZ``. ``SWEEP_HDMI_OUTPUT_RESOLUTION`` samo provjerava
+postojeći raster; interni framebuffer načini su zasebni.
 
-Izbornik ``hdmi_output_resolution`` nudi ``board-default``, ``640x480`` i
-``1024x600``. Lokalna varijabla je ``SWEEP_HDMI_OUTPUT_RESOLUTION``.
-ULX3S 85F podržava samo 640x480, ULX3S 12F i ULX4M-LD 1024x600,
-a ULX5M-GS nema HDMI. Nevažeće kombinacije skripta odbija; postavka
-ne stvara novi hardverski raster. Zasebni ``ulx3s_85f_extended_modes``
-(``HAZARD3_HDMI_EXTENDED_MODES``, zadano ``0``) odnosi se na **interni**
-framebuffer, a ne HDMI izlaz.
+Lokalno koristite ``ECP5_PNR_DEVICE``. Stariji override
+``ECP5_PNR_SPEED_GRADE`` mijenja samo razred u istoj obitelji; izostavite
+model ili provjerite podudaranje. Zadani ``ECP5_PNR_PACKAGE`` je ``CABGA381``.
 
-Primjer lokalnog 85F sweepa na 50 MHz sa stvarnim speed-6 modelom:
+Primjere pokrenite u Ubuntu/WSL Bashu, ne u PowerShellu ili CMD-u:
 
 .. code-block:: bash
 
-   HAZARD3_ULX3S_85F_SYS_CLK_MHZ=50 \
-   ECP5_PNR_SPEED_GRADE=6 \
-   ECP5_PNR_PACKAGE=CABGA381 \
-   SWEEP_HDMI_OUTPUT_RESOLUTION=640x480 \
-   SWEEP_JOBS=4 ./scripts/sweep-ulx3s-85f.sh 1-32
+   ECP5_PNR_DEVICE=LFE5U-85F-6 SWEEP_JOBS=4 ./scripts/sweep-ulx4m-ld.sh 83-85
+   ECP5_PNR_DEVICE=LFE5UM-85F-8 HAZARD3_ULX3S_85F_SYS_CLK_MHZ=40 ./scripts/sweep-ulx3s-85f.sh 1-3
+   python3 scripts/sweep-ecp5-clocks.py profile ulx4m-ld-85f 40
 
-Promjena speed gradea, kućišta, PLL-a, video profila ili verzije alata
-zahtijeva novu usporedbu timinga i zapisivanje SHA256 netliste.
+Sljedećih 25 parametara čini cijelo trenutačno sučelje ručnog pokretanja.
+``router1`` je fiksan za ECP5, ``router2`` za GateMate; ostale napredne
+postavke lokalni su pokusi, ne CI izbornici. CI HeAP težina je 10 osim
+ULX4M-LD (30), eksponent 2, bez timing-driven rip-upa i alternativnih
+Router2 težina.
 
-.. warning:: Ograničenje GitHub Actions ručnih parametara
-
-   GitHub Actions ``workflow_dispatch`` dopušta najviše 25 parametara.
-   Kombinirani workflow ima 32 parametra (uključujući HDMI). Prije ručnog
-   pokretanja s padajućim izbornicima potrebno je objediniti najmanje sedam
-   kontrola. Lokalne sweep skripte nemaju to ograničenje.
-
-Parametri workflowa
-~~~~~~~~~~~~~~~~~~~
-
-.. list-table:: GitHub sweep parametri
+.. list-table::
    :header-rows: 1
-   :widths: 22 18 60
+   :widths: 25 15 30 30
 
    * - Parametar
      - Zadano
+     - Odabiri (— = slobodan unos)
      - Namjena
+   * - ``breadcrumb``
+     - —
+     - —
+     - Neobavezna oznaka naslova runa.
    * - ``target``
      - ``ulx3s-85f``
-     - ``ulx3s-85f``, ``ulx3s-12f``, ``ulx4m-ld-85f`` ili ``ulx5m-gs``.
-   * - ``seed_first`` / ``seed_last``
-     - 1 / 50
-     - Uključivi raspon: najviše 512 uzastopnih pozitivnih seedova,
-       uz najviše 256 routing poslova u GitHub matrici.
+     - ``ulx3s-12f``, ``ulx3s-45f``, ``ulx3s-85f``, ``ulx4m-ld-85f``, ``ulx5m-gs``
+     - Profil pločice/SoC-a.
+   * - ``ecp5_fpga_part``
+     - ``board-default``
+     - ``board-default``, ``LFE5U-12F-6``, ``LFE5U-12F-7``, ``LFE5U-12F-8``, ``LFE5U-45F-6``, ``LFE5U-45F-7``, ``LFE5U-45F-8``, ``LFE5U-85F-6``, ``LFE5U-85F-7``, ``LFE5U-85F-8``, ``LFE5UM-85F-6``, ``LFE5UM-85F-7``, ``LFE5UM-85F-8``, ``LFE5UM5G-85F-8``
+     - Točna oznaka ugrađenog FPGA-a; pravila su niže.
+   * - ``seed_first``
+     - ``1``
+     - —
+     - Prvi pozitivan 32-bitni predznačeni seed.
+   * - ``seed_last``
+     - ``50``
+     - —
+     - Zadnji uključeni seed; raspon ograničava matrica.
    * - ``max_parallel``
-     - 20
-     - Najveći broj istodobnih GitHub route jobova: 4, 8, 12 ili 20.
+     - ``20``
+     - ``4``, ``8``, ``12``, ``20``
+     - Istodobni route jobovi.
    * - ``seeds_per_job``
-     - 2
-     - Seedovi koji se serijski routaju unutar jednog joba: 1-5. Dva smanjuje
-       posljedice iznimno sporog seeda.
+     - ``2``
+     - ``1``, ``2``, ``3``, ``4``, ``5``, ``9``
+     - Serijski seedovi po jobu.
    * - ``retain_bitstreams``
-     - false
-     - Čuvanje ``.bit`` datoteke za svaki seed. Za velike istraživačke sweepove
-       ostavite isključeno ako bitstreamovi neće biti testirani na pločici.
+     - ``false``
+     - ``false``, ``true``
+     - Čuva timing PASS bitstreamove; ECP5 predprovjera uvijek pakira.
+   * - ``ulx3s_85f_sys_clk_mhz``
+     - ``25``
+     - ``25``, ``40``, ``50``
+     - Fizički sistemski takt, samo ULX3S-85F.
+   * - ``ulx3s_85f_50mhz_best_config``
+     - ``false``
+     - ``false``, ``true``
+     - Eksperimentalni cache/SRAM profil, odbijen na trenutačnoj neeksperimentalnoj grani.
+   * - ``hdmi_output_resolution``
+     - ``board-default``
+     - ``board-default``, ``640x480``, ``1024x600``
+     - Samo postojeći raster, ne mijenja PLL.
    * - ``ulx3s_85f_extended_modes``
-     - 0
-     - Uključuje načine internog framebuffera, ne HDMI izlaznu rezoluciju.
+     - ``0``
+     - ``1``, ``0``
+     - Interni načini framebuffer-a, samo ULX3S-85F.
    * - ``ulx3s_12f_memory_profile``
      - ``32m``
-     - SDRAM profil 12F: ``32m`` ili ``64m``.
+     - ``32m``, ``64m``
+     - Kompaktna SDRAM mapa 12F/45F.
    * - ``ulx4m_sys_clk_mhz``
-     - 40
-     - Hazard3 CPU/AHB takt za ULX4M-LD: 25, 40 ili 50 MHz. LiteDRAM user domena
-       ostaje zasebna na 60 MHz.
+     - ``40``
+     - ``25``, ``40``, ``50``
+     - Fizički sistemski takt, samo ULX4M-LD.
    * - ``ulx4m_litedram_cpu``
      - ``serv``
-     - CPU unutar generiranog LiteDRAM init jezgrenog modula: ``serv`` ili
-       ``vexrisc``.
+     - ``serv``, ``vexrisc``
+     - CPU generirane LiteDRAM inicijalizacije.
+   * - ``ulx4m_heap_timingweight``
+     - ``30``
+     - ``10``, ``20``, ``30``, ``40``
+     - HeAP timing težina za ULX4M-LD.
+   * - ``ulx5m_sys_clk_mhz``
+     - ``12``
+     - ``12``, ``20``, ``25``
+     - Fizički sistemski takt, samo GateMate.
+   * - ``ulx5m_heap_beta``
+     - ``0.6``
+     - ``0.4``, ``0.5``, ``0.6``, ``0.7``, ``0.8``
+     - GateMate HeAP beta.
+   * - ``sweep_sys_target_mhz``
+     - ``board-default``
+     - ``board-default``, ``12.00``, ``20.00``, ``25.00``, ``40.00``, ``50.00``, ``55.00``, ``60.00``
+     - Dijagnostički Fmax prag, ne fizički takt.
+   * - ``sweep_video_target_mhz``
+     - ``board-default``
+     - ``board-default``, ``25.00``, ``30.00``, ``50.00``, ``60.00``
+     - Dijagnostički pixel Fmax prag.
+   * - ``sweep_tmds_target_mhz``
+     - ``board-default``
+     - ``board-default``, ``125.00``, ``150.00``, ``200.00``, ``250.00``, ``300.00``
+     - Dijagnostički TMDS Fmax prag.
+   * - ``sweep_litedram_target_mhz``
+     - ``60.01``
+     - ``60.01``
+     - Dijagnostički LiteDRAM korisnički Fmax.
+   * - ``sweep_init_target_mhz``
+     - ``25.00``
+     - ``25.00``
+     - Dijagnostički LiteDRAM inicijalizacijski Fmax.
    * - ``placer``
      - ``heap``
-     - HeAP ili simulated annealing ``sa``. SA može biti znatno sporiji i treba
-       ga prvo testirati na malom skupu seedova.
-   * - ``router``
-     - ``router1``
-     - ``router1`` ili ``router2``; uspoređujte ih na istom netlistu i istim
-       seedovima.
-   * - ``heap_timingweight``
-     - 10
-     - HeAP timing težina: 10, 20, 30 ili 40.
-   * - ``heap_critexp``
-     - 2
-     - HeAP eksponent kritičnosti: 2, 3 ili 4.
-   * - ``tmg_ripup``
-     - false
-     - Uključuje eksperimentalni timing-driven rip-up.
-   * - ``router2_alt_weights``
-     - false
-     - Uključuje alternativne težine za Router2.
-   * - ``nextpnr_extra_args``
-     - prazno
-     - Dodatni napredni nextpnr argumenti. Njihova uporaba mora biti dio
-       zabilježene eksperimentalne konfiguracije.
-   * - ``synth_oss_cad_suite_version``
+     - ``heap``, ``sa``
+     - ECP5 placer; GateMate uvijek koristi heap.
+   * - ``oss_cad_suite_version``
      - ``2026-07-20``
-     - OSS CAD Suite verzija za sintezu.
-   * - ``route_oss_cad_suite_version``
-     - ``2026-07-20``
-     - OSS CAD Suite verzija za route jobove; može se namjerno razlikovati radi
-       kontrolirane usporedbe nextpnr verzija.
+     - —
+     - Jedna verzija za sintezu i routing (YYYY-MM-DD).
 
-``max_parallel`` i ``seeds_per_job`` imaju različite uloge. Za ``N`` seedova
-workflow stvara približno ``ceil(N / seeds_per_job)`` route jobova. Najviše
-``max_parallel`` jobova radi istodobno, a seedovi unutar svakog joba obrađuju se
-serijski. Zadani raspon 1-50 s dva seeda po jobu daje 25 route jobova.
+Za ECP5 prvi seed izvodi se sam u ``preflight``: routing, valjan izvještaj
+taktova i packing moraju uspjeti čak i ako timing ne prolazi. Greška alata,
+izvještaja ili packinga blokira preostalu matricu. Prvi seed računa se samo
+jednom. Broj preostalih jobova je ceil((N-1)/seeds_per_job), najviše 256.
+GateMate preskače predprovjeru i koristi ceil(N/seeds_per_job), također
+najviše 256. ECP5 sweep jednog seeda preskače ostatak matrice. Zadani raspon
+1–50 s dva seeda po jobu daje predprovjeru i 25 preostalih jobova.
 
+Lokalni ``SWEEP_PACK_BITSTREAMS`` je zadano 1 (pakiranje PASS seedova),
+0 preskače packing, a 2 pakira sve završene routeove za dijagnostiku.
+CI predprovjera koristi 2, ali ne čuva timing FAIL bitstream; sljedeći ECP5
+jobovi preskaču packing ako je ``retain_bitstreams=false``. GateMate packing
+ostaje nepromijenjen.
+
+Završni workflow zahtijeva potpun obuhvat, bez grešaka alata i barem jedan
+osnovni timing PASS. Eksperimentalni PASS ne zamjenjuje taj uvjet.
+``toolchain-performance.csv`` bilježi timing, trajanje i podrijetlo;
+``toolchain-history-<board>`` spaja do pet nedavnih dostupnih povijesti
+istog repozitorija, grane i pločice (te raniji pokušaj tekućeg runa ako
+postoji). Traženo čuvanje je 90 dana, ovisno o pravilima repozitorija;
+važne povijesti arhivirajte drugdje.
+
+``monthly-fpga-seed-sweeps.yml`` pokreće se u 08:23 UTC prvog dana svakog
+mjeseca (ili ručno), s ciljem ``develop``. Određuje najnoviji OSS CAD Suite,
+pokreće svih pet pločica sa seedovima 1–260, dva seeda po jobu, četiri
+paralelna route joba po pločici, bez čuvanja bitstreamova po seedu i uz
+``breadcrumb=monthly``. Uspjeh dispatchera znači da su pokretanja uspjela,
+ne da su child sweepovi prošli. Zasebni SERV bootloader sweep nije uključen.
 
 Zašto dva seeda po GitHub jobu
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -398,8 +446,8 @@ rezultate nepovezanih seedova.
 Arhitektura jobova
 ------------------
 
-Workflow ima četiri logičke cjeline: ``prepare``, ``watch``, ``route`` i
-``summarize``.
+Workflow ima pet logičkih cjelina: ``prepare``, ``preflight`` (ECP5),
+``watch``, ``route`` i ``summarize``.
 
 .. list-table:: Timeouti GitHub jobova
    :header-rows: 1
@@ -414,6 +462,9 @@ Workflow ima četiri logičke cjeline: ``prepare``, ``watch``, ``route`` i
    * - ``watch``
      - 360 min
      - Live collector artifacts rezultata.
+   * - ``preflight``
+     - 350 min
+     - Prvi ECP5 seed, provjera izvještaja i packinga.
    * - ``route``
      - 350 min
      - Obuhvaća cijelu matrix grupu i sve serijske seedove u njoj.
@@ -436,8 +487,8 @@ objavljuje zamrznutu arhivu ulaza za routing.
 Svaki route job ponovno provjerava SHA256 prije pokretanja nextpnr-a. Time se
 sprječava usporedba različitih netlista unutar istog sweepa.
 
-Zamrznuti ulazni artifact i artifacts pojedinih grupa trenutačno se čuvaju jedan
-dan. Završni sažeti sweep artifact čuva se 14 dana; spremite ga drugdje kada
+Zamrznuti ulazni artifact i artifacts pojedinih grupa trenutačno se čuvaju sedam
+dana. Završni sažeti sweep artifact čuva se 14 dana; spremite ga drugdje kada
 postane dugoročna projektna kontrolna točka.
 
 ``route``: neovisni runneri
@@ -508,13 +559,13 @@ Timeouti i dugi seedovi
      - Vrijednost
      - Namjena
    * - Route timeout
-     - 7200 s
+     - ECP5: 7200 s; GateMate: 540 s
      - Ograničava interni nextpnr route.
    * - Route kill-after
      - 30 s
      - Eskalira prekid ako se proces ne zaustavi.
    * - Whole-seed timeout
-     - 7600 s
+     - ECP5: 7600 s; GateMate: 600 s
      - Ograničava cijelu sweep obradu jednog seeda.
    * - Whole-seed kill-after
      - 30 s
@@ -542,9 +593,9 @@ HeAP težine/eksponente, ``tmg_ripup`` i Router2 tretirajte kao eksperimente, a
 ne zajamčena poboljšanja. SA prvo testirajte na malom skupu uz uključene
 timeoute.
 
-Ako uspoređujete nextpnr verzije, zadržite isti sintetizirani netlist i mijenjajte
-samo ``route_oss_cad_suite_version``. Ako se mijenja sinteza, mijenja se i
-SHA256 netlista pa stari seed rang više nije izravno usporediv.
+Za usporedbu CI alatnih lanaca ponovite istu konfiguraciju i seedove s drugom
+``oss_cad_suite_version``. Obje faze koriste tu verziju; nova sinteza može
+promijeniti hash netlista.
 
 Tumačenje i reproducibilnost
 ----------------------------

@@ -1,45 +1,46 @@
-# Bootloader timing sweep (GitHub Actions)
+# ULX5M-GS SERV bootloader timing sweep (GitHub Actions)
 
-The workflow `.github/workflows/bootloader-seed-sweep.yml` provides a manual,
-non-programming seed sweep for the ULX5M-GS bootloader implementations.
+The current workflow `.github/workflows/ulx5m-bootloader-seed-sweep.yml`
+(**ULX5M-GS SERV bootloader seed sweep**) is separate from the Hazard3 FPGA
+seed sweep. Run it manually on the desired branch. Each seed performs a full
+canonical Makefile build and qualification, including both 25 MHz and 48 MHz
+clock domains, packing and final-image checks. It does not program hardware.
+Use the same OSS CAD Suite snapshot for synthesis and routing.
 
-In GitHub Actions, select **Bootloader seed sweep**, choose **Run workflow**,
-select branch `develop`, and set:
+| Input | Default | Choices |
+| --- | --- | --- |
+| `seed_first` | `1` | — |
+| `seed_count` | `512` | — |
+| `max_parallel` | `20` | `4`, `8`, `12`, `20` |
+| `seeds_per_job` | `4` | `1`, `2`, `4`, `5`, `10` |
+| `retain_bitstreams` | `false` | `false`, `true` |
+| `oss_cad_suite_version` | `2026-07-20` | — |
+| `ulx5m_heap_beta` | `0.6` | `0.4`, `0.5`, `0.6`, `0.7`, `0.8` |
+| `timeout_seconds` | `540` | `180`, `300`, `540`, `600`, `900` |
+| `nextpnr_extra_args` | — | — |
 
-- `bootloader`: `serv` or `picorv32`
-- `board`: `ulx5m-gs` (only verified target currently)
-- `start_seed`: first seed (default 1)
-- `seed_count`: number of seeds (default 20; maximum 260)
+`seed_first` is positive; `seed_count` is 1–512. The matrix may contain at
+most 256 jobs. `retain_bitstreams=false` retains each group's best qualified
+image, rather than every qualified image. `timeout_seconds` covers a complete
+build and qualification for one seed. `nextpnr_extra_args` is optional and
+should be recorded with experimental results.
 
-The workflow synthesizes the relevant JSON netlist once, then invokes the
-existing bootloader sweep script. No bitstream packing, JTAG access, DFU
-transfers or flash writes are requested by the workflow.
-
-Local equivalents, using WSL and an already configured OSS CAD Suite:
+Run local commands from Ubuntu/WSL Bash, with the matching toolchain installed:
 
 ```bash
 cd bootloader-serv
-make -f Makefile.ulx5m-gs build-ulx5m-gs/top_ulx5m_gs_flash_read-serv.json
-./scripts/sweep-ulx5m-serv.sh 1 20
+make -f Makefile.ulx5m-gs build SEED=160
+make -f Makefile.ulx5m-gs qualify SEED=160
 ```
 
-```bash
-cd bootloader
-make -f Makefile.ulx5m-gs build-ulx5m-gs/top_ulx5m_gs_flash_read.json
-./scripts/sweep-ulx5m-flash-read.sh 1 20
-```
+The live collector and final ranking report complete coverage; missing groups
+must not be interpreted as timing failures or silently discarded. Available
+partial results are preserved and an incomplete sweep fails. The collector
+terminates after ranking finishes even if an artifact is absent. Zero qualified
+images is not hardware qualification; inspect the final results, not only the
+workflow status. The separate `ulx5m-serv-tests.yml` regression workflow checks
+software, RTL and synthesis without routing or hardware operation.
 
-## Caveats
-
-This is an initial standalone workflow, not an exact copy of the Doom sweep
-UI. Existing Doom workflow input names and all local Makefile recipes were
-not available for inspection when it was created. In particular, check
-whether the two JSON targets require other generated prerequisites before
-merging. The workflow intentionally does not expose a clock override,
-timing weight or parallel routing until those are confirmed to be supported
-by the selected bootloader scripts. The nextpnr target constraint remains
-defined by the checked-in SDC rather than an unvalidated action input.
-
-Keep the known-good SERV v16g2f seed-5 bitstream, JSON and constraint hashes
-outside the new sweep's output directory. Sweeps do not validate USB/DFU
-operation on hardware and must not replace a hardware-tested baseline.
+Keep the known-good hardware-tested bitstream and provenance separate from
+experimental sweep outputs. Timing and image qualification do not establish
+USB/DFU operation, flash programming, or autonomous boot on hardware.

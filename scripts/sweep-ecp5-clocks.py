@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Resolve ECP5 sweep clocks from Yosys connectivity, then read routed timing.
 
-Only the RTL PLL instance/port and oscillator input identify system/video
-clocks. Wire names are aliases of Yosys bit IDs, not clock identifiers.
-LiteDRAM uses its generated CLKDIVF and EHXPLLL output ports.
+Clock roles come from PLL configuration/output ports and the oscillator.
+Wire names are aliases of Yosys bit IDs, not clock identifiers. All ECP5
+profiles use the same PLL discovery, independent of FPGA part and flattened
+cell names. LiteDRAM adds its own clock domains when required by the design.
 """
 
 import argparse
@@ -43,61 +44,136 @@ def bit(bits, description):
     return value
 
 
+# Known PLL configurations from pll_25_40.v, pll_25_50.v,
+# pll_25_25_125.v, pll_25_50_250.v and the generated LiteDRAM cores.
+# Fields: CLKI_DIV, CLKFB_DIV, CLKOP_DIV, FEEDBK_PATH.
+# These describe RTL clock generators, not particular boards or FPGA parts.
+SYSTEM_PLLS = {
+    40: (5, 8, 12, 'CLKOP'),
+    50: (1, 2, 12, 'CLKOP'),
+}
+VIDEO_PLLS = {
+    25: (1, 5, 4, 'CLKOP'),
+    50: (1, 10, 2, 'CLKOP'),
+}
+LITEDRAM_PLL = (1, 24, 5, 'INT_OS2')
+
+
+def pll_signature(name, cell):
+    try:
+        params = cell['parameters']
+        return (
+            int(params['CLKI_DIV'], 2),
+            int(params['CLKFB_DIV'], 2),
+            int(params['CLKOP_DIV'], 2),
+            params['FEEDBK_PATH'],
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(f'{name}: invalid EHXPLLL divider/feedback parameters: {error}') from error
+
+
+def cell_port(cells, name, port):
+    return bit(cells[name]['connections'][port], f'{name}.{port}')
+
+
+def select_pll(signatures, description, expected):
+    matches = [name for name, signature in signatures.items() if signature == expected]
+    return one(matches, f'{description} {expected}')
+
+
+def require_pll_reference(cells, name, oscillator):
+    if cell_port(cells, name, 'CLKI') != oscillator:
+        raise ValueError(f'{name}: PLL input is not connected to the oscillator')
+    if cells[name]['parameters']['FEEDBK_PATH'] == 'CLKOP':
+        if cell_port(cells, name, 'CLKFB') != cell_port(cells, name, 'CLKOP'):
+            raise ValueError(f'{name}: PLL feedback is not connected to CLKOP')
+
+
+def require_pll_divider(cells, name, parameter, expected):
+    actual = int(cells[name]['parameters'][parameter], 2)
+    if actual != expected:
+        raise ValueError(f'{name}: {parameter}={actual}, expected {expected}')
+
+
+def clock_buffer_output(cells, cell_type, input_port, output_port, source):
+    """Follow a known clock primitive using connected bit IDs, not names."""
+    matches = [name for name, cell in cells.items()
+               if cell['type'] == cell_type
+               and cell['connections'].get(input_port) == [source]]
+    name = one(matches, f'{cell_type} connected to clock bit {source}')
+    return cell_port(cells, name, output_port)
+
+
+def discover_litedram_clocks(cells, signatures, oscillator):
+    """Follow the generated LiteDRAM clock tree used by SERV and VexRiscv."""
+    pll = select_pll(signatures, 'LiteDRAM PLL', LITEDRAM_PLL)
+    require_pll_reference(cells, pll, oscillator)
+    require_pll_divider(cells, pll, 'CLKOS_DIV', 24)
+    require_pll_divider(cells, pll, 'CLKOS2_DIV', 1)
+
+    # The PLL's 120 MHz CLKOP goes through the edge-clock bridge and
+    # synchronizer before the divide-by-two user clock. CLKOS is 25 MHz.
+    source = cell_port(cells, pll, 'CLKOP')
+    bridge = clock_buffer_output(cells, 'ECLKBRIDGECS', 'CLK0', 'ECSOUT', source)
+    synchronized = clock_buffer_output(cells, 'ECLKSYNCB', 'ECLKI', 'ECLKO', bridge)
+    dividers = [name for name, cell in cells.items() if cell['type'] == 'CLKDIVF']
+    divider = one(dividers, 'LiteDRAM CLKDIVF')
+    if cells[divider]['parameters']['DIV'] != '2.0':
+        raise ValueError(f'{divider}: expected CLKDIVF DIV=2.0')
+    if cell_port(cells, divider, 'CLKI') != synchronized:
+        raise ValueError(f'{divider}: not connected to LiteDRAM edge clock')
+    print(f'  LiteDRAM clock divider: {divider}', file=sys.stderr)
+    return cell_port(cells, divider, 'CDIVX'), cell_port(cells, pll, 'CLKOS')
+
+
 def discover(netlist, board, sys_mhz):
-    physical_constraints(board, sys_mhz)  # Reject unsupported profiles before discovery.
+    expected = physical_constraints(board, sys_mhz)
     top = one([
         module for module in netlist['modules'].values()
         if int(module.get('attributes', {}).get('top', '0'), 2)
     ], 'top module')
     nets = top['netnames']
     cells = top['cells']
-    plls = {name: cell for name, cell in cells.items()
-            if cell['type'] == 'EHXPLLL'}
+    oscillator = bit(top['ports']['clk_osc']['bits'], 'oscillator input')
+    signatures = {name: pll_signature(name, cell) for name, cell in cells.items()
+                  if cell['type'] == 'EHXPLLL'}
+    for name, signature in signatures.items():
+        print(f'  ECP5 PLL {name}: {signature}', file=sys.stderr)
 
-    def cell_port(cell_type, pattern, port):
-        name = one([name for name, cell in cells.items()
-                    if cell['type'] == cell_type and re.fullmatch(pattern, name)],
-                   f'{cell_type} matching {pattern}')
-        return bit(cells[name]['connections'][port], f'{name}.{port}')
-
-    def pll_port(pattern, port):
-        return cell_port('EHXPLLL', pattern, port)
-
-    if board == 'ulx4m-ld-85f':
-        video_pll = r'pll_video_u\.pll_i'
-        sys_pll = r'gen_pll_sys_(?:40|50)\.pll_sys_u\.pll_i'
-        selected_sys_pll = rf'gen_pll_sys_{sys_mhz}\.pll_sys_u\.pll_i'
-    else:
-        video_pll = r'pll_video\.pll_i'
-        sys_pll = r'(?:gen_clk_sys_(?:40|50)\.)?pll_sys\.pll_i'
-        selected_sys_pll = r'pll_sys\.pll_i'
-        if board == 'ulx3s-85f':
-            selected_sys_pll = rf'(?:gen_clk_sys_{sys_mhz}\.)?pll_sys\.pll_i'
+    # The selected RTL profile determines which domains must exist. The
+    # same generator can be used on any supported ECP5 family or speed grade.
+    has_litedram = 'litedram_user' in expected
+    expected_pll_count = 1  # Video PLL.
+    if sys_mhz != 25:
+        expected_pll_count += 1
+    if has_litedram:
+        expected_pll_count += 1
+    if len(signatures) != expected_pll_count:
+        raise ValueError(f'{board} {sys_mhz} MHz profile: expected '
+                         f'{expected_pll_count} PLLs, found {len(signatures)}')
 
     if sys_mhz == 25:
-        if board in ('ulx3s-12f', 'ulx3s-45f'):
-            raise ValueError('compact ULX3S requires the 40 MHz system PLL')
-        if any(re.fullmatch(sys_pll, name) for name in plls):
-            raise ValueError('25 MHz profile unexpectedly contains a system PLL')
-        system = bit(top['ports']['clk_osc']['bits'], 'oscillator input')
+        system = oscillator
     else:
-        if board in ('ulx3s-12f', 'ulx3s-45f') and sys_mhz != 40:
-            raise ValueError('compact ULX3S requires 40 MHz')
-        # Verify that the actual generate branch matches the profile.
-        system = pll_port(selected_sys_pll, 'CLKOP')
+        system_pll = select_pll(signatures, 'System PLL', SYSTEM_PLLS[sys_mhz])
+        require_pll_reference(cells, system_pll, oscillator)
+        system = cell_port(cells, system_pll, 'CLKOP')
 
+    video_pll = select_pll(signatures, 'Video PLL', VIDEO_PLLS[expected['video']])
+    require_pll_reference(cells, video_pll, oscillator)
+    # TMDS is five times the pixel clock, using two outputs of one PLL.
+    video_divider = VIDEO_PLLS[expected['video']][2] * 5
+    require_pll_divider(cells, video_pll, 'CLKOS_DIV', video_divider)
+
+    # Preserve the established report/CSV column order for the shell callers.
     roles = {'sys': system}
-    if board == 'ulx4m-ld-85f':
-        # Both generated SERV and VexRiscv cores divide the DDR ECLK by
-        # two; CDIVX is sys_clk, exported as the user Wishbone clock.
-        roles['litedram_user'] = cell_port(
-            'CLKDIVF', r'.*\.litedram_u\.litedram_u\.CLKDIVF', 'CDIVX')
-    roles['video'] = pll_port(video_pll, 'CLKOS')
-    roles['tmds'] = pll_port(video_pll, 'CLKOP')
-    if board == 'ulx4m-ld-85f':
-        # The generated LiteDRAM PLL's CLKOS feeds init_clk, not the
-        # independent board oscillator or the HDMI PLL.
-        roles['init'] = pll_port(r'.*\.litedram_u\.litedram_u\.EHXPLLL', 'CLKOS')
+    if has_litedram:
+        dram_user, dram_init = discover_litedram_clocks(cells, signatures, oscillator)
+        roles['litedram_user'] = dram_user
+    roles['video'] = cell_port(cells, video_pll, 'CLKOS')
+    roles['tmds'] = cell_port(cells, video_pll, 'CLKOP')
+    if has_litedram:
+        roles['init'] = dram_init
     if len(set(roles.values())) != len(roles):
         raise ValueError(f'required clock roles share a bit: {roles}')
 

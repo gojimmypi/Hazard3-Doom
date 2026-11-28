@@ -4,6 +4,14 @@ This directory contains the Sphinx documentation for Hazard3-Doom.
 
 See [app.readthedocs.org/dashboard](https://app.readthedocs.org/dashboard/) for publishing status.
 
+## FPGA sweep configuration
+
+See [Timing and Seed Sweeps](reference/timing-sweeps.rst) for the current
+GitHub workflow inputs, board and FPGA part defaults, physical clocks,
+preflight, monthly dispatch, and toolchain history. See the
+[scripts README](../scripts/README.md) for local Bash commands and overrides.
+The [SERV bootloader sweep](bootloader-sweep.md) is a separate workflow.
+
 ## Local build
 
 On Windows, run the documentation build from WSL/Ubuntu. The commands below

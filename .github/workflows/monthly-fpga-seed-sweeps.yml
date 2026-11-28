@@ -69,6 +69,7 @@ jobs:
                   --repo "${GITHUB_REPOSITORY}" \
                   --ref "${TARGET_REF}" \
                   -f "target=${target}" \
+                  -f breadcrumb=monthly \
                   -f "seed_first=${SEED_FIRST}" \
                   -f "seed_last=${SEED_LAST}" \
                   -f "max_parallel=${MAX_PARALLEL}" \
