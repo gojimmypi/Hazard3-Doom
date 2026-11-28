@@ -1565,9 +1565,9 @@ jobs:
                         f"(weakest clock at {best_ratio:.3f}x required MHz).")
           PY
 
-              printf '\n**Timing-passing seeds:** `%s`\n\n' "${pass_seeds:-none}"
-              printf '**Failing seeds:** `%s`\n\n' "${fail_seeds:-none}"
-              printf '**Timed-out seeds:** `%s`\n' "${timeout_seeds:-none}"
+              printf "\n**Timing-passing seeds:** \`%s\`\n\n" "${pass_seeds:-none}"
+              printf "**Failing seeds:** \`%s\`\n\n" "${fail_seeds:-none}"
+              printf "**Timed-out seeds:** \`%s\`\n" "${timeout_seeds:-none}"
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload seed group results

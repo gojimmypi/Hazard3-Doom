@@ -135,7 +135,7 @@ jobs:
                   continue
               fi
 
-              read -r mode type gitlink_sha tree_path <<<"${tree_entry}"
+              read -r mode type gitlink_sha _ <<<"${tree_entry}"
 
               if [[ "${mode}" != "160000" || "${type}" != "commit" ]]; then
                   error "${path} is declared as a submodule but HEAD stores ${mode} ${type}, not a 160000 gitlink"

@@ -336,18 +336,27 @@ check_powershell_scripts()
             continue
         fi
 
-        # The single quotes intentionally protect PowerShell variables from Bash.
+        # Pass the filename through the environment, not as trailing -Command
+        # text. This preserves spaces and avoids PowerShell command parsing.
+        # The single quotes protect PowerShell variables from Bash.
         # shellcheck disable=SC2016
-        if pwsh -NoLogo -NoProfile -NonInteractive -Command '
+        if HAZARD3_POWERSHELL_SCRIPT="${script}" \
+            pwsh -NoLogo -NoProfile -NonInteractive -Command '
+            $ErrorActionPreference = "Stop"
+            $scriptPath = $env:HAZARD3_POWERSHELL_SCRIPT
+            if ([string]::IsNullOrEmpty($scriptPath) -or
+                -not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
+                throw "PowerShell script not found: $scriptPath"
+            }
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile(
-                $args[0], [ref]$tokens, [ref]$errors) | Out-Null
+                $scriptPath, [ref]$tokens, [ref]$errors) | Out-Null
             if ($errors.Count -ne 0) {
                 $errors | ForEach-Object { [Console]::Error.WriteLine($_) }
-                throw "PowerShell parse failed"
+                throw "PowerShell parse failed: $scriptPath"
             }
-        ' "${script}" > "${COMMAND_LOG}" 2>&1; then
+        ' > "${COMMAND_LOG}" 2>&1; then
             pass "${relative}: PowerShell syntax"
         else
             fail "${relative}: PowerShell syntax"

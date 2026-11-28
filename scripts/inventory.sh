@@ -656,6 +656,13 @@ if [[ "${mode}" == "check" ]]; then
             status=1
         elif ! cmp -s -- "${generated}" "${committed}"; then
             echo "Inventory manifest is stale: ${committed#"${TARGET_DIR}"/}" >&2
+            # The TSV contains paths, sizes and hashes; show the exact changes
+            # once rather than repeating them for all three manifest formats.
+            if [[ "${committed}" == "${TSV_OUT}" ]]; then
+                diff -u --label "existing INVENTORY.tsv" \
+                    --label "generated INVENTORY.tsv" \
+                    -- "${committed}" "${generated}" >&2 || true
+            fi
             status=1
         fi
     done

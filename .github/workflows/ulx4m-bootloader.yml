@@ -185,10 +185,10 @@ jobs:
               exit 1
           fi
 
-          grep -Fq 'include $(ROOT)/mk/project-rules.mk' bootloader/Makefile
-          grep -Fq 'include $(ROOT)/mk/ulx3s-passthru-inc.mk' bootloader/Makefile
-          grep -Fq '$(ROOT)/mk/core-magic.mk' bootloader/cores/misc/core.mk
-          grep -Fq '$(ROOT)/mk/core-magic.mk' bootloader/cores/usb/core.mk
+          grep -Fq "include \$(ROOT)/mk/project-rules.mk" bootloader/Makefile
+          grep -Fq "include \$(ROOT)/mk/ulx3s-passthru-inc.mk" bootloader/Makefile
+          grep -Fq "\$(ROOT)/mk/core-magic.mk" bootloader/cores/misc/core.mk
+          grep -Fq "\$(ROOT)/mk/core-magic.mk" bootloader/cores/usb/core.mk
 
           grep -Fq 'LOCATE COMP "btn[0]" SITE "E1"' bootloader/data/top-ulx4m-v002.lpf
           grep -Fq 'LOCATE COMP "btn[1]" SITE "D2"' bootloader/data/top-ulx4m-v002.lpf
