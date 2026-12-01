@@ -45,3 +45,4 @@ Otklanjanje pogrešaka
 
    jtag-debugging
    ghidra
+   ghidra-wolfboot

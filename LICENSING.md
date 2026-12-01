@@ -30,6 +30,16 @@ For a file identified as Apache-2.0, the applicable license text is:
 
     LICENSES/Apache-2.0.txt
 
+## ghidra-wolfBoot extension
+
+Project-authored files under `ghidra/wolfBoot/` identified as
+GPL-3.0-or-later are licensed under those terms. The complete GNU General
+Public License version 3 text is `ghidra/wolfBoot/LICENSE`. Third-party
+components, including the Gradle wrapper, retain their original licenses;
+see `ghidra/wolfBoot/LICENSE.Apache-2.0` and
+`ghidra/wolfBoot/THIRD_PARTY_NOTICES.md`. These terms do not change the
+licenses of other repository components.
+
 ## Third-party material
 
 Third-party material remains subject to its respective upstream license.

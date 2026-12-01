@@ -1,0 +1,218 @@
+<!--
+README.md
+
+Document extension capabilities, build, installation, and use.
+
+Copyright (C) 2026 gojimmypi
+
+This file is part of ghidra-wolfBoot.
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+ghidra-wolfBoot is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 3 of the License, or
+(at your option) any later version.
+
+ghidra-wolfBoot is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+# ghidra-wolfBoot
+
+An independent Ghidra extension for importing and inspecting wolfBoot firmware images.
+
+The extension source is maintained in `ghidra/wolfBoot` within the Hazard3-Doom
+repository. It remains independently buildable and has no Hazard3-Doom runtime
+or hardware dependencies. The [repository Ghidra guide](../../docs/user-guide/ghidra-wolfboot.rst)
+includes a complete synthetic-image import exercise.
+
+**Development status:** initial implementation, targeting Ghidra 12.1.3 and
+wolfBoot v2.10.0. Native Windows compilation, packaging, GUI import, memory
+mapping, disassembly and decompilation have passed with a synthetic fixture.
+Headless import, the Ghidra regression script and upstream-generated signed
+fixtures remain to be validated. This is not a release or a firmware authenticity
+verifier.
+
+## Features
+
+- Recognize standalone plaintext wolfBoot images by structure, not magic alone.
+- Decode the manifest, retain unknown and duplicate fields, and report ambiguity.
+- Preserve original file bytes and separate manifest and payload memory blocks.
+- Select a processor and compiler from Ghidra; specify payload and entry addresses.
+- Opt in to executable mapping after confirming the header size and payload address.
+- Inspect and extract payloads using a standalone Java command-line utility.
+
+No board, target toolchain, native library, or wolfBoot runtime is required for
+ordinary inspection. The initial loader supports byte-addressed target spaces.
+Encrypted images, full partition dumps, reconstruction of delta/compressed images,
+embedded executable loaders, digest checks and signature verification are deferred.
+
+## Build and install
+
+Install the Ghidra 12.1.3 distribution and JDK 21. The included Gradle Wrapper
+uses Gradle 9.1.0; a separate Gradle installation is not required. A compatible
+local Gradle installation (at least 8.5) is also supported by the target Ghidra
+release. Ghidra 12.2 changed the loader option API;
+compatibility with that release is deferred. Verify the downloaded packages
+using their upstream release checksums. This source archive is not an installable
+Ghidra extension; the following commands produce the installation ZIP.
+
+Ubuntu / Linux / WSL Bash, from the Hazard3-Doom repository root:
+
+```bash
+cd ghidra/wolfBoot
+export GHIDRA_INSTALL_DIR=/opt/ghidra_12.1.3_PUBLIC
+java -version
+./gradlew --version
+./gradlew --no-daemon clean check buildExtension
+```
+
+Windows PowerShell, from the Hazard3-Doom repository root:
+
+```powershell
+Set-Location .\ghidra\wolfBoot
+$env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
+java -version
+.\gradlew.bat --version
+.\gradlew.bat --no-daemon clean check buildExtension
+```
+
+Use the actual installation path. On Windows, verify the extension build script
+with `Test-Path "$env:GHIDRA_INSTALL_DIR\support\buildExtension.gradle"`.
+The wrapper downloads its Gradle distribution on first use if needed. Verify
+that the Git executable mode of `gradlew` is 100755 for Bash use.
+The official Ghidra packaging script creates `ghidra/wolfBoot/dist/*.zip`
+(relative to the repository root).
+In Ghidra's project window, select **File > Install Extensions**, use the add
+control to select the generated ZIP, enable the extension, and restart Ghidra.
+
+## Uninstall and update
+
+Use Ghidra's normal extension manager to remove an installed version before
+installing its replacement. This does not remove the source checkout, build ZIPs,
+other extensions or existing Ghidra projects.
+
+1. Save any open programs and close CodeBrowser windows. In the Ghidra project
+   window, open **Help > Runtime Information > Application Layout** and record
+   the **Settings Directory** for this Ghidra version.
+2. Select **File > Install Extensions**, uncheck only `ghidra-wolfboot`, accept
+   the change and exit Ghidra completely. Restart Ghidra to complete removal.
+3. Verify that the extension is no longer installed. An unchecked entry for an
+   available archive does not mean the extension is still installed. Start a
+   fresh import of a known wolfBoot image and verify that **wolfBoot Firmware
+   Image** is no longer offered; cancel the import.
+4. For a complete removal, exit Ghidra again and check the recorded settings
+   directory's `Extensions/ghidra-wolfboot` folder and the installation's
+   `Ghidra/Extensions/ghidra-wolfboot` folder. If either remains, inspect it and
+   remove only that confirmed extension directory while all Ghidra processes
+   are closed. Do not delete the entire `Extensions` directory, the source
+   directory, other extension folders or Ghidra project files. Restart and
+   repeat the absence check if necessary.
+
+See the [Ghidra 12.1.3 extension instructions](https://github.com/NationalSecurityAgency/ghidra/blob/Ghidra_12.1.3_build/GhidraDocs/GettingStarted.md#ghidra-extension-notes).
+
+For future Windows rebuilds and updates, use the PowerShell helper from the
+Hazard3-Doom repository root (or invoke it from any working directory):
+
+```powershell
+$env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
+.\ghidra\wolfBoot\tools\rebuild.ps1
+```
+
+Alternatively, supply `-GhidraInstallDir` with the actual installation path.
+The helper runs the clean Gradle build and existing regression tests, generates
+and inspects the synthetic fixture, extracts its payload, compares the original
+and extracted payloads by SHA-256 and size, and prints the new installation ZIP
+and its checksum. It stops on failure and does not install, uninstall, restart
+Ghidra or modify saved projects. If Windows blocks the reviewed script under a
+policy that permits locally unblocked scripts, use `Unblock-File` on that script
+(and `tools/test-parser.ps1` if needed), not a system-wide policy change.
+
+Install the newly reported ZIP via **File > Install Extensions** and restart
+Ghidra. Import the newly generated `build/fixtures/synthetic-wolfboot.bin` as a
+new program (use a new project or name rather than reopening a previous import).
+Repeat the [Ghidra smoke test](docs/testing.md#ghidra-smoke-test). On Linux/WSL,
+use the build and fixture commands in this README and the testing notes instead.
+The rebuild helper does not establish GUI or headless import success by itself.
+
+## Import a firmware image
+
+1. Obtain a standalone plaintext signed wolfBoot image and its actual signing
+   header size (`IMAGE_HEADER_SIZE`), target architecture and link/load address.
+2. Create or open a Ghidra project. Select **File > Import File** and select the image.
+3. Choose **wolfBoot Firmware Image** as the loader. Select the appropriate language
+   and compiler specification. The container does not identify these.
+4. Open importer **Options**. Enter the actual manifest header size (decimal or
+   `0x` hexadecimal) and payload address (hexadecimal). Select **Map raw payload
+   as executable** only if the payload is a raw executable binary. Optionally
+   enter its entry address (hexadecimal, in the selected instruction mode).
+5. Finish import. Open the program and examine the Memory Map. The
+   `wolfboot_manifest` block is a non-executable overlay; `wolfboot_payload`
+   begins at the selected payload address. Manifest fields have decoded comments.
+6. Use the ordinary Ghidra analysis workflow. For targets with vector tables or
+   special instruction modes, apply the appropriate processor-specific analysis.
+
+Default import is data-only, at address zero if no address is supplied. Automatic
+header inference assumes the file contains exactly one header and one payload;
+it is not proof of the layout. For executable import and extraction, confirm the
+actual header size explicitly. The loader intentionally rejects inconsistent
+explicit sizes rather than interpreting trailing data as firmware. A padded or
+truncated file can still resemble a standalone image if its boundary bytes are
+padding; do not use inference to analyze flash dumps.
+
+## Standalone parser and inspector
+
+The parser and CLI require only JDK 21 or newer. No Ghidra installation, Gradle,
+or network connection is needed for these commands. Run them from
+`ghidra/wolfBoot` within the repository.
+
+Linux / WSL Bash:
+
+```bash
+bash tools/test-parser.sh
+java -cp build/parser-classes wolfboot.cli.WolfBootInspect firmware.bin
+java -cp build/parser-classes wolfboot.cli.WolfBootInspect firmware.bin --header-size 256 --extract payload.bin
+```
+
+Windows PowerShell:
+
+```powershell
+.\tools\test-parser.ps1
+java -cp build/parser-classes wolfboot.cli.WolfBootInspect firmware.bin
+java -cp build/parser-classes wolfboot.cli.WolfBootInspect firmware.bin --header-size 256 --extract payload.bin
+```
+
+Replace 256 with the actual header size. Extraction refuses to overwrite files.
+All integrity and authenticity results are explicitly `NOT CHECKED`.
+
+## Development
+
+See [architecture](docs/architecture.md), [format](docs/image-format.md),
+[testing](docs/testing.md), and [roadmap](docs/roadmap.md).
+The [repository CI workflow](../../.github/workflows/ghidra-wolfboot.yml)
+runs the parser on Windows and Linux and builds the extension on Linux.
+Build output and Gradle caches remain local to this directory.
+
+## Licensing and attribution
+
+Project-authored ghidra-wolfBoot files are licensed under the GNU General Public
+License, version 3 or (at your option) any later version (GPL-3.0-or-later).
+See [LICENSE](LICENSE) for the complete GPLv3 text. Earlier versions made
+available under Apache-2.0 remain available under their original terms.
+The license applies to this extension, not unrelated components of its host
+repository.
+
+[wolfBoot](https://github.com/wolfSSL/wolfBoot) is a secure bootloader developed
+by [wolfSSL Inc.](https://www.wolfssl.com/). ghidra-wolfBoot is an independently
+developed Ghidra extension for inspecting wolfBoot firmware images. It is not
+currently an official wolfSSL product.
+
+Ghidra and the Gradle Wrapper retain their respective third-party licenses.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No upstream wolfBoot or
+Ghidra source files or binaries are bundled.

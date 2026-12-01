@@ -5,6 +5,9 @@ Le projet fournit une extension Ghidra pour analyser les exécutables H3IMG.
 Elle comprend un chargeur H3IMG et un analyseur des registres d'entrée/sortie
 mappés en mémoire (MMIO). Ghidra ne lance ni le FPGA ni le moniteur.
 
+Le chargeur wolfBoot, distinct du chargeur H3IMG et indépendant de l'architecture,
+est décrit dans :doc:`ghidra-wolfboot` (en anglais).
+
 Sources et installation
 -----------------------
 

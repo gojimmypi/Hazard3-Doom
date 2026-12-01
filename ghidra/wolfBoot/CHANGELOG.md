@@ -1,0 +1,45 @@
+<!--
+CHANGELOG.md
+
+Record changes to the wolfBoot Ghidra extension.
+
+Copyright (C) 2026 gojimmypi
+
+This file is part of ghidra-wolfBoot.
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+ghidra-wolfBoot is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 3 of the License, or
+(at your option) any later version.
+
+ghidra-wolfBoot is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+# Changelog
+
+## 0.1.0-dev (unreleased)
+
+- Adopt GPL-3.0-or-later for project-authored extension files in preparation
+  for a possible upstream contribution; retain third-party licensing and add
+  wolfSSL product attribution. No functional changes.
+
+- Initial standalone plaintext manifest parser and payload inspector.
+- Initial Ghidra loader and non-executable manifest annotations.
+- Target Ghidra 12.1.3 using its native loader option API; 12.2 support deferred.
+- Synthetic regression harness, build configuration, and testing instructions.
+- Native Windows clean build and packaging; synthetic GUI import, memory map,
+  disassembly and decompilation verified with Ghidra 12.1.3.
+- Source organized under `ghidra/wolfBoot`; repository CI moved to
+  `.github/workflows/ghidra-wolfboot.yml` and user guide added to the main docs.
+- Document extension removal and clean reinstall; add a Windows rebuild helper
+  that packages the extension and regenerates and compares synthetic payloads.
+- Headless import, automated Ghidra regression script and upstream-generated
+  fixture validation pending.

@@ -1,0 +1,49 @@
+/* build.gradle
+ *
+ * Configure extension compilation, parser regression tests, and Ghidra
+ * packaging.
+ *
+ * Copyright (C) 2026 gojimmypi
+ *
+ * This file is part of ghidra-wolfBoot.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * ghidra-wolfBoot is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * ghidra-wolfBoot is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// Use the official Ghidra packaging script; no native or third-party runtime dependencies.
+def installDir = findProperty('GHIDRA_INSTALL_DIR') ?: System.getenv('GHIDRA_INSTALL_DIR')
+if (!installDir) {
+    throw new GradleException('Set GHIDRA_INSTALL_DIR or pass -PGHIDRA_INSTALL_DIR=<Ghidra directory>')
+}
+def extensionScript = new File(installDir.toString(), 'support/buildExtension.gradle')
+if (!extensionScript.isFile()) {
+    throw new GradleException("Missing Ghidra extension build script: ${extensionScript}")
+}
+apply from: extensionScript.canonicalPath
+
+tasks.register('parserTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'wolfboot.format.WolfBootParserTest'
+}
+tasks.named('check') { dependsOn 'parserTest' }
+
+// The standalone main() harness is executed by parserTest, not by JUnit discovery.
+// Keep the standard test task available for any future framework-based tests.
+tasks.named('test') {
+    exclude 'wolfboot/format/WolfBootParserTest.class'
+    exclude 'wolfboot/format/WolfBootParserTest$*.class'
+}

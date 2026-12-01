@@ -1,4 +1,18 @@
-# Hazard3-Doom Ghidra Extension
+# Hazard3-Doom Ghidra Extensions
+
+This directory contains two independent Ghidra extensions:
+
+- [Hazard3H3IMG](Hazard3H3IMG/README.md): imports Hazard3-Doom H3IMG images and
+  provides a project-specific MMIO analyzer.
+- [wolfBoot](wolfBoot/README.md): imports standalone plaintext wolfBoot firmware
+  images and annotates their manifests. The loader is architecture-neutral and
+  does not depend on Hazard3H3IMG, the FPGA design, or Doom. See the
+  [wolfBoot Ghidra guide](../docs/user-guide/ghidra-wolfboot.rst).
+
+Build and install each extension separately using its own README and supported
+Ghidra version. Neither extension is required for normal Hazard3-Doom builds.
+
+## H3IMG format overview
 
 H3IMG is the executable image format used by the Hazard3-Doom boot monitor. 
 Each image contains a 64-byte header followed by a binary payload. Images can be 

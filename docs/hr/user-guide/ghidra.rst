@@ -5,6 +5,9 @@ Projekt sadrži proširenje za Ghidru za analizu izvršnih H3IMG datoteka.
 Proširenje uključuje učitavač H3IMG datoteka i analizator memorijski
 mapiranih ulazno-izlaznih registara (MMIO). Ghidra ne pokreće FPGA ni monitor.
 
+Zaseban učitavač wolfBoot, neovisan o arhitekturi i H3IMG proširenju, opisan je
+u :doc:`ghidra-wolfboot` (na engleskom).
+
 Izvorni kod i instalacija
 -------------------------
 

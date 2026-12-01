@@ -45,3 +45,4 @@ Débogage
 
    jtag-debugging
    ghidra
+   ghidra-wolfboot

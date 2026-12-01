@@ -1,0 +1,73 @@
+<!--
+architecture.md
+
+Describe extension architecture, parser boundaries, and loader design.
+
+Copyright (C) 2026 gojimmypi
+
+This file is part of ghidra-wolfBoot.
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+ghidra-wolfBoot is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 3 of the License, or
+(at your option) any later version.
+
+ghidra-wolfBoot is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+# Architecture
+
+## Layers
+
+- `wolfboot.format`: bounded little-endian format parser, tag registry, immutable
+  image model. Does not depend on Ghidra.
+- `wolfboot.io`: random-access file adapter for the independent parser.
+- `wolfboot.cli`: standalone inspector and streaming extraction of the original
+  payload; no duplicate parser implementation.
+- `wolfboot.loader`: Ghidra ByteProvider adapter, native loader lifecycle, import
+  options and memory blocks. Manifest annotations use byte arrays and decoded
+  comments so a big-endian payload language cannot misinterpret header integers.
+
+Input bytes are not modified. Original file data is stored using Ghidra FileBytes;
+manifest memory is a non-executable overlay in OTHER space. Runtime placement is
+explicit, not derived from the manifest address. Data-only mode maps the payload
+without execute permission. Processor-defined analysis still belongs to Ghidra.
+
+The parser limits a header to 1 MiB and 16,384 TLVs. These are resource limits for
+this implementation, not asserted wolfBoot format limits. Payload sizes are
+unsigned 32-bit values represented as Java long. The parser reads only the header.
+The CLI extracts with 64 KiB chunks; Ghidra uses its standard file-byte storage.
+
+The parser is deliberately stricter than individual target lookup functions. A
+successful parse is not evidence of a valid signature, correct target configuration,
+or boot authorization. Duplicate tags are preserved, with first-match lookup and
+an ambiguity warning. All ambiguity warnings disable executable import. Delta and
+possible compression markers also disable executable import. Unknown TLVs remain
+visible. Nested ELF/FIT detection is not implemented; the operator must select data
+mode for those payloads. Unknown future transforms cannot be inferred safely.
+
+## Dependencies and compatibility
+
+Target Ghidra 12.1.3 (`Ghidra_12.1.3_build`), JDK 21, Gradle 9.1.0 (minimum 8.5).
+The loader uses the 12.1.3 Option constructor API. Ghidra 12.2 introduced typed
+option builders and changed command-line option parsing; support for that release
+requires a separate compatibility review. The parser itself compiles with Java 21. No native or extra Java library is required. The build uses
+Ghidra's installed `support/buildExtension.gradle`; extension.properties version
+is substituted with the Ghidra version by that script. Project development
+version is 0.1.0-dev, independent of Ghidra's extension compatibility version.
+
+## Verification boundary
+
+Structure, digest integrity, signature validity, trusted key selection and target
+authorization are separate properties. Future verification should reuse existing
+cryptographic APIs and compare with wolfBoot library-mode tests. Never infer trust
+from embedded key digests. Never include private signing keys or persist symmetric
+keys. For future decryption, document plaintext persistence in Ghidra projects.

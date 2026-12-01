@@ -6,6 +6,9 @@ executables. It provides an H3IMG loader and an analyzer for project-specific
 memory-mapped I/O (MMIO) registers. Ghidra performs static analysis; it does
 not run the FPGA, monitor, or Doom application.
 
+A separate, architecture-neutral loader for wolfBoot firmware is described in
+:doc:`ghidra-wolfboot`. It does not require the H3IMG extension.
+
 Source and requirements
 -----------------------
 

@@ -1,0 +1,44 @@
+<!--
+roadmap.md
+
+Describe planned extension development milestones and scope.
+
+Copyright (C) 2026 gojimmypi
+
+This file is part of ghidra-wolfBoot.
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+ghidra-wolfBoot is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 3 of the License, or
+(at your option) any later version.
+
+ghidra-wolfBoot is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+# Roadmap
+
+1. Initial standalone parser, CLI, Ghidra loader and documentation (current source).
+2. Compile and package against pinned Ghidra 12.1.3; native Windows GUI import,
+   overlay, address mapping and disassembly of the synthetic fixture passed.
+   Exercise headless import, the Ghidra regression script, Linux integration
+   and big-endian data annotations. Evaluate Ghidra 12.2 separately.
+3. Generate fixtures using pinned wolfBoot v2.10.0 keytools; validate actual
+   signatures, large headers, custom TLVs and special image types against parser
+   results. Add upstream-generated fixture tests and headless regression CI.
+4. Publish v0.1.0 only after the above acceptance tests pass.
+5. Add exact authenticated-range digest validation using existing Java APIs.
+6. Evaluate signature verification adapters for conventional and post-quantum
+   algorithms, trusted key selection, and upstream library-mode comparison.
+7. Add explicit encrypted-image import; verify key, counter and padding semantics.
+8. Extend to flash dumps, partition trailers, nested formats, delta reconstruction,
+   compression and optional board profiles. Keep all board examples independent.
+
+No feature in a later milestone is claimed implemented by this source revision.
