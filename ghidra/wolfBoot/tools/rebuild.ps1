@@ -25,7 +25,8 @@
 # Rebuild, test and package the extension. Do not modify installed extensions.
 [CmdletBinding()]
 param(
-    [string]$GhidraInstallDir = $env:GHIDRA_INSTALL_DIR
+    [string]$GhidraInstallDir = $env:GHIDRA_INSTALL_DIR,
+    [string]$ExtensionDir
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,7 +38,11 @@ $GhidraInstallDir = (Resolve-Path -LiteralPath $GhidraInstallDir).ProviderPath
 if (-not (Test-Path -LiteralPath (Join-Path $GhidraInstallDir 'support/buildExtension.gradle') -PathType Leaf)) {
     throw "Missing Ghidra extension build script in $GhidraInstallDir"
 }
-Get-Command java, javac -CommandType Application -ErrorAction Stop | Out-Null
+foreach ($command in @('java', 'javac')) {
+    if (-not (Get-Command $command -CommandType Application -ErrorAction SilentlyContinue)) {
+        throw "Missing $command. Install JDK 21 and add its bin directory to PATH."
+    }
+}
 
 $previousInstallDir = $env:GHIDRA_INSTALL_DIR
 Push-Location -LiteralPath $root
@@ -60,9 +65,7 @@ try {
     $archive = $archives[0]
 
     Write-Host 'Compiling the standalone inspector and generating the synthetic test fixture.'
-    & .\tools\test-parser.ps1
-    & java -cp build/parser-classes wolfboot.format.WolfBootParserTest build/fixtures
-    if ($LASTEXITCODE -ne 0) { throw "Fixture generation failed (exit $LASTEXITCODE)" }
+    & .\tools\test-parser.ps1 -FixtureDir build/fixtures
 
     $fixture = 'build/fixtures/synthetic-wolfboot.bin'
     $payload = 'build/fixtures/synthetic-payload.bin'
@@ -79,7 +82,9 @@ try {
     Write-Host "Installable ZIP: $($archive.FullName)"
     Write-Host "ZIP SHA-256: $((Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash)"
     Write-Host "Synthetic fixture: $(Join-Path $root $fixture)"
-    Write-Host 'Build and standalone tests passed. Install the ZIP in Ghidra and import the fixture again to test the loader.'
+    Write-Host 'PASS: build and standalone tests. No installed extensions were modified.'
+    & .\tools\extension-status.ps1 -GhidraInstallDir $GhidraInstallDir -ExtensionDir $ExtensionDir -Archive $archive.FullName
+    Write-Host 'Next: install the ZIP if necessary, restart Ghidra, and run tools/test-headless.ps1.'
 } finally {
     Pop-Location
     $env:GHIDRA_INSTALL_DIR = $previousInstallDir

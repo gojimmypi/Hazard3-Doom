@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 gojimmypi
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+set -euo pipefail
+
+usage() {
+    cat <<'USAGE'
+Usage: inspect-wolfboot.sh IMAGE [CLI OPTIONS]
+
+Inspect a wolfBoot firmware image using WolfBootInspect.
+
+Examples:
+  inspect-wolfboot.sh sample_v1_signed.bin
+  inspect-wolfboot.sh sample_v1_signed.bin --header-size 256
+  inspect-wolfboot.sh sample_v1_signed.bin --header-size 256 --extract sample.bin
+
+Additional arguments are passed directly to WolfBootInspect.
+Relative image and extraction paths are resolved from the caller's directory.
+If the parser has not been built, tools/test-parser.sh is run first.
+USAGE
+}
+
+if [[ $# -eq 0 ]]; then
+    usage >&2
+    exit 2
+fi
+
+if [[ "$1" == '-h' || "$1" == '--help' ]]; then
+    usage
+    exit 0
+fi
+
+if [[ ! -f "$1" || ! -r "$1" ]]; then
+    printf 'Error: cannot read image: %s\n' "$1" >&2
+    exit 1
+fi
+
+if ! command -v java >/dev/null 2>&1; then
+    printf 'Error: Java is not available on PATH. Install JDK 21.\n' >&2
+    exit 1
+fi
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+project_dir=$(cd -- "$script_dir/.." && pwd)
+parser_classes="$project_dir/build/parser-classes"
+main_class="$parser_classes/wolfboot/cli/WolfBootInspect.class"
+
+if [[ ! -f "$main_class" ]]; then
+    if ! command -v javac >/dev/null 2>&1; then
+        printf 'Error: javac is not available on PATH. Install JDK 21.\n' >&2
+        exit 1
+    fi
+
+    printf 'Building and testing the wolfBoot parser...\n' >&2
+    (cd -- "$project_dir" && bash tools/test-parser.sh) >&2
+
+    if [[ ! -f "$main_class" ]]; then
+        printf 'Error: parser class was not generated: %s\n' "$main_class" >&2
+        exit 1
+    fi
+fi
+
+exec java -cp "$parser_classes" wolfboot.cli.WolfBootInspect "$@"

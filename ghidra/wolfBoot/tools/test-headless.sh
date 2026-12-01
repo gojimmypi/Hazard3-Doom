@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-headless.sh
 #
-# Run the synthetic firmware import regression in headless Ghidra.
+# Run synthetic and signed firmware import regressions in headless Ghidra.
 #
 # Copyright (C) 2026 gojimmypi
 #
@@ -24,41 +24,161 @@
 
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-cd "$root"
-
-# Use an existing Ghidra installation with the extension already installed.
-: "${GHIDRA_INSTALL_DIR:?Set GHIDRA_INSTALL_DIR to the Ghidra installation directory}"
-analyzer="$GHIDRA_INSTALL_DIR/support/analyzeHeadless"
-if [[ ! -x "$analyzer" ]]; then
-    echo "Ghidra headless launcher not found or not executable: $analyzer" >&2
+# Optional directory with additional upstream-signed architecture fixtures.
+show_output=false
+if [[ ${1:-} == --show-output ]]; then
+    show_output=true
+    shift
+fi
+if (( $# > 1 )); then
+    echo "Usage: $0 [--show-output] [signed-fixture-directory]" >&2
     exit 1
 fi
+signed_dir=""
+if (( $# == 1 )); then
+    if [[ ! -d "$1" ]]; then
+        printf 'FAIL: Signed fixture directory does not exist: %s\n' "$1" >&2
+        exit 1
+    fi
+    if ! signed_dir=$(cd -- "$1" && pwd -P); then
+        printf 'FAIL: Cannot resolve signed fixture directory: %s\n' "$1" >&2
+        exit 1
+    fi
+    for name in arm-cortex x86-64 powerpc-be; do
+        if [[ ! -f "$signed_dir/$name-payload_v1_signed.bin" ]]; then
+            echo "Missing signed fixture: $signed_dir/$name-payload_v1_signed.bin" >&2
+            exit 1
+        fi
+    done
+fi
+
+# Resolve before changing directory so relative paths work too.
+# A Windows installation is not a substitute for a native Linux distribution.
+print_install_guidance() {
+    printf '%s\n' \
+        'Set GHIDRA_INSTALL_DIR to an extracted native Linux Ghidra installation.' \
+        'Example: export GHIDRA_INSTALL_DIR=/path/to/ghidra_12.1.3_PUBLIC' \
+        'If using native Windows Ghidra, run tools/test-headless.ps1 in PowerShell instead.' \
+        'For parser-only testing (no Ghidra required), run bash tools/test-parser.sh.' >&2
+}
+if [[ -z ${GHIDRA_INSTALL_DIR:-} ]]; then
+    echo 'FAIL: GHIDRA_INSTALL_DIR is not set.' >&2
+    print_install_guidance
+    exit 1
+fi
+if [[ ! -d "$GHIDRA_INSTALL_DIR" ]]; then
+    printf 'FAIL: Ghidra installation directory does not exist or is not accessible: %s\n' "$GHIDRA_INSTALL_DIR" >&2
+    print_install_guidance
+    exit 1
+fi
+if ! resolved_install_dir=$(cd -- "$GHIDRA_INSTALL_DIR" && pwd -P); then
+    printf 'FAIL: Cannot resolve Ghidra installation directory: %s\n' "$GHIDRA_INSTALL_DIR" >&2
+    print_install_guidance
+    exit 1
+fi
+GHIDRA_INSTALL_DIR=$resolved_install_dir
+cd "$root"
+analyzer="$GHIDRA_INSTALL_DIR/support/analyzeHeadless"
+if [[ ! -f "$analyzer" || ! -x "$analyzer" ]]; then
+    printf 'FAIL: Ghidra headless launcher missing or not executable: %s\n' "$analyzer" >&2
+    print_install_guidance
+    exit 1
+fi
+printf 'Ghidra installation: %s\n' "$GHIDRA_INSTALL_DIR"
+
+# CI installs into the distribution. Custom per-user settings directories
+# are supported by Ghidra itself, so do not assume a fixed Linux user path.
+installed_dir="$GHIDRA_INSTALL_DIR/Ghidra/Extensions/ghidra-wolfboot"
+if [[ -d "$installed_dir" ]]; then
+    for file in Module.manifest extension.properties lib/ghidra-wolfboot.jar \
+        ghidra_scripts/CheckWolfBootImport.java ghidra_scripts/CheckWolfBootArchitecture.java; do
+        if [[ ! -f "$installed_dir/$file" ]]; then
+            echo "Incomplete or outdated extension: missing $installed_dir/$file" >&2
+            exit 1
+        fi
+    done
+    printf 'Distribution extension directory: %s\n' "$installed_dir"
+else
+    printf 'No distribution extension found at %s; testing Ghidra user extension discovery.\n' "$installed_dir"
+fi
+
+run_headless() {
+    local name=$1 log=$2 pass_pattern=$3 status=0 reason=""
+    shift 3
+    printf 'Running: %s\nLog: %s\n' "$name" "$log"
+    if [[ "$show_output" == true ]]; then
+        "$analyzer" "$@" 2>&1 | tee "$log" || status=$?
+    else
+        "$analyzer" "$@" >"$log" 2>&1 || status=$?
+    fi
+    if grep -Fq 'Invalid loader name specified: WolfBootLoader' "$log"; then
+        reason='Ghidra cannot discover WolfBootLoader. Install/enable the current ZIP, restart Ghidra, and check the actual Settings Directory.'
+    elif (( status != 0 )); then
+        reason="Headless launcher or log capture failed (exit $status)."
+    elif grep -Fq 'REPORT SCRIPT ERROR:' "$log"; then
+        reason='Ghidra reported a script error.'
+    elif ! grep -Eq "$pass_pattern" "$log"; then
+        reason='Expected regression PASS message missing.'
+    fi
+    if [[ -n "$reason" ]]; then
+        if [[ "$show_output" != true ]]; then tail -n 20 "$log" >&2; fi
+        printf 'FAIL: %s. %s Log: %s\n' "$name" "$reason" "$log" >&2
+        return 1
+    fi
+}
 
 # Generate a fresh fixture and use a unique project and log for every run.
-bash tools/test-parser.sh
 mkdir -p build/headless
 run_dir=$(mktemp -d "$root/build/headless/run.XXXXXX")
-java -cp build/parser-classes wolfboot.format.WolfBootParserTest "$run_dir"
+printf 'Headless run directory: %s\n' "$run_dir"
+bash tools/test-parser.sh "$run_dir"
 log="$run_dir/headless.log"
 
 # Exercise the installed loader and its packaged post-import script.
 # Auto-analysis is disabled to isolate the loader regression.
-"$analyzer" "$run_dir" wolfboot-smoke \
+run_headless 'synthetic RISC-V smoke test' "$log" \
+    'CheckWolfBootImport\.java> PASS: wolfBoot synthetic fixture layout and payload([[:space:]]+\(GhidraScript\))?[[:space:]]*$' \
+    "$run_dir" wolfboot-smoke \
     -import "$run_dir/synthetic-wolfboot.bin" \
     -loader WolfBootLoader -processor RISCV:LE:32:default -cspec gcc \
     -loader-headerSize 256 -loader-payloadAddress 0x10000 \
     -loader-entryAddress 0x10000 -loader-executable true \
-    -noanalysis -deleteProject -postScript CheckWolfBootImport.java \
-    2>&1 | tee "$log"
+    -noanalysis -deleteProject -postScript CheckWolfBootImport.java
+printf 'PASS: headless wolfBoot import regression\n'
 
-# Ghidra can catch a script exception and still exit successfully. Require the
-# actual script's decorated PASS message, not just the launcher exit status.
-if grep -Fq 'REPORT SCRIPT ERROR:' "$log"; then
-    echo "FAIL: Ghidra reported a script error; see $log" >&2
-    exit 1
-fi
-if ! grep -Eq 'CheckWolfBootImport\.java> PASS: wolfBoot synthetic fixture layout and payload([[:space:]]+\(GhidraScript\))?[[:space:]]*$' "$log"; then
-    echo "FAIL: wolfBoot regression PASS message missing; see $log" >&2
-    exit 1
-fi
-printf 'PASS: headless wolfBoot import regression\nLog: %s\n' "$log"
+check_architecture() {
+    local name=$1 fixture=$2 language=$3 compiler=$4 base=$5 payload=$6 first_length=$7
+    local arch_log="$run_dir/$name.log"
+    if [[ ! -f "$fixture" ]]; then
+        echo "Missing fixture: $fixture" >&2
+        return 1
+    fi
+    # The fixed language IDs contain no regex metacharacters.
+    local pass_pattern="CheckWolfBootArchitecture\.java> PASS: wolfBoot architecture import $language([[:space:]]+\(GhidraScript\))?[[:space:]]*$"
+    run_headless "$name" "$arch_log" "$pass_pattern" \
+        "$run_dir" "wolfboot-$name" \
+        -import "$fixture" -loader WolfBootLoader -processor "$language" -cspec "$compiler" \
+        -loader-headerSize 256 -loader-payloadAddress "$base" \
+        -loader-entryAddress "$base" -loader-executable true \
+        -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java \
+        "$fixture" "$language" "$base" "$payload" "$first_length"
+    printf 'PASS: wolfBoot architecture import %s\n' "$language"
+}
+
+architecture_fixture() {
+    if [[ -n "$signed_dir" ]]; then
+        printf '%s/%s-payload_v1_signed.bin\n' "$signed_dir" "$1"
+    else
+        printf '%s/%s-synthetic.bin\n' "$run_dir" "$1"
+    fi
+}
+
+check_architecture riscv32-signed "$root/src/test/fixtures/riscv32-signed.bin" \
+    RISCV:LE:32:default gcc 0x10000 130000006f000000 4
+check_architecture arm-cortex "$(architecture_fixture arm-cortex)" \
+    ARM:LE:32:Cortex default 0x10000 00bffee7 2
+check_architecture x86-64 "$(architecture_fixture x86-64)" \
+    x86:LE:64:default gcc 0x100010000 90ebfe 1
+check_architecture powerpc-be "$(architecture_fixture powerpc-be)" \
+    PowerPC:BE:32:default default 0x10000 6000000048000000 4
+printf 'PASS: all wolfBoot architecture import regressions\nLogs: %s\n' "$run_dir"

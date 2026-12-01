@@ -28,11 +28,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 1. Initial standalone parser, CLI, Ghidra loader and documentation (current source).
 2. Compile and package against pinned Ghidra 12.1.3; native Windows GUI import,
    overlay, address mapping and disassembly of the synthetic fixture passed.
-   Exercise headless import, the Ghidra regression script, Linux integration
-   and big-endian data annotations. Evaluate Ghidra 12.2 separately.
-3. Generate fixtures using pinned wolfBoot v2.10.0 keytools; validate actual
-   signatures, large headers, custom TLVs and special image types against parser
-   results. Add upstream-generated fixture tests and headless regression CI.
+   Native Windows headless import and Linux headless CI passed. Additional
+   architecture regression cases are implemented and await execution
+   validation. Evaluate Ghidra 12.2 separately.
+3. Genuine Ed25519/SHA-256 signed RISC-V firmware generated with pinned
+   wolfBoot v2.10.0 keytools: parser, extraction and native Windows Ghidra
+   import passed. Expand upstream-generated fixtures for other algorithms,
+   large headers, custom TLVs and special image types. Signature verification
+   remains a later milestone.
 4. Publish v0.1.0 only after the above acceptance tests pass.
 5. Add exact authenticated-range digest validation using existing Java APIs.
 6. Evaluate signature verification adapters for conventional and post-quantum

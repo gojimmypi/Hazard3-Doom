@@ -71,6 +71,7 @@ jobs:
           test -f "$extensions/ghidra-wolfboot/Module.manifest"
           test -f "$extensions/ghidra-wolfboot/lib/ghidra-wolfboot.jar"
           test -f "$extensions/ghidra-wolfboot/ghidra_scripts/CheckWolfBootImport.java"
+          test -f "$extensions/ghidra-wolfboot/ghidra_scripts/CheckWolfBootArchitecture.java"
       - name: Headless Ghidra import regression
         shell: bash
         run: bash tools/test-headless.sh

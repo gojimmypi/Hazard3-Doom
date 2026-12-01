@@ -63,11 +63,31 @@ $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
 
 The helper performs the clean Gradle build, standalone tests, synthetic fixture
 inspection and extraction, and compares the original and extracted payloads.
-It reports the freshly built extension ZIP and SHA-256 checksum. Follow the
+It reports the freshly built extension ZIP and SHA-256 checksum, and checks
+whether the selected Ghidra installation contains matching extension files.
+A missing or stale extension produces a warning, not a build failure. Follow the
 [uninstall and update procedure](../README.md#uninstall-and-update) to remove
 and reinstall the extension. Repeat the smoke test using a fresh import, not
 an existing Ghidra program. The helper does not run the Ghidra smoke test or
-headless analysis automatically.
+headless analysis automatically. Installation remains an explicit operation.
+
+To check the installation without rebuilding or modifying any files, run from
+the extension source directory:
+
+```powershell
+.\tools\extension-status.ps1
+.\tools\extension-status.ps1 -Archive 'dist\ghidra_12.1.3_PUBLIC_20261201_ghidra-wolfboot.zip'
+```
+
+Substitute the actual ZIP name. The helper checks the manifest, properties,
+loader JAR and packaged regression scripts. If there is exactly one local
+extension ZIP, it uses that archive by default. Otherwise, select the archive
+explicitly; without one, only required files and script contents are checked.
+If Ghidra uses a custom settings directory, find it in Help > Runtime
+Information > Application Layout > Settings Directory, and pass the full
+`Extensions/ghidra-wolfboot` path using `-ExtensionDir`. This option locates
+files for inspection; it does not change Ghidra's extension search path.
+A file match is not a substitute for a successful headless import.
 
 ## Ghidra smoke test
 
@@ -100,7 +120,10 @@ and imports it into a temporary Ghidra project using the installed
 address, entry address and executable mapping. It runs the installed
 `CheckWolfBootImport.java` without automatic analysis. Each invocation uses a
 unique directory under `build/headless/`; Ghidra removes the temporary project
-on normal completion, and the fixture and `headless.log` are retained.
+on normal completion, and the fixtures and per-case logs are retained.
+Use `bash tools/test-headless.sh --show-output` to stream the full output
+while retaining logs. Linux checks distribution-installed files if present;
+otherwise the actual headless import checks user extension discovery.
 
 ### Native Windows PowerShell
 
@@ -119,12 +142,32 @@ unblock the individual file where permitted:
 ```powershell
 Unblock-File .\tools\test-parser.ps1
 Unblock-File .\tools\test-headless.ps1
+Unblock-File .\tools\extension-status.ps1
 ```
 
 The Windows helper follows the same regression procedure as the Linux script.
 It can also be invoked from the repository root as
 `.\ghidra\wolfBoot\tools\test-headless.ps1`. It does not rebuild or install
 an extension; use the rebuild and update procedure first to test a new build.
+The Windows helper checks the installed files before compiling fixtures or
+launching Ghidra. To select a particular build archive or a custom extension
+location, use `-ExtensionArchive` or `-ExtensionDir` respectively. The
+`-ShowOutput` switch streams full Ghidra output as well as saving it.
+
+Both headless helpers report the case name, a concise result and log location
+by default. On failure they display the last 20 log lines and a specific
+error message. `Invalid loader name specified: WolfBootLoader` indicates
+loader discovery failed before import. Install or enable the current ZIP,
+close Ghidra completely, restart it, and repeat the test. A reported script
+error, nonzero launcher exit or missing exact script PASS marker remains a
+failure. Ghidra processor compiler warnings do not by themselves fail tests.
+
+The parser helpers require JDK 21 or later (both `java` and `javac` on PATH).
+They accept an optional fixture output directory (`-FixtureDir` in PowerShell,
+first positional argument in Bash) relative to the extension source directory
+or an absolute path. This avoids running the regression twice to generate
+fixtures. Do not run clean builds and regression helpers concurrently in the
+same working tree because they share generated build output.
 
 ### Result validation
 
@@ -135,9 +178,10 @@ Ghidra returns exit status zero. No signature verification is performed.
 In GitHub Actions, the extension job extracts the freshly built installation
 ZIP into the temporary Ghidra distribution's `Ghidra/Extensions` directory
 before running the same script. The installation ZIP is uploaded only after
-this regression passes. The headless CI run remains pending verification.
+this regression passes. Linux headless CI passed in run 46729866211 at
+commit `37cb4b52942bdba578a8a8af37815653e075c39d` on December 1, 2026.
 
-## Upstream-generated fixtures (pending)
+## Upstream-generated fixtures
 
 Use a disposable clone of wolfBoot and test signing keys only. The following
 Bash example uses the v2.10.0 tools; confirm the actual header size printed by
@@ -155,11 +199,70 @@ printf '\x13\x00\x00\x00\x6f\x00\x00\x00' > sample.bin
 ```
 
 The expected output is `sample_v1_signed.bin`. Inspect it and compare the exact
-extracted bytes with `sample.bin`. Do not commit the private key, keystore or
-unrelated generated files. Expand to RSA, ECC, ML-DSA, unsigned, and custom TLVs;
+extracted bytes with `sample.bin`. This procedure passed on December 1, 2026,
+including native Windows Ghidra import and RISC-V disassembly. The recorded
+fixture and provenance are in [src/test/fixtures](../src/test/fixtures/README.md).
+Do not commit the private key, keystore or unrelated generated files. Future
+tests should expand to RSA, ECC, ML-DSA, unsigned, and custom TLVs;
 record full upstream and submodule revisions, command line, header size, hashes
 and expected manifest values. Use upstream `test-lib` with matching configuration
 and trust anchor as the verification oracle when adding cryptographic checks.
+
+## Multi-architecture regression
+
+Both headless helpers now retain the original synthetic RISC-V smoke test
+and run the following additional imports using the installed extension:
+
+| Fixture | Ghidra language | Compiler | Payload/entry address |
+| --- | --- | --- | --- |
+| Recorded upstream-signed RISC-V | `RISCV:LE:32:default` | `gcc` | `0x10000` |
+| Synthetic ARM Thumb | `ARM:LE:32:Cortex` | `default` | `0x10000` |
+| Synthetic x86-64 | `x86:LE:64:default` | `gcc` | `0x100010000` |
+| Synthetic big-endian PowerPC | `PowerPC:BE:32:default` | `default` | `0x10000` |
+
+The tests check exact header and payload bytes, overlay and runtime addresses,
+permissions, entry points, little-endian manifest annotations, and disassembly
+of a NOP followed by a self-branch. The x86-64 address exercises a mapping
+above 4 GiB. The PowerPC case checks a little-endian header with big-endian code.
+All fixtures have a 256-byte manifest. No digest or signature verification is
+performed. Synthetic signatures are placeholders, not valid signatures.
+Each case produces a separate log. Successful runs end with
+`PASS: all wolfBoot architecture import regressions`.
+
+### Optional genuine signed fixtures for the additional architectures
+
+Use the disposable wolfBoot checkout and test signing key described above.
+From that checkout, in Linux / WSL Bash:
+
+```bash
+printf '\x00\xbf\xfe\xe7' > arm-cortex-payload.bin
+printf '\x90\xeb\xfe' > x86-64-payload.bin
+printf '\x60\x00\x00\x00\x48\x00\x00\x00' > powerpc-be-payload.bin
+for name in arm-cortex x86-64 powerpc-be; do
+    ./tools/keytools/sign --ed25519 --sha256 "$name-payload.bin" test-private.der 1 || break
+done
+```
+
+Confirm all three signer invocations succeed with 256-byte headers. From the
+extension directory, run the Linux helper with the absolute path to the
+checkout containing the three `*-payload_v1_signed.bin` files:
+
+```bash
+bash tools/test-headless.sh /path/to/disposable/wolfBoot
+```
+
+Or, using native Windows PowerShell and a Windows path to that checkout:
+
+```powershell
+.\tools\test-headless.ps1 -SignedFixtureDir 'C:\path\to\disposable\wolfBoot'
+```
+
+These options substitute genuine signed images for the three additional
+synthetic cases. The fixed RISC-V fixture is still tested. Ordinary CI uses
+synthetic additional-architecture fixtures so it does not need a wolfBoot
+checkout, a signing tool or a private key. On December 1, 2026, all four
+architecture cases passed in native Windows Ghidra 12.1.3. Linux CI
+confirmation of the expanded cases remains pending.
 
 ## Validation status at source creation
 
@@ -193,6 +296,8 @@ and trust anchor as the verification oracle when adding cryptographic checks.
   import also passed with Ghidra 12.1.3: all four loader options were applied,
   the packaged regression script reported PASS, the import succeeded, and
   the launcher returned zero with no reported script errors. A subsequent
-  fresh standalone parser compilation and test also passed. The Windows
-  headless helper itself still requires execution testing. Actual wolfBoot
-  signer fixtures and Linux headless CI remain unverified. See the [repository user guide](../../../docs/user-guide/ghidra-wolfboot.rst).
+  fresh standalone parser compilation and test also passed. The upstream-signed
+  RISC-V fixture and Linux headless CI subsequently passed. The expanded
+  Windows headless helper also passed RISC-V, ARM Cortex-M, x86-64 and
+  big-endian PowerPC after the new extension was installed. See the
+  [repository user guide](../../../docs/user-guide/ghidra-wolfboot.rst).

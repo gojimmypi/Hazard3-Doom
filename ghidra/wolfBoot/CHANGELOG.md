@@ -41,5 +41,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   `.github/workflows/ghidra-wolfboot.yml` and user guide added to the main docs.
 - Document extension removal and clean reinstall; add a Windows rebuild helper
   that packages the extension and regenerates and compares synthetic payloads.
-- Headless import, automated Ghidra regression script and upstream-generated
-  fixture validation pending.
+- Linux headless CI and native Windows import of genuine wolfBoot v2.10.0
+  Ed25519/SHA-256 signed RISC-V firmware validated.
+- Add a recorded upstream-signed fixture with provenance, 11 standalone
+  regression checks, and headless ARM Thumb, x86-64 and big-endian PowerPC
+  regression cases. New headless cases await execution validation.

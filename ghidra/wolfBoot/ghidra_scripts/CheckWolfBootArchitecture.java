@@ -1,0 +1,93 @@
+/* CheckWolfBootArchitecture.java
+ *
+ * Validate architecture-specific wolfBoot imports and manifest annotations.
+ *
+ * Copyright (C) 2026 gojimmypi
+ *
+ * This file is part of ghidra-wolfBoot.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * ghidra-wolfBoot is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * ghidra-wolfBoot is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// @category wolfBoot
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HexFormat;
+
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.mem.MemoryBlock;
+
+public class CheckWolfBootArchitecture extends GhidraScript {
+    private void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+
+    @Override public void run() throws Exception {
+        String[] args = getScriptArgs();
+        require(args.length == 5, "Expected fixture, language, base, payload hex, first instruction length");
+        byte[] fixture = Files.readAllBytes(Path.of(args[0]));
+        String language = args[1];
+        long base = Long.decode(args[2]);
+        byte[] expected = HexFormat.of().parseHex(args[3]);
+        int firstLength = Integer.parseInt(args[4]);
+        require(fixture.length == 256 + expected.length, "Fixture size mismatch");
+        require(currentProgram.getLanguageID().toString().equals(language), "Unexpected language");
+
+        var memory = currentProgram.getMemory();
+        MemoryBlock manifest = memory.getBlock("wolfboot_manifest");
+        MemoryBlock payload = memory.getBlock("wolfboot_payload");
+        require(manifest != null && payload != null, "Missing wolfBoot blocks");
+        require(manifest.getSize() == 256 && payload.getSize() == expected.length,
+            "Unexpected memory block sizes");
+        require(manifest.isRead() && !manifest.isWrite() && !manifest.isExecute() &&
+            manifest.getStart().getAddressSpace().isOverlaySpace() && manifest.getStart().getOffset() == 0,
+            "Unexpected manifest mapping");
+        require(payload.isRead() && !payload.isWrite() && payload.isExecute() &&
+            !payload.getStart().getAddressSpace().isOverlaySpace() && payload.getStart().getOffset() == base,
+            "Unexpected payload mapping");
+        Address entry = payload.getStart();
+        require(currentProgram.getSymbolTable().isExternalEntryPoint(entry), "Missing entry point");
+        byte[] actual = new byte[expected.length];
+        require(memory.getBytes(entry, actual) == actual.length && Arrays.equals(actual, expected),
+            "Payload bytes mismatch");
+        byte[] header = new byte[256];
+        require(memory.getBytes(manifest.getStart(), header) == header.length &&
+            Arrays.equals(header, Arrays.copyOf(fixture, 256)), "Manifest bytes mismatch");
+
+        var listing = currentProgram.getListing();
+        Address start = manifest.getStart();
+        require(("Payload length (LE32): " + expected.length).equals(
+            listing.getComment(CommentType.EOL, start.addNoWrap(4))), "Payload length annotation mismatch");
+        require("version 1".equals(listing.getComment(CommentType.EOL, start.addNoWrap(12))),
+            "Little-endian version annotation mismatch");
+        String plate = listing.getComment(CommentType.PLATE, start);
+        require(plate != null && plate.contains("Integrity: NOT CHECKED") &&
+            plate.contains("Authenticity: NOT CHECKED"), "Unexpected verification status");
+
+        // Decode the two instructions without relying on automatic analysis.
+        require(disassemble(entry), "Disassembly failed");
+        var first = listing.getInstructionAt(entry);
+        Address secondAddress = entry.addNoWrap(firstLength);
+        var second = listing.getInstructionAt(secondAddress);
+        require(first != null && first.getLength() == firstLength && second != null &&
+            second.getLength() == expected.length - firstLength, "Unexpected instruction boundaries");
+        require(Arrays.asList(second.getFlows()).contains(secondAddress), "Expected self-branch");
+        println("PASS: wolfBoot architecture import " + language);
+    }
+}

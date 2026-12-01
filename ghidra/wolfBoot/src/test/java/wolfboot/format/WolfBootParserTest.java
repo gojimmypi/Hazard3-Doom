@@ -27,10 +27,12 @@ package wolfboot.format;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.Arrays;
 import java.util.Random;
 
-/** Dependency-free regression harness. Fixtures are synthetic, not signed/authenticated images. */
+/** Dependency-free regression harness. Includes synthetic fixtures and a recorded upstream-signed image. */
 public final class WolfBootParserTest {
     private static int passed;
     private static final byte[] PAYLOAD = {0x13, 0, 0, 0, 0x6f, 0, 0, 0};
@@ -39,12 +41,15 @@ public final class WolfBootParserTest {
         final int header;
         int p = 8;
         Fixture(int header) {
+            this(header, PAYLOAD);
+        }
+        Fixture(int header, byte[] payload) {
             this.header = header;
-            bytes = new byte[header + PAYLOAD.length];
+            bytes = new byte[header + payload.length];
             Arrays.fill(bytes, 0, header, (byte) 0xff);
             System.arraycopy(new byte[] {'W','O','L','F'}, 0, bytes, 0, 4);
-            put32(bytes, 4, PAYLOAD.length);
-            System.arraycopy(PAYLOAD, 0, bytes, header, PAYLOAD.length);
+            put32(bytes, 4, payload.length);
+            System.arraycopy(payload, 0, bytes, header, payload.length);
         }
         Fixture field(int tag, byte[] value) {
             if ((p & 1) != 0) p++;
@@ -89,6 +94,41 @@ public final class WolfBootParserTest {
         catch (WolfBootParser.FormatException e) { passed++; return; }
         throw new AssertionError("Accepted invalid fixture: " + name);
     }
+    private static void testSignedFixture() throws Exception {
+        byte[] bytes = Files.readAllBytes(Path.of("src/test/fixtures/riscv32-signed.bin"));
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        check(hash.equals("6a9602049b8b7e9ef297bb6e23dfd5687c99ce622fdbe8393aac9c1ad2385ce7"),
+            "signed fixture provenance hash");
+        var image = parse(bytes, 0);
+        check(image.inferredHeader() && image.headerSize() == 256 && image.payloadSize() == 8,
+            "signed fixture inferred layout");
+        var explicit = parse(bytes, 256);
+        check(!explicit.inferredHeader() && explicit.payloadSize() == 8, "signed fixture explicit layout");
+        check(image.imageType() == 0x0101 && image.allowsRawCode(), "signed fixture image type");
+        check(image.fields().size() == 6 && image.warnings().isEmpty(), "signed fixture field count");
+        check(image.first(1).orElseThrow().description().equals("version 1"), "signed fixture version");
+        check(image.first(2).orElseThrow().description().equals("1796161138 (raw timestamp seconds)"),
+            "signed fixture timestamp");
+        check(image.first(0x10).orElseThrow().offset() == 0x2c &&
+            image.first(0x10).orElseThrow().length() == 32, "signed fixture public key digest");
+        check(image.first(3).orElseThrow().offset() == 0x54 &&
+            image.first(3).orElseThrow().description().equals(
+                "7f3c2815ea798425e90261d97a2a6761618271a8998e2f4239922728cc5ea3ae"),
+            "signed fixture stored digest");
+        check(image.first(0x20).orElseThrow().offset() == 0x7c &&
+            image.first(0x20).orElseThrow().length() == 64, "signed fixture signature field");
+        check(Arrays.equals(Arrays.copyOfRange(bytes, image.headerSize(), bytes.length), PAYLOAD),
+            "signed fixture exact payload");
+    }
+
+    private static void writeArchitectureFixture(Path dir, String name, String hex) throws IOException {
+        byte[] payload = HexFormat.of().parseHex(hex);
+        // Synthetic manifest; the digest and signature are placeholders.
+        Fixture fixture = new Fixture(256, payload).standard(0x0101, 3, 64);
+        Files.write(dir.resolve(name + "-synthetic.bin"), fixture.bytes);
+        Files.write(dir.resolve(name + "-payload.bin"), payload);
+    }
+
     public static void main(String[] args) throws Exception {
         Fixture f = new Fixture(256).standard(0x0101,3,64);
         var i = parse(f.bytes,0);
@@ -145,7 +185,13 @@ public final class WolfBootParserTest {
             Path dir=Path.of(args[0]); Files.createDirectories(dir);
             Files.write(dir.resolve("synthetic-wolfboot.bin"),f.bytes);
             Files.write(dir.resolve("synthetic-payload.bin"),PAYLOAD);
+            writeArchitectureFixture(dir, "arm-cortex", "00bffee7");
+            writeArchitectureFixture(dir, "x86-64", "90ebfe");
+            writeArchitectureFixture(dir, "powerpc-be", "6000000048000000");
         }
         System.out.println("PASS: " + passed + " regression checks (including 1000 mutations)");
+        int baseline = passed;
+        testSignedFixture();
+        System.out.println("PASS: " + (passed - baseline) + " upstream-signed fixture checks");
     }
 }

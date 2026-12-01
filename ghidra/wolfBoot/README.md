@@ -175,6 +175,28 @@ or network connection is needed for these commands. Run them from
 Linux / WSL Bash:
 
 ```bash
+bash tools/inspect-wolfboot.sh firmware.bin
+bash tools/inspect-wolfboot.sh firmware.bin --header-size 256 --extract payload.bin
+```
+
+Windows PowerShell:
+
+```powershell
+.\tools\inspect-wolfboot.ps1 firmware.bin
+.\tools\inspect-wolfboot.ps1 firmware.bin --header-size 256 --extract payload.bin
+```
+
+Both wrappers locate the parser relative to the script and run the standalone
+parser build and regression tests if the compiled inspector is missing.
+Image and extraction paths are relative to the caller's current directory.
+Quote paths containing spaces. Use `--help` to display wrapper usage.
+
+To rebuild the parser after changing Java sources, or to invoke the Java CLI
+manually, use the following commands from `ghidra/wolfBoot`.
+
+Linux / WSL Bash:
+
+```bash
 bash tools/test-parser.sh
 java -cp build/parser-classes wolfboot.cli.WolfBootInspect firmware.bin
 java -cp build/parser-classes wolfboot.cli.WolfBootInspect firmware.bin --header-size 256 --extract payload.bin
@@ -188,7 +210,9 @@ java -cp build/parser-classes wolfboot.cli.WolfBootInspect firmware.bin
 java -cp build/parser-classes wolfboot.cli.WolfBootInspect firmware.bin --header-size 256 --extract payload.bin
 ```
 
-Replace 256 with the actual header size. Extraction refuses to overwrite files.
+Replace 256 with the actual header size. Extraction requires an explicit header
+size and refuses to overwrite files. When repeating an extraction, choose a new
+output filename or remove the previous extracted file after reviewing it.
 All integrity and authenticity results are explicitly `NOT CHECKED`.
 
 ## Development

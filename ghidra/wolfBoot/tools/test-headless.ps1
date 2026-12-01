@@ -1,6 +1,6 @@
 # test-headless.ps1
 #
-# Run the synthetic firmware import regression in native Windows Ghidra.
+# Run synthetic and signed firmware import regressions in native Windows Ghidra.
 #
 # Copyright (C) 2026 gojimmypi
 #
@@ -23,7 +23,11 @@
 
 [CmdletBinding()]
 param(
-    [string]$GhidraInstallDir = $env:GHIDRA_INSTALL_DIR
+    [string]$GhidraInstallDir = $env:GHIDRA_INSTALL_DIR,
+    [string]$SignedFixtureDir,
+    [string]$ExtensionDir,
+    [string]$ExtensionArchive,
+    [switch]$ShowOutput
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,16 +40,62 @@ $analyzer = Join-Path $GhidraInstallDir 'support/analyzeHeadless.bat'
 if (-not (Test-Path -LiteralPath $analyzer -PathType Leaf)) {
     throw "Ghidra headless launcher not found: $analyzer"
 }
-Get-Command java, javac -CommandType Application -ErrorAction Stop | Out-Null
+
+if ($SignedFixtureDir) {
+    $SignedFixtureDir = (Resolve-Path -LiteralPath $SignedFixtureDir).ProviderPath
+    foreach ($name in @('arm-cortex', 'x86-64', 'powerpc-be')) {
+        $requiredFixture = Join-Path $SignedFixtureDir "$name-payload_v1_signed.bin"
+        if (-not (Test-Path -LiteralPath $requiredFixture -PathType Leaf)) { throw "Missing signed fixture: $requiredFixture" }
+    }
+}
+
+& (Join-Path $PSScriptRoot 'extension-status.ps1') -GhidraInstallDir $GhidraInstallDir -ExtensionDir $ExtensionDir -Archive $ExtensionArchive -RequireInstalled
+
+function Invoke-HeadlessCheck {
+    param([string]$Name, [string[]]$HeadlessArguments, [string]$Log, [string]$PassPattern)
+    Write-Host "Running: $Name"
+    Write-Host "Log: $Log"
+    # In Windows PowerShell 5.1, native stderr is represented as ErrorRecord
+    # objects. Convert it to text and check the actual native exit code.
+    $previousPreference = $ErrorActionPreference
+    $writer = [System.IO.StreamWriter]::new($Log, $false, [System.Text.UTF8Encoding]::new($false))
+    try {
+        $ErrorActionPreference = 'Continue'
+        # PowerShell 7.3+ may promote native nonzero exits to PowerShell errors.
+        $PSNativeCommandUseErrorActionPreference = $false
+        & $analyzer @HeadlessArguments 2>&1 | ForEach-Object {
+            $line = $_.ToString()
+            try { $writer.WriteLine($line) } catch { throw }
+            if ($ShowOutput) { Write-Host $line }
+        }
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $writer.Dispose()
+        $ErrorActionPreference = $previousPreference
+    }
+    $reason = $null
+    if (Select-String -LiteralPath $Log -SimpleMatch 'Invalid loader name specified: WolfBootLoader' -Quiet) {
+        $reason = 'Ghidra cannot discover WolfBootLoader. Install/enable the current ZIP and restart Ghidra; check the actual Settings Directory and class-loading diagnostics.'
+    } elseif ($exitCode -ne 0) {
+        $reason = "Ghidra headless exited with code $exitCode."
+    } elseif (Select-String -LiteralPath $Log -SimpleMatch 'REPORT SCRIPT ERROR:' -Quiet) {
+        $reason = 'Ghidra reported a script error.'
+    } elseif (-not (Select-String -LiteralPath $Log -Pattern $PassPattern -CaseSensitive -Quiet)) {
+        $reason = 'Expected regression PASS message missing.'
+    }
+    if ($reason) {
+        if (-not $ShowOutput) { Get-Content -LiteralPath $Log -Tail 20 | ForEach-Object { Write-Host $_ } }
+        throw "FAIL: $Name. $reason Log: $Log"
+    }
+}
 
 Push-Location -LiteralPath $root
 try {
     # Compile the parser afresh and generate a separate fixture for this run.
-    & .\tools\test-parser.ps1
     $run = Join-Path $root ('build/headless/run-{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $run | Out-Null
-    & java -cp build/parser-classes wolfboot.format.WolfBootParserTest $run
-    if ($LASTEXITCODE -ne 0) { throw "Fixture generation failed (exit $LASTEXITCODE)" }
+    Write-Host "Headless run directory: $run"
+    & .\tools\test-parser.ps1 -FixtureDir $run
     $fixture = Join-Path $run 'synthetic-wolfboot.bin'
     $log = Join-Path $run 'headless.log'
     if (-not (Test-Path -LiteralPath $fixture -PathType Leaf)) {
@@ -66,27 +116,47 @@ try {
         '-noanalysis', '-deleteProject',
         '-postScript', 'CheckWolfBootImport.java'
     )
-    # Windows PowerShell may wrap native stderr as ErrorRecord objects.
-    # Capture diagnostics without treating ordinary stderr as a script failure.
-    try {
-        $ErrorActionPreference = 'Continue'
-        & $analyzer @headlessArgs 2>&1 | Tee-Object -FilePath $log -ErrorAction Stop
-        $headlessExit = $LASTEXITCODE
-    } finally {
-        $ErrorActionPreference = 'Stop'
-    }
-    if ($headlessExit -ne 0) {
-        throw "Ghidra headless failed (exit $headlessExit); see $log"
-    }
-    if (Select-String -LiteralPath $log -SimpleMatch 'REPORT SCRIPT ERROR:' -Quiet) {
-        throw "Ghidra reported a script error; see $log"
-    }
     $passPattern = 'CheckWolfBootImport\.java> PASS: wolfBoot synthetic fixture layout and payload(\s+\(GhidraScript\))?\s*$'
-    if (-not (Select-String -LiteralPath $log -Pattern $passPattern -CaseSensitive -Quiet)) {
-        throw "wolfBoot regression PASS message missing; see $log"
-    }
+    Invoke-HeadlessCheck -Name 'synthetic RISC-V smoke test' -HeadlessArguments $headlessArgs -Log $log -PassPattern $passPattern
     Write-Host 'PASS: headless wolfBoot import regression'
-    Write-Host "Log: $log"
+
+    function Invoke-ArchitectureImport {
+        param([string]$Name, [string]$Fixture, [string]$Language,
+              [string]$Compiler, [string]$Base, [string]$Payload, [string]$FirstLength)
+        if (-not (Test-Path -LiteralPath $Fixture -PathType Leaf)) {
+            throw "Missing fixture: $Fixture"
+        }
+        $archLog = Join-Path $run "$Name.log"
+        $arguments = @(
+            $run, "wolfboot-$Name", '-import', $Fixture,
+            '-loader', 'WolfBootLoader', '-processor', $Language, '-cspec', $Compiler,
+            '-loader-headerSize', '256', '-loader-payloadAddress', $Base,
+            '-loader-entryAddress', $Base, '-loader-executable', 'true',
+            '-noanalysis', '-deleteProject', '-postScript', 'CheckWolfBootArchitecture.java',
+            $Fixture, $Language, $Base, $Payload, $FirstLength
+        )
+        $passPattern = 'CheckWolfBootArchitecture\.java> PASS: wolfBoot architecture import ' + [regex]::Escape($Language) + '(\s+\(GhidraScript\))?\s*$'
+        Invoke-HeadlessCheck -Name $Name -HeadlessArguments $arguments -Log $archLog -PassPattern $passPattern
+        Write-Host "PASS: wolfBoot architecture import $Language"
+    }
+
+    function Get-ArchitectureFixture([string]$Name) {
+        if ($SignedFixtureDir) {
+            return Join-Path $SignedFixtureDir "$Name-payload_v1_signed.bin"
+        }
+        return Join-Path $run "$Name-synthetic.bin"
+    }
+
+    Invoke-ArchitectureImport 'riscv32-signed' (Join-Path $root 'src/test/fixtures/riscv32-signed.bin') `
+        'RISCV:LE:32:default' 'gcc' '0x10000' '130000006f000000' '4'
+    Invoke-ArchitectureImport 'arm-cortex' (Get-ArchitectureFixture 'arm-cortex') `
+        'ARM:LE:32:Cortex' 'default' '0x10000' '00bffee7' '2'
+    Invoke-ArchitectureImport 'x86-64' (Get-ArchitectureFixture 'x86-64') `
+        'x86:LE:64:default' 'gcc' '0x100010000' '90ebfe' '1'
+    Invoke-ArchitectureImport 'powerpc-be' (Get-ArchitectureFixture 'powerpc-be') `
+        'PowerPC:BE:32:default' 'default' '0x10000' '6000000048000000' '4'
+    Write-Host 'PASS: all wolfBoot architecture import regressions'
+    Write-Host "Logs: $run"
 } finally {
     Pop-Location
 }

@@ -24,8 +24,18 @@
 
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+if (( $# > 1 )); then
+    echo "Usage: $0 [fixture-directory]" >&2
+    exit 1
+fi
+for command in java javac; do
+    if ! command -v "$command" >/dev/null 2>&1; then
+        echo "Missing $command. Install JDK 21 and add its bin directory to PATH." >&2
+        exit 1
+    fi
+done
 cd "$root"
 mkdir -p build/parser-classes
 mapfile -t sources < <(find src/main/java/wolfboot/{format,io,cli} src/test/java -name '*.java' -print | sort)
 javac --release 21 -Xlint:all -Werror -d build/parser-classes "${sources[@]}"
-java -cp build/parser-classes wolfboot.format.WolfBootParserTest
+java -cp build/parser-classes wolfboot.format.WolfBootParserTest "$@"
