@@ -70,6 +70,10 @@ dna, Hazard3-Doom je napravljen za istraživanje.
    prijenos preko COM porta ili priloženi Windows ``.exe``. Put
    :doc:`getting-started/no-install` u pregledniku ne zahtijeva WSL.
 
+   The explicitly labeled native Windows CMake host builds in
+   :doc:`walkthroughs/index` are an additional exception. FPGA and RISC-V
+   firmware source builds continue to use WSL.
+
 Počnite ovdje
 -------------
 
@@ -105,6 +109,12 @@ Istražite dalje
    :caption: Početak rada
 
    getting-started/index
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Educational Walkthroughs (English)
+
+   walkthroughs/index
 
 .. toctree::
    :maxdepth: 2

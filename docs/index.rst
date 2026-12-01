@@ -73,6 +73,10 @@ you plenty to explore.
    a COM-port uploader, or a bundled Windows ``.exe``. The browser-only
    :doc:`getting-started/no-install` path does not require WSL.
 
+   The explicitly labeled native Windows CMake host builds in
+   :doc:`walkthroughs/index` are an additional exception. FPGA and RISC-V
+   firmware source builds continue to use WSL.
+
 Start here
 ----------
 
@@ -84,6 +88,7 @@ Start here
 Explore further
 ---------------
 
+* :doc:`walkthroughs/index` - complete guided, practical embedded systems exercises.
 * :doc:`hardware/index` - explore ULX3S/ULX4M hardware and ULX5M-GS V005 bring-up notes.
 * :doc:`hardware/ulx5m/index` - ULX5M-GS V005 GPIO voltages, JTAG, USB, and bootloader bring-up.
 * :doc:`user-guide/pinouts` - find board pinouts and practical UART/JTAG wiring.
@@ -108,6 +113,12 @@ Explore further
    :caption: Getting Started
 
    getting-started/index
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Educational Walkthroughs
+
+   walkthroughs/index
 
 .. toctree::
    :maxdepth: 2

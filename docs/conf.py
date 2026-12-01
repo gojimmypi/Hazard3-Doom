@@ -88,6 +88,10 @@ def _use_translated_source(app, docname, source):
         os.path.dirname(__file__), translation_language, f"{docname}.rst"
     )
     if not os.path.isfile(translated):
+        # These new walkthroughs share the English source until translated.
+        # All other documentation still requires a translated source.
+        if docname in {"walkthroughs/index", "walkthroughs/wolfboot-blinky"}:
+            return
         raise RuntimeError(
             f"Missing {translation_name} documentation source: {translated}"
         )

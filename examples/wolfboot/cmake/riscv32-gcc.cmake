@@ -77,7 +77,11 @@ endif()
 
 # Retain the resolved absolute prefix for regeneration and try_compile.
 set(RISCV_PREFIX "${selected_prefix}" CACHE STRING "RISC-V GNU tool prefix (or absolute prefix)" FORCE)
-message(STATUS "Hazard3 RISC-V toolchain prefix: ${RISCV_PREFIX}")
+get_property(prefix_printed GLOBAL PROPERTY HAZARD3_RISCV_PREFIX_PRINTED)
+if(NOT prefix_printed)
+    message(STATUS "Hazard3 RISC-V toolchain prefix: ${RISCV_PREFIX}")
+    set_property(GLOBAL PROPERTY HAZARD3_RISCV_PREFIX_PRINTED TRUE)
+endif()
 set(CMAKE_C_COMPILER "${RISCV_PREFIX}gcc")
 set(CMAKE_ASM_COMPILER "${RISCV_PREFIX}gcc")
 set(CMAKE_OBJCOPY "${RISCV_PREFIX}objcopy")

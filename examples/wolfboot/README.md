@@ -3,8 +3,9 @@
 ## Milestone 1: unsigned RV32 blinky
 
 This optional example establishes the application and host development paths
-for the eventual wolfBoot-authenticated blinky and Doom examples. It does not
-install wolfBoot or enforce authentication yet. Normal Hazard3-Doom builds are
+for the eventual wolfBoot-authenticated blinky and Doom examples. The unsigned blinky target does not
+install wolfBoot or enforce authentication; see `secure/README.md` for the
+optional milestone 2 verifier integration. Normal Hazard3-Doom builds are
 unchanged; no RTL, flash layout, submodule or root build changes are required.
 
 The same C LED-pattern function runs in a native host console application and
@@ -130,26 +131,47 @@ and timer low word at 0x40000008. The example uses the already-enabled timer
 and disables interrupts during its one-way handoff. Each step waits 250000
 counter ticks; actual wall-clock timing must be checked on the board.
 
-In Windows, start the existing repository OpenOCD server using the established
-ULX3S configuration. From the repository root in PowerShell (substitute the
-actual path to your installed RISC-V GDB if not on PATH):
+In a separate Windows PowerShell window, start the repository OpenOCD server:
 
 ```powershell
-riscv-none-elf-gdb.exe examples/wolfboot/build/rv32/blinky.elf
+cd C:\workspace\Hazard3-Doom
+.\scripts\start-openocd.bat
 ```
+
+The tested configuration is `openocd/ulx3s-85f-openocd.cfg`. The onboard USB
+JTAG adapter works without a Tigard. Wait for `Listening on port 3333 for gdb
+connections`. Keep OpenOCD running. From a second Windows PowerShell window
+in `examples/wolfboot`:
+
+```powershell
+..\..\bin\gdb\riscv-none-elf-gdb.exe .\build\rv32-auto\blinky.elf
+```
+
+From Ubuntu/WSL Bash in `examples/wolfboot`, using the Windows GDB executable:
+
+```bash
+../../bin/gdb/riscv-none-elf-gdb.exe \
+  "$(wslpath -w "$PWD/build/rv32-auto/blinky.elf")"
+```
+
+Use the actual build directory if different. PowerShell uses backticks for
+continuations; Bash uses backslashes.
 
 At the GDB prompt, with the normal monitor already running:
 
 ```gdb
-target extended-remote localhost:3333
+target extended-remote 127.0.0.1:3333
 monitor halt
+info registers pc sp
 load
 compare-sections
 set $pc = _start
 continue
 ```
 
-Confirm the actual OpenOCD port if different. Stop if load or section
+Use the IPv4 address: `localhost` produced Windows GDB error 138. Stop if
+the connection fails; `monitor` requires a connected target. Confirm the actual
+OpenOCD port if different. Stop if load or section
 comparison reports an error. Do not issue `reset halt` before loading: the
 monitor must have already initialized SDRAM and the timer. No flash write or
 FPGA reconfiguration is needed for this test. Expect D0 through D7 to walk
@@ -190,18 +212,15 @@ and arrange for its payload to execute at the linked address. Match the
 manifest size, algorithm, partition ID and trusted public key in the verifier.
 Signing alone does not establish secure boot.
 
-Next milestone: pin the wolfBoot revision and required wolfSSL submodule,
-port the platform HAL or libwolfboot integration, reserve non-overlapping
-staging and execution regions, and authenticate the exact bytes to be run.
-Require acceptance of a valid signed image and rejection of corrupt, unsigned,
-wrong-key and truncated images before demonstrating secure blinky on hardware.
-Do not introduce an unsigned fallback into the authenticated boot path.
+Next milestone: see [SDRAM wolfBoot authentication](secure/README.md) for
+the optional verifier, pinned checkout, signing and rejection test procedure.
 
 ### Validation of this file set
 
 See `TEST-RESULTS.md`. Windows/MSVC, WSL native GCC and WSL RISC-V GCC
-builds have passed. Physical hardware checks remain pending. No wolfBoot
-signing or authentication test is claimed.
+builds have passed, and the physical ULX3S-85F walking LEDs were confirmed.
+Milestone 2 integration is supplied separately; real wolfBoot compilation and
+authentication remain unqualified until the target tests pass.
 
 ### References
 

@@ -62,3 +62,40 @@ native host builds or the independent Clang toolchain file.
 Physical ULX3S-85F hardware execution and wolfBoot signing/authentication
 remain pending. No application source, memory map or existing root build
 configuration was changed by this update.
+
+## Workstation qualification of milestone 1 - 2026-11-30
+
+Recorded from the supplied terminal logs and physical LED confirmation:
+
+| Test | Result |
+| --- | --- |
+| Toolchain discovery | 9/9 PASS |
+| Automatic RV32 GNU 12.2.0 configuration and build | PASS, 158 bytes |
+| Windows xPack OpenOCD, onboard USB JTAG | PASS, IDCODE 0x41113043, one RV32 hart |
+| Windows GDB 16.3 IPv4 connection | PASS, 127.0.0.1:3333 |
+| GDB load and compare-sections | PASS, 0x20400000..0x2040009e |
+| Physical walking LED pattern | PASS, user observed cycling |
+
+`localhost` failed with Windows error 138; numeric IPv4 succeeded. No Tigard,
+RTL change or persistent flash write was needed.
+
+## Milestone 2 integration candidate - container tests
+
+| Test | Result |
+| --- | --- |
+| Native GCC Release host CTest | 3/3 PASS, including 11 gate cases with mock verifier |
+| Native Clang Debug host CTest | 3/3 PASS |
+| RV32 Clang compile of gate and startup objects | PASS, no upstream verifier linked |
+| Pinned dependency setup | PASS, local Git fixtures (exact commit, exact gitlink, refusal to overwrite) |
+| Unsupported verifier compiler | Expected configure rejection PASS |
+| Toolchain discovery fixture regression | 9/9 PASS |
+| Staging fixture generation tests | 4/4 PASS, synthetic manifests only |
+| Independent unsigned RV32 Clang regression | PASS, 156 bytes |
+| Real wolfBoot and wolfSSL source compile/link | NOT RUN: dependency checkout unavailable |
+| Actual Ed25519/SHA-256 verification and hardware execution/rejection | NOT RUN |
+| Updated MSVC and real GNU RV32 tests | NOT RUN in container |
+
+The container cannot resolve GitHub. The proposed direct source build was
+reviewed against published wolfBoot library APIs and source lists, not linked
+with real wolfBoot. No cryptographic result is claimed by mock gate tests.
+See secure/README.md for the explicit qualification procedure.

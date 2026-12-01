@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef H_TARGETS_TARGET_
+#define H_TARGETS_TARGET_
+#define WOLFBOOT_NO_PARTITIONS
+#define WOLFBOOT_SECTOR_SIZE 0x1000
+#define WOLFBOOT_PARTITION_SIZE 0x10000
+#define WOLFBOOT_RAMBOOT_MAX_SIZE 0xf000
+#endif

@@ -74,6 +74,10 @@ inspecter et modifier de bout en bout, Hazard3-Doom est conçu pour être explor
    port COM ou un ``.exe`` Windows fourni. Le chemin
    :doc:`getting-started/no-install` dans le navigateur ne nécessite pas WSL.
 
+   The explicitly labeled native Windows CMake host builds in
+   :doc:`walkthroughs/index` are an additional exception. FPGA and RISC-V
+   firmware source builds continue to use WSL.
+
 Commencer ici
 -------------
 
@@ -109,6 +113,12 @@ Pour aller plus loin
    :caption: Prise en main
 
    getting-started/index
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Educational Walkthroughs (English)
+
+   walkthroughs/index
 
 .. toctree::
    :maxdepth: 2
