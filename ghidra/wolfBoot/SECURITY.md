@@ -30,4 +30,9 @@ security issues privately to the project maintainer once a repository and privat
 reporting channel exist. Do not publish secrets or sensitive firmware in issues.
 
 This extension is an inspection tool, not a boot authorization or secure boot
-implementation. Integrity and authenticity are not checked by the initial source.
+implementation. SHA-256 digest verification checks consistency with an untrusted
+embedded value, not authenticity. Anyone able to change an image can replace
+both the covered bytes and the stored digest. Signature authenticity and boot
+authorization remain NOT CHECKED, including for genuine signed fixtures. Digest
+results do not change executable mapping permissions. Treat imported code as
+untrusted. See docs/digest-verification.md for scope and limitations.

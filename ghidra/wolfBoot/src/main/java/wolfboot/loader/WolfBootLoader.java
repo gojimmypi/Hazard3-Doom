@@ -45,6 +45,7 @@ import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.util.exception.CancelledException;
+import wolfboot.format.WolfBootDigestVerifier;
 import wolfboot.format.WolfBootImage;
 import wolfboot.format.WolfBootParser;
 
@@ -182,6 +183,19 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
         settings.monitor().checkCancelled();
         FileBytes file = MemoryBlockUtils.createFileBytes(program, settings.provider(), settings.monitor());
         try {
+            // Verify the original bytes stored in the database, not mutable mapped memory.
+            var digest = WolfBootDigestVerifier.verify(new WolfBootParser.Source() {
+                @Override public long length() { return file.getSize(); }
+                @Override public byte[] read(long offset, int length) throws IOException {
+                    if (settings.monitor().isCancelled()) throw new IOException("Verification cancelled");
+                    byte[] bytes = new byte[length];
+                    if (file.getOriginalBytes(offset, bytes) != length) {
+                        throw new IOException("Short read from imported file bytes");
+                    }
+                    return bytes;
+                }
+            }, image);
+            settings.monitor().checkCancelled();
             // Use direct memory API: never silently fall back to a runtime overlay on conflict.
             if (program.getMemory().intersects(cfg.base(), cfg.base().addNoWrap(image.payloadSize() - 1))) {
                 throw new IOException("Payload overlaps existing memory");
@@ -202,13 +216,14 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             header.setWrite(false);
             header.setExecute(false);
             header.setComment("wolfBoot manifest; file offsets, not runtime addresses");
-            WolfBootMetadata.annotate(program, header.getStart(), image, settings.monitor());
+            WolfBootMetadata.annotate(program, header.getStart(), image, digest, settings.monitor());
             if (cfg.entry() != null) {
                 program.getSymbolTable().addExternalEntryPoint(cfg.entry());
             }
             for (String warning : image.warnings()) settings.log().appendMsg("wolfBoot: " + warning);
             settings.log().appendMsg("wolfBoot: header " + image.headerSize() + " bytes; payload " +
-                image.payloadSize() + " bytes. Integrity and authenticity NOT CHECKED.");
+                image.payloadSize() + " bytes.");
+            settings.log().appendMsg(digest.describe() + "\nAuthenticity: NOT CHECKED\nBoot authorization: NOT CHECKED");
             if (image.inferredHeader()) settings.log().appendMsg(
                 "Header size inferred under standalone-file assumption; confirm with signer configuration.");
             if (!cfg.executable()) settings.log().appendMsg("Payload imported as non-executable data.");

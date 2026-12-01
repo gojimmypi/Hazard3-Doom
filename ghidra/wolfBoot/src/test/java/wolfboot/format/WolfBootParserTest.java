@@ -76,14 +76,17 @@ public final class WolfBootParserTest {
         put16(b,p,(int)n);
         put16(b,p+2,(int)(n >>> 16));
     }
-    private static WolfBootImage parse(byte[] b, int header) throws IOException {
-        return WolfBootParser.parse(new WolfBootParser.Source() {
+    private static WolfBootParser.Source source(byte[] b) {
+        return new WolfBootParser.Source() {
             public long length() { return b.length; }
             public byte[] read(long offset, int len) {
                 if (offset < 0 || offset + len > b.length) throw new AssertionError("Out of bounds read");
                 return Arrays.copyOfRange(b,(int)offset,(int)offset+len);
             }
-        },header);
+        };
+    }
+    private static WolfBootImage parse(byte[] b, int header) throws IOException {
+        return WolfBootParser.parse(source(b), header);
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name);
@@ -127,6 +130,157 @@ public final class WolfBootParserTest {
         Fixture fixture = new Fixture(256, payload).standard(0x0101, 3, 64);
         Files.write(dir.resolve(name + "-synthetic.bin"), fixture.bytes);
         Files.write(dir.resolve(name + "-payload.bin"), payload);
+    }
+
+    private static WolfBootDigestVerifier.Result verify(byte[] bytes, int header) throws IOException {
+        return WolfBootDigestVerifier.verify(source(bytes), parse(bytes, header));
+    }
+
+    private static void testDigestVerification() throws Exception {
+        var match = WolfBootDigestVerifier.Status.MATCH;
+        var mismatch = WolfBootDigestVerifier.Status.MISMATCH;
+        var unsupported = WolfBootDigestVerifier.Status.UNSUPPORTED;
+        var error = WolfBootDigestVerifier.Status.ERROR;
+        byte[] bytes = Files.readAllBytes(Path.of("src/test/fixtures/riscv32-signed.bin"));
+        var result = verify(bytes, 256);
+        check(result.status() == match && result.algorithm().equals("SHA-256"), "genuine digest match");
+        check(result.expected().equals(result.computed()) && result.computed().equals(
+            "7f3c2815ea798425e90261d97a2a6761618271a8998e2f4239922728cc5ea3ae"), "known digest");
+        check(result.ranges().equals(java.util.List.of(new WolfBootDigestVerifier.Range(0, 0x54),
+            new WolfBootDigestVerifier.Range(0x100, 0x108))), "exact hash ranges");
+        check(result.equals(verify(bytes, 0)), "inferred verification agrees");
+        for (int offset : new int[] {0x100, 0x0c, 0x30, 0x58}) {
+            byte[] changed = bytes.clone(); changed[offset] ^= 1;
+            check(verify(changed, 256).status() == mismatch, "covered byte or stored digest " + offset);
+        }
+        byte[] padding = bytes.clone(); padding[0x11] = 0x7f;
+        check(verify(padding, 256).status() != match, "changed covered alignment padding");
+        byte[] signature = bytes.clone(); signature[0x80] ^= 1;
+        check(verify(signature, 256).status() == match, "excluded signature is not authenticated");
+        // A valid zero end marker in excluded padding does not change the digest.
+        byte[] end = bytes.clone(); put16(end, 0xc0, 0);
+        check(verify(end, 256).status() == match, "excluded end marker");
+        check(verify(new Fixture(256).standard(0x0101, 3, 64).field(3, new byte[32]).bytes, 256)
+            .status() == unsupported, "duplicate digest declined");
+        for (int tag : new int[] {0x13, 0x14}) {
+            var other = verify(new Fixture(256).standard(0x0101, tag, 64).bytes, 256);
+            check(other.status() == unsupported && other.algorithm().equals(tag == 0x13 ? "SHA3-384" : "SHA-384"),
+                "unvalidated algorithm " + tag);
+        }
+        for (int type : new int[] {0x0181, 0x01d1, 0x0121}) {
+            check(verify(new Fixture(256).standard(type, 3, 64).bytes, 256).status() == unsupported,
+                "unsupported feature " + type);
+        }
+        check(verify(new Fixture(256).standard(0x0101, 3, 64).field(0x22, new byte[64]).bytes, 256)
+            .status() == unsupported, "secondary signature declined");
+        check(verify(new Fixture(256).standard(0x0101, 3, 64).field(0x40, new byte[2]).bytes, 256)
+            .status() == unsupported, "metadata after digest declined");
+        byte[] badLength = bytes.clone(); put16(badLength, 0x56, 31);
+        reject(badLength, 256, "invalid digest length");
+        var image = parse(bytes, 256);
+        for (int failure = 0; failure < 4; failure++) {
+            final int mode = failure;
+            var failing = new WolfBootParser.Source() {
+                private boolean payloadRead;
+                public long length() { return bytes.length + (mode == 2 && payloadRead ? 1 : 0); }
+                public byte[] read(long offset, int length) throws IOException {
+                    if (offset >= 256) {
+                        payloadRead = true;
+                        if (mode == 0) return new byte[length - 1];
+                        if (mode == 1) throw new IOException("Injected failure");
+                    }
+                    byte[] copy = Arrays.copyOfRange(bytes, (int) offset, (int) offset + length);
+                    if (mode == 3 && payloadRead && offset == 0) copy[12] ^= 1;
+                    return copy;
+                }
+            };
+            check(WolfBootDigestVerifier.verify(failing, image).status() == error, "source failure " + failure);
+        }
+        check(WolfBootDigestVerifier.verify(source(signature), image).status() == error, "stale manifest");
+        check(WolfBootDigestVerifier.verify(source(Arrays.copyOf(bytes, bytes.length - 1)), image).status() == error,
+            "source length changed");
+
+        // Virtual payload: no large fixture allocation; every read is bounded.
+        int payloadSize = 8 * 1024 * 1024 + 17;
+        byte[] header = Arrays.copyOf(bytes, 256);
+        put32(header, 4, payloadSize);
+        var hash = MessageDigest.getInstance("SHA-256");
+        hash.update(header, 0, 0x54);
+        byte[] block = new byte[8192];
+        for (int remaining = payloadSize; remaining > 0;) {
+            int n = Math.min(remaining, block.length);
+            hash.update(block, 0, n); remaining -= n;
+        }
+        System.arraycopy(hash.digest(), 0, header, 0x58, 32);
+        var virtual = new WolfBootParser.Source() {
+            public long length() { return 256L + payloadSize; }
+            public byte[] read(long offset, int length) {
+                if (length > 65536 || offset < 0 || offset + length > length()) {
+                    throw new AssertionError("Unbounded or out-of-range read");
+                }
+                if (offset < 256) {
+                    if (offset + length > 256) throw new AssertionError("Read crosses ranges");
+                    return Arrays.copyOfRange(header, (int) offset, (int) offset + length);
+                }
+                return new byte[length];
+            }
+        };
+        check(WolfBootDigestVerifier.verify(virtual, WolfBootParser.parse(virtual, 256)).status() == match,
+            "bounded virtual payload with partial final chunk");
+        testDigestCli(bytes);
+    }
+
+    private static void testDigestCli(byte[] bytes) throws Exception {
+        Path dir = Files.createTempDirectory("wolfboot-digest-test-");
+        Path input = dir.resolve("signed image.bin");
+        Path output = dir.resolve("extracted payload.bin");
+        try {
+            Files.write(input, bytes);
+            var verified = cliResult(input, "--verify-digest");
+            check(verified.exit() == 0 && verified.output().contains("Integrity: MATCH (SHA-256)") &&
+                verified.output().contains("Authenticity: NOT CHECKED") &&
+                verified.output().contains("Boot authorization: NOT CHECKED") &&
+                verified.output().contains("Digest range: [0x0, 0x54)") &&
+                verified.output().contains("Digest range: [0x100, 0x108)"), "CLI digest metadata");
+            check(cli(input, "--verify-digest", "--header-size", "256", "--extract", output.toString()) == 0 &&
+                Arrays.equals(Files.readAllBytes(output), PAYLOAD), "verified extraction");
+            check(cli(input, "--verify-digest", "--header-size", "256", "--extract", output.toString()) != 0 &&
+                Arrays.equals(Files.readAllBytes(output), PAYLOAD), "existing extraction protected");
+            check(cli(input, "--verify-digest", "--header-size", "256", "--extract", input.toString()) != 0 &&
+                Arrays.equals(Files.readAllBytes(input), bytes), "source protected");
+            Files.delete(output);
+            byte[] changed = bytes.clone(); changed[256] ^= 1; Files.write(input, changed);
+            var failed = cliResult(input, "--verify-digest", "--header-size", "256", "--extract", output.toString());
+            check(failed.exit() != 0 && failed.output().contains("Integrity: MISMATCH (SHA-256)") &&
+                !Files.exists(output), "failed verification prevents extraction");
+            check(cli(input, "--header-size", "256", "--extract", output.toString()) == 0 &&
+                Arrays.equals(Files.readAllBytes(output), Arrays.copyOfRange(changed, 256, 264)), "legacy extraction");
+            check(cli(input, "--verify-digest", "--verify-digest") != 0, "duplicate flag");
+            check(cli(input, "--header-size") != 0, "missing option value");
+        } finally {
+            Files.deleteIfExists(output); Files.deleteIfExists(input); Files.deleteIfExists(dir);
+        }
+    }
+
+    private record CliResult(int exit, String output) { }
+
+    private static int cli(Path input, String... options) throws Exception {
+        return cliResult(input, options).exit();
+    }
+
+    private static CliResult cliResult(Path input, String... options) throws Exception {
+        String executable = System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java";
+        var command = new java.util.ArrayList<String>();
+        command.add(Path.of(System.getProperty("java.home"), "bin", executable).toString());
+        command.addAll(java.util.List.of("-cp", System.getProperty("java.class.path"),
+            "wolfboot.cli.WolfBootInspect", input.toString()));
+        command.addAll(Arrays.asList(options));
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        String output;
+        try (var stream = process.getInputStream()) {
+            output = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        return new CliResult(process.waitFor(), output);
     }
 
     public static void main(String[] args) throws Exception {
@@ -193,5 +347,8 @@ public final class WolfBootParserTest {
         int baseline = passed;
         testSignedFixture();
         System.out.println("PASS: " + (passed - baseline) + " upstream-signed fixture checks");
+        baseline = passed;
+        testDigestVerification();
+        System.out.println("PASS: " + (passed - baseline) + " digest verification checks");
     }
 }

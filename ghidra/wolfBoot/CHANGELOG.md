@@ -45,4 +45,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   Ed25519/SHA-256 signed RISC-V firmware validated.
 - Add a recorded upstream-signed fixture with provenance, 11 standalone
   regression checks, and headless ARM Thumb, x86-64 and big-endian PowerPC
-  regression cases. New headless cases await execution validation.
+  regression cases. All four architecture cases passed on Windows and Linux
+  before the digest verification update.
+- Add shared streaming SHA-256 digest verification, CLI opt-in, and import-time
+  Ghidra metadata with explicit digest ranges and results. Preserve mapping
+  behavior and report authenticity and boot authorization as NOT CHECKED.
+  Additional hash algorithms and special image classes remain unsupported.
+  Updated Ghidra and Windows acceptance tests remain to be run.

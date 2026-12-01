@@ -30,6 +30,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import wolfboot.format.WolfBootDigestVerifier;
 import wolfboot.format.WolfBootImage;
 import wolfboot.format.WolfBootParser;
 import wolfboot.io.FileSource;
@@ -46,21 +47,29 @@ public final class WolfBootInspect {
         }
     }
     private static void run(String[] args) throws IOException {
-        if (args.length == 0 || args.length % 2 == 0) {
-            throw new IllegalArgumentException("Usage: WolfBootInspect IMAGE [--header-size BYTES] [--extract NEW_FILE]");
+        if (args.length == 0) {
+            throw new IllegalArgumentException("Usage: WolfBootInspect IMAGE [--header-size BYTES] [--extract NEW_FILE] [--verify-digest]");
         }
         int header = 0;
         Path out = null;
-        for (int i = 1; i < args.length; i += 2) {
-            switch (args[i]) {
+        boolean verify = false;
+        for (int i = 1; i < args.length; i++) {
+            String option = args[i];
+            if (option.equals("--verify-digest")) {
+                if (verify) throw new IllegalArgumentException("Duplicate verification flag");
+                verify = true;
+                continue;
+            }
+            if (i + 1 >= args.length) throw new IllegalArgumentException("Missing value: " + option);
+            switch (option) {
                 case "--header-size" -> {
                     if (header != 0) throw new IllegalArgumentException("Duplicate header size");
-                    header = Integer.decode(args[i + 1]);
+                    header = Integer.decode(args[++i]);
                     if (header <= 0) throw new IllegalArgumentException("Header size must be positive");
                 }
                 case "--extract" -> {
                     if (out != null) throw new IllegalArgumentException("Duplicate output path");
-                    out = Path.of(args[i + 1]);
+                    out = Path.of(args[++i]);
                 }
                 default -> throw new IllegalArgumentException("Unknown option: " + args[i]);
             }
@@ -74,7 +83,12 @@ public final class WolfBootInspect {
                     field.name(), field.length(), field.description());
             }
             for (String warning : image.warnings()) System.out.println("WARNING: " + warning);
-            System.out.println("Integrity: NOT CHECKED\nAuthenticity: NOT CHECKED");
+            var result = verify ? WolfBootDigestVerifier.verify(source, image) : null;
+            System.out.println(result == null ? "Integrity: NOT CHECKED" : result.describe());
+            System.out.println("Authenticity: NOT CHECKED\nBoot authorization: NOT CHECKED");
+            if (result != null && result.status() != WolfBootDigestVerifier.Status.MATCH) {
+                throw new IOException("Requested digest verification did not match; extraction not attempted");
+            }
             if (out != null) {
                 if (image.inferredHeader()) throw new IllegalArgumentException("Extraction requires explicit --header-size");
                 // CREATE_NEW also refuses to overwrite the source or an existing output.

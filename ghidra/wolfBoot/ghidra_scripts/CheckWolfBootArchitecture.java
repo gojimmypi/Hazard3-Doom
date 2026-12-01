@@ -77,8 +77,17 @@ public class CheckWolfBootArchitecture extends GhidraScript {
         require("version 1".equals(listing.getComment(CommentType.EOL, start.addNoWrap(12))),
             "Little-endian version annotation mismatch");
         String plate = listing.getComment(CommentType.PLATE, start);
-        require(plate != null && plate.contains("Integrity: NOT CHECKED") &&
-            plate.contains("Authenticity: NOT CHECKED"), "Unexpected verification status");
+        boolean genuine = !Path.of(args[0]).getFileName().toString().endsWith("-synthetic.bin");
+        require(plate != null && plate.contains(genuine ? "Integrity: MATCH (SHA-256)" :
+            "Integrity: MISMATCH (SHA-256)") && plate.contains("Authenticity: NOT CHECKED") &&
+            plate.contains("Boot authorization: NOT CHECKED"), "Unexpected verification status");
+
+        if (language.equals("RISCV:LE:32:default")) {
+            require(plate.contains("Digest range: [0x0, 0x54)") &&
+                plate.contains("Digest range: [0x100, 0x108)") &&
+                plate.contains("Computed digest: 7f3c2815ea798425e90261d97a2a6761618271a8998e2f4239922728cc5ea3ae"),
+                "Unexpected genuine digest metadata");
+        }
 
         // Decode the two instructions without relying on automatic analysis.
         require(disassemble(entry), "Disassembly failed");

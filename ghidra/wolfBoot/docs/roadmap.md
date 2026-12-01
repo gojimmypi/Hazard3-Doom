@@ -29,15 +29,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 2. Compile and package against pinned Ghidra 12.1.3; native Windows GUI import,
    overlay, address mapping and disassembly of the synthetic fixture passed.
    Native Windows headless import and Linux headless CI passed. Additional
-   architecture regression cases are implemented and await execution
-   validation. Evaluate Ghidra 12.2 separately.
+   architecture regression cases passed in native Windows and Linux CI
+   at the December 1, 2026 baseline. Evaluate Ghidra 12.2 separately.
 3. Genuine Ed25519/SHA-256 signed RISC-V firmware generated with pinned
    wolfBoot v2.10.0 keytools: parser, extraction and native Windows Ghidra
    import passed. Expand upstream-generated fixtures for other algorithms,
    large headers, custom TLVs and special image types. Signature verification
    remains a later milestone.
 4. Publish v0.1.0 only after the above acceptance tests pass.
-5. Add exact authenticated-range digest validation using existing Java APIs.
+5. Implement SHA-256 digest consistency checking using existing Java APIs
+   (implemented; standalone tests passed, updated Ghidra acceptance pending).
+   Digest ranges are not authenticated ranges. Highlighting and additional
+   hash algorithms remain deferred.
 6. Evaluate signature verification adapters for conventional and post-quantum
    algorithms, trusted key selection, and upstream library-mode comparison.
 7. Add explicit encrypted-image import; verify key, counter and padding semantics.

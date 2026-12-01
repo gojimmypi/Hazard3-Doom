@@ -27,6 +27,7 @@
 // @category wolfBoot
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.listing.CommentType;
 
 public class CheckWolfBootImport extends GhidraScript {
     @Override public void run() throws Exception {
@@ -42,6 +43,11 @@ public class CheckWolfBootImport extends GhidraScript {
         currentProgram.getMemory().getBytes(payload.getStart(), actual);
         if (!java.util.Arrays.equals(actual, new byte[] {0x13,0,0,0,0x6f,0,0,0})) {
             throw new IllegalStateException("Payload does not match fixture");
+        }
+        String plate = currentProgram.getListing().getComment(CommentType.PLATE, manifest.getStart());
+        if (plate == null || !plate.contains("Integrity: MISMATCH (SHA-256)") ||
+                !plate.contains("Authenticity: NOT CHECKED") || !plate.contains("Boot authorization: NOT CHECKED")) {
+            throw new IllegalStateException("Unexpected synthetic digest metadata");
         }
         println("PASS: wolfBoot synthetic fixture layout and payload");
     }

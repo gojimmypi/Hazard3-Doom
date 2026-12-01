@@ -32,20 +32,22 @@ import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.util.task.TaskMonitor;
+import wolfboot.format.WolfBootDigestVerifier;
 import wolfboot.format.WolfBootImage;
 
 /** Manifest annotations deliberately use bytes, not target-native-endian integers. */
 final class WolfBootMetadata {
     private WolfBootMetadata() { }
 
-    static void annotate(Program program, Address start, WolfBootImage image, TaskMonitor monitor)
+    static void annotate(Program program, Address start, WolfBootImage image,
+            WolfBootDigestVerifier.Result digest, TaskMonitor monitor)
             throws Exception {
         Listing listing = program.getListing();
         annotateField(listing, start, 0, 4, "wolfBoot magic: WOLF");
         annotateField(listing, start, 4, 4, "Payload length (LE32): " + image.payloadSize());
         listing.setComment(start, CommentType.PLATE, "wolfBoot manifest (file offsets)\nHeader size: " +
             image.headerSize() + (image.inferredHeader() ? " (inferred)" : " (explicit)") +
-            "\nIntegrity: NOT CHECKED\nAuthenticity: NOT CHECKED");
+            "\n" + digest.describe() + "\nAuthenticity: NOT CHECKED\nBoot authorization: NOT CHECKED");
         for (WolfBootImage.Tlv field : image.fields()) {
             monitor.checkCancelled();
             annotateField(listing, start, field.offset(), 2,

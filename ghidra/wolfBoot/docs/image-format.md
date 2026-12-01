@@ -70,11 +70,11 @@ known fixed lengths, but does not validate cryptographic encodings or require
 algorithm-specific signature sizes. Timestamp is optional. Strict recognition
 may reject unusual or future formats that an upstream target can interpret.
 
-## Deferred work
+## Digest verification and deferred work
 
-The ordinary digest covers the bytes before the digest TLV and the payload, not
-simply the entire file. Validate exact ranges with upstream fixtures before
-implementation. Signing and encryption are distinct: encryption can obscure the
+The ordinary digest covers the raw bytes preceding the digest TLV and the
+declared payload, not the entire file. See [digest verification](digest-verification.md)
+for the pinned source review and SHA-256 verification scope. Signing and encryption are distinct: encryption can obscure the
 magic. Upstream ChaCha20 and AES-CTR modes require exact counter and padding
 semantics; AES-CTR can add final block padding. Neither encrypted inputs nor
 full flash partition images are accepted by this initial implementation.

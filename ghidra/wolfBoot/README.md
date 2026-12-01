@@ -47,11 +47,12 @@ verifier.
 - Select a processor and compiler from Ghidra; specify payload and entry addresses.
 - Opt in to executable mapping after confirming the header size and payload address.
 - Inspect and extract payloads using a standalone Java command-line utility.
+- Verify SHA-256 digest consistency for ordinary standalone plaintext images.
 
 No board, target toolchain, native library, or wolfBoot runtime is required for
 ordinary inspection. The initial loader supports byte-addressed target spaces.
 Encrypted images, full partition dumps, reconstruction of delta/compressed images,
-embedded executable loaders, digest checks and signature verification are deferred.
+embedded executable loaders and signature verification are deferred.
 
 ## Build and install
 
@@ -213,7 +214,30 @@ java -cp build/parser-classes wolfboot.cli.WolfBootInspect firmware.bin --header
 Replace 256 with the actual header size. Extraction requires an explicit header
 size and refuses to overwrite files. When repeating an extraction, choose a new
 output filename or remove the previous extracted file after reviewing it.
-All integrity and authenticity results are explicitly `NOT CHECKED`.
+Digest verification is opt-in for the inspector. Rebuild the parser after updating
+sources (the wrappers do not rebuild an existing compiled inspector).
+
+Linux / WSL Bash:
+
+```bash
+bash tools/test-parser.sh
+bash tools/inspect-wolfboot.sh src/test/fixtures/riscv32-signed.bin --verify-digest --header-size 256
+```
+
+Windows PowerShell:
+
+```powershell
+.\tools\test-parser.ps1
+.\tools\inspect-wolfboot.ps1 src/test/fixtures/riscv32-signed.bin --verify-digest --header-size 256
+```
+
+With `--verify-digest`, only a digest match permits extraction, and any other
+verification result exits with status 1. Without this flag, inspection and
+extraction retain their previous behavior. Ghidra checks the digest at import
+and reports the result without changing mapping permissions. A match is not
+signature authenticity or boot authorization; both remain `NOT CHECKED`.
+See [digest verification](docs/digest-verification.md) for coverage, supported
+scope, limitations, and the milestone acceptance procedure.
 
 ## Development
 

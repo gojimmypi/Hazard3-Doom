@@ -28,7 +28,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 ## Layers
 
 - `wolfboot.format`: bounded little-endian format parser, tag registry, immutable
-  image model. Does not depend on Ghidra.
+  image model and independent streaming digest verifier. Does not depend on Ghidra.
 - `wolfboot.io`: random-access file adapter for the independent parser.
 - `wolfboot.cli`: standalone inspector and streaming extraction of the original
   payload; no duplicate parser implementation.
@@ -44,7 +44,8 @@ without execute permission. Processor-defined analysis still belongs to Ghidra.
 The parser limits a header to 1 MiB and 16,384 TLVs. These are resource limits for
 this implementation, not asserted wolfBoot format limits. Payload sizes are
 unsigned 32-bit values represented as Java long. The parser reads only the header.
-The CLI extracts with 64 KiB chunks; Ghidra uses its standard file-byte storage.
+The CLI extracts and the verifier hashes payloads with 64 KiB chunks; Ghidra
+verifies the original FileBytes snapshot using the same verifier.
 
 The parser is deliberately stricter than individual target lookup functions. A
 successful parse is not evidence of a valid signature, correct target configuration,
@@ -67,7 +68,8 @@ version is 0.1.0-dev, independent of Ghidra's extension compatibility version.
 ## Verification boundary
 
 Structure, digest integrity, signature validity, trusted key selection and target
-authorization are separate properties. Future verification should reuse existing
+authorization are separate properties. Digest consistency uses Java MessageDigest;
+signature verification is deferred. Future verification should reuse existing
 cryptographic APIs and compare with wolfBoot library-mode tests. Never infer trust
 from embedded key digests. Never include private signing keys or persist symmetric
 keys. For future decryption, document plaintext persistence in Ghidra projects.

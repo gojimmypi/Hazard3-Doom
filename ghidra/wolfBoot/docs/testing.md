@@ -224,8 +224,10 @@ The tests check exact header and payload bytes, overlay and runtime addresses,
 permissions, entry points, little-endian manifest annotations, and disassembly
 of a NOP followed by a self-branch. The x86-64 address exercises a mapping
 above 4 GiB. The PowerPC case checks a little-endian header with big-endian code.
-All fixtures have a 256-byte manifest. No digest or signature verification is
-performed. Synthetic signatures are placeholders, not valid signatures.
+All fixtures have a 256-byte manifest. The import checks now require a SHA-256
+MATCH for the genuine images and MISMATCH for the synthetic placeholders. The
+fixed RISC-V fixture also checks the known digest and exact ranges. Signature
+authenticity and boot authorization remain NOT CHECKED for all fixtures.
 Each case produces a separate log. Successful runs end with
 `PASS: all wolfBoot architecture import regressions`.
 
@@ -262,7 +264,15 @@ synthetic cases. The fixed RISC-V fixture is still tested. Ordinary CI uses
 synthetic additional-architecture fixtures so it does not need a wolfBoot
 checkout, a signing tool or a private key. On December 1, 2026, all four
 architecture cases passed in native Windows Ghidra 12.1.3. Linux CI
-confirmation of the expanded cases remains pending.
+also passed at the December 1, 2026 pre-digest baseline. Re-run the expanded
+cases for the digest update.
+
+## Digest verification regression
+
+The existing standalone parser entry point also executes the digest regression
+suite on Windows, Linux and Gradle check. See [digest verification](digest-verification.md)
+for the required output and acceptance procedure. No change to the existing CI
+workflow, executable helper scripts, or fixture generation is required.
 
 ## Validation status at source creation
 
