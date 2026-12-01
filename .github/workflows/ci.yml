@@ -284,9 +284,9 @@ jobs:
           # Keep the WSL1 filesystem on the NTFS system drive.
           # GitHub Actions runner temporary storage may use ReFS.
           # See GitHub runner-images issue https://github.com/actions/runner-images/issues/15315
-          # $installDirectory = Join-Path $env:LOCALAPPDATA $env:WSL_DISTRO
-
-          $installDirectory = Join-Path $env:RUNNER_TEMP $env:WSL_DISTRO
+          $installDirectory = Join-Path $env:LOCALAPPDATA $env:WSL_DISTRO
+          # $installDirectory = Join-Path $env:RUNNER_TEMP $env:WSL_DISTRO
+          Write-Host "WSL installation directory: $installDirectory"
 
           Write-Host "Downloading Canonical Ubuntu 24.04 WSL rootfs..."
           curl.exe --fail --location --retry 3 --output $rootfs $env:WSL_ROOTFS_URL
