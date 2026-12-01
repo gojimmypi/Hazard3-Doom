@@ -266,10 +266,26 @@ jobs:
         shell: pwsh
         run: .\.github\scripts\check-wsl-visualgdb.ps1
 
+      - name: Show Windows filesystem configuration
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Get-Volume -DriveLetter C,D |
+              Format-Table DriveLetter, FileSystem, HealthStatus
+          Write-Host "RUNNER_TEMP=$env:RUNNER_TEMP"
+          Write-Host "LOCALAPPDATA=$env:LOCALAPPDATA"
+          wsl.exe --status
+
       - name: Import Ubuntu under WSL1
         shell: pwsh
         run: |
           $rootfs = Join-Path $env:RUNNER_TEMP "ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz"
+
+          # Keep the WSL1 filesystem on the NTFS system drive.
+          # GitHub Actions runner temporary storage may use ReFS.
+          # See GitHub runner-images issue https://github.com/actions/runner-images/issues/15315
+          # $installDirectory = Join-Path $env:LOCALAPPDATA $env:WSL_DISTRO
+
           $installDirectory = Join-Path $env:RUNNER_TEMP $env:WSL_DISTRO
 
           Write-Host "Downloading Canonical Ubuntu 24.04 WSL rootfs..."
