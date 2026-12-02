@@ -37,8 +37,11 @@ SHA-256 digest verification passed Windows and Linux standalone and Ghidra
 regressions, including four processor architectures and a genuine signed fixture.
 Digest coverage passed native Windows GUI/headless and Linux CI at commit
 `0a03ddc6e345273b6c9c55d007060419f73f513e`. Ed25519/SHA-256 signature
-verification with an explicitly supplied public key is implemented; upstream
-fixture and Ghidra acceptance are pending. This is not a release or boot
+verification with an explicitly supplied public key passed native Windows
+and WSL standalone tests, Windows Ghidra GUI/headless tests with the OpenSSL
+vector, and genuine upstream CLI verification. The recovered upstream public
+key is included in the expanded automated regression suite; updated headless
+and Linux CI acceptance remain pending. This is not a release or boot
 authorization tool.
 
 ## Features

@@ -176,6 +176,8 @@ The test requires a successful launcher exit and the script's PASS message.
 A missing PASS message or a reported script error fails the test, even when
 Ghidra returns exit status zero. Default imports have no public key selected.
 The same wrappers also exercise explicitly keyed signature verification.
+The standalone harness adds 9 upstream interoperability checks after the
+43 existing signature checks; both use committed public-only vectors.
 
 In GitHub Actions, the extension job extracts the freshly built installation
 ZIP into the temporary Ghidra distribution's `Ghidra/Extensions` directory
@@ -235,8 +237,9 @@ set against independent fixture offsets, including the uncolored digest TLV,
 excluded header tail, and the payload above 4 GiB.
 Each case produces a separate log. Successful runs report
 `PASS: all wolfBoot architecture import regressions`. The wrappers then
-run four additional Ed25519 signature import regressions (VERIFIED,
-KEY_MISMATCH, INVALID_SIGNATURE, INTEGRITY_FAILED). They check trust statuses,
+run five additional Ed25519 signature import regressions (independent
+OpenSSL VERIFIED, KEY_MISMATCH, INVALID_SIGNATURE, INTEGRITY_FAILED,
+and genuine upstream VERIFIED). They check verification statuses,
 key fingerprint, the unchanged digest coverage colors and payload mapping.
 Require `PASS: all wolfBoot signature import regressions` as well. See
 [signature verification](signature-verification.md).

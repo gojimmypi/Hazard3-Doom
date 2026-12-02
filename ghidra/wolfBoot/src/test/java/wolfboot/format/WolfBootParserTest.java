@@ -414,6 +414,44 @@ public final class WolfBootParserTest {
         }
     }
 
+    private static void testUpstreamSignatureVerification() throws Exception {
+        Path fixtures = Path.of("src/test/fixtures");
+        Path input = fixtures.resolve("riscv32-signed.bin");
+        Path key = fixtures.resolve("riscv32-signed-public.bin");
+        byte[] bytes = Files.readAllBytes(input);
+        byte[] raw = Files.readAllBytes(key);
+        String fingerprint = "9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e";
+        check(raw.length == 32, "upstream public key length");
+        check(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw)).equals(fingerprint),
+            "upstream public key provenance hash");
+        check(Arrays.equals(MessageDigest.getInstance("SHA-256").digest(raw),
+            parse(bytes, 256).first(0x10).orElseThrow().value()), "upstream key hint matches recovered key");
+        var positive = signature(bytes, 256, key);
+        check(positive.digest().status() == WolfBootDigestVerifier.Status.MATCH &&
+            positive.signature().status() == WolfBootSignatureVerifier.Status.VERIFIED &&
+            positive.signature().keyDigest().equals(fingerprint), "genuine upstream Ed25519 signature");
+        check(positive.equals(signature(bytes, 0, key)), "inferred upstream signature verification");
+        var corrupt = signature(corruptedSignature(bytes), 256, key);
+        check(corrupt.digest().status() == WolfBootDigestVerifier.Status.MATCH &&
+            corrupt.signature().status() == WolfBootSignatureVerifier.Status.INVALID_SIGNATURE,
+            "upstream signature-only corruption");
+        byte[] tampered = changedPayload(bytes);
+        var changed = signature(tampered, 256, key);
+        check(changed.digest().status() == WolfBootDigestVerifier.Status.MISMATCH &&
+            changed.signature().status() == WolfBootSignatureVerifier.Status.INTEGRITY_FAILED,
+            "upstream payload tampering");
+        refreshDigest(tampered);
+        var rehashed = signature(tampered, 256, key);
+        check(rehashed.digest().status() == WolfBootDigestVerifier.Status.MATCH &&
+            rehashed.signature().status() == WolfBootSignatureVerifier.Status.INVALID_SIGNATURE,
+            "upstream tampered payload with recomputed digest");
+        var cli = cliResult(input, "--header-size", "256", "--verify-signature", key.toString());
+        check(cli.exit() == 0 && cli.output().contains("Integrity: MATCH (SHA-256)") &&
+            cli.output().contains("Authenticity: VERIFIED (Ed25519/SHA-256)") &&
+            cli.output().contains("Supplied public key SHA-256: " + fingerprint) &&
+            cli.output().contains("Boot authorization: NOT CHECKED"), "upstream signature CLI status");
+    }
+
     private record CliResult(int exit, String output) { }
 
     private static int cli(Path input, String... options) throws Exception {
@@ -507,5 +545,8 @@ public final class WolfBootParserTest {
         baseline = passed;
         testSignatureVerification(args);
         System.out.println("PASS: " + (passed - baseline) + " signature verification checks");
+        baseline = passed;
+        testUpstreamSignatureVerification();
+        System.out.println("PASS: " + (passed - baseline) + " upstream signature interoperability checks");
     }
 }

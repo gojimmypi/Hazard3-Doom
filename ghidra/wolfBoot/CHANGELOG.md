@@ -62,5 +62,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   public-key selection, raw-key hint matching, CLI and Ghidra metadata, and
   independent OpenSSL signed fixture plus positive and negative tests. Boot
   authorization and digest coverage coloring semantics are unchanged.
-  Standalone Java tests passed; genuine upstream fixture signature and
-  Ghidra acceptance remain pending.
+  Windows/WSL standalone tests and native Windows Ghidra GUI/headless tests
+  passed with the independent vector. Genuine upstream CLI verification passed
+  after recovery of the original public key.
+- Add the recovered upstream public key, 9 standalone interoperability checks,
+  a fifth keyed headless import on Windows/Linux, and an optional public
+  keystore extraction utility. No CI workflow change or private key required.
+  Expanded headless and Linux CI acceptance remain pending.

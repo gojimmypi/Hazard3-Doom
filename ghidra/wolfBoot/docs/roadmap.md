@@ -45,8 +45,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
    Additional hash algorithms remain deferred.
 6. Implement Ed25519/SHA-256 signature verification with an explicit trusted
    public-key input, shared CLI/loader verification and negative regression
-   cases. Standalone tests pass with an independent OpenSSL vector; genuine
-   upstream fixture signature verification and Ghidra acceptance are pending.
+   cases. Standalone tests pass with independent OpenSSL and genuine upstream
+   vectors. Windows Ghidra GUI/headless tests passed for the OpenSSL vector;
+   the recovered upstream key is included in the expanded headless suite.
+   Expanded headless and Linux CI acceptance remain pending.
    Other conventional and post-quantum algorithms and upstream library-mode
    comparison remain future work.
 7. Add explicit encrypted-image import; verify key, counter and padding semantics.

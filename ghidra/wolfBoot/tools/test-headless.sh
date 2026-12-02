@@ -209,4 +209,8 @@ check_architecture ed25519-corrupt-signature "$run_dir/ed25519-corrupt-signature
     RISCV:LE:32:default gcc 0x10000 130000006f000000 4 "$public_key" INVALID_SIGNATURE "$key_hash"
 check_architecture ed25519-tampered-payload "$run_dir/ed25519-tampered-payload.bin" \
     RISCV:LE:32:default gcc 0x10000 130010006f000000 4 "$public_key" INTEGRITY_FAILED none
+check_architecture riscv32-upstream-verified "$root/src/test/fixtures/riscv32-signed.bin" \
+    RISCV:LE:32:default gcc 0x10000 130000006f000000 4 \
+    "$root/src/test/fixtures/riscv32-signed-public.bin" VERIFIED \
+    9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e
 printf 'PASS: all wolfBoot signature import regressions\nLogs: %s\n' "$run_dir"

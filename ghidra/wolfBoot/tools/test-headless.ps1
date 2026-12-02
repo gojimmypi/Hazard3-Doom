@@ -185,6 +185,10 @@ try {
         'RISCV:LE:32:default' 'gcc' '0x10000' '130000006f000000' '4' $publicKey 'INVALID_SIGNATURE' $keyHash
     Invoke-ArchitectureImport 'ed25519-tampered-payload' (Join-Path $run 'ed25519-tampered-payload.bin') `
         'RISCV:LE:32:default' 'gcc' '0x10000' '130010006f000000' '4' $publicKey 'INTEGRITY_FAILED' 'none'
+    Invoke-ArchitectureImport 'riscv32-upstream-verified' (Join-Path $root 'src/test/fixtures/riscv32-signed.bin') `
+        'RISCV:LE:32:default' 'gcc' '0x10000' '130000006f000000' '4' `
+        (Join-Path $root 'src/test/fixtures/riscv32-signed-public.bin') 'VERIFIED' `
+        '9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e'
     Write-Host 'PASS: all wolfBoot signature import regressions'
     Write-Host "Logs: $run"
 } finally {

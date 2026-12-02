@@ -64,7 +64,18 @@ project-authored test material license (GPL-3.0-or-later). The signing tool
 and its source are not distributed with this fixture.
 
 The parser checks its provenance hash, structure, metadata and exact payload.
-This is not signature verification or a statement of trust in its signing key.
+The companion `riscv32-signed-public.bin` is the original 32-byte raw public
+key, recovered on December 1, 2026, from bytes [16, 48) of the original
+48-byte public `keystore.der` produced by the pinned keygen. Its SHA-256 is
+`9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e`,
+which matches the original image's HDR_PUBKEY. The original signed image
+is unchanged. Verification of the signature with the recovered key passed
+in the standalone inspector and independently using OpenSSL. The regression
+suite checks key provenance, signature verification and negative mutations.
+The headless suite imports the image both without a key and with the recovered
+key. No signing key or keystore is distributed; this is a public test vector,
+not a production trust anchor. See docs/signature-verification.md for the
+optional extraction utility and verification commands.
 
 
 # Independent signature regression fixture
@@ -96,5 +107,5 @@ that same key in standard X.509 SubjectPublicKeyInfo encoding. These are fixed
 public test vectors, not production trust anchors. Negative fixtures are
 generated under the selected fixture output directory by the test harness.
 The wrong public key is from RFC 8032 section 7.1 test 1; only public bytes
-are used. The original upstream image requires its matching public key for
-positive signature verification; see docs/signature-verification.md.
+are used. The original upstream image is independently verified with its recovered
+public key; see docs/signature-verification.md.
