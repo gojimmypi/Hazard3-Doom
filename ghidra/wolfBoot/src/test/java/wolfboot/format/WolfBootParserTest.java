@@ -31,6 +31,11 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Arrays;
 import java.util.Random;
+import wolfboot.io.WolfBootDecrypt;
+import javax.crypto.Cipher;
+import javax.crypto.spec.ChaCha20ParameterSpec;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
 /** Dependency-free regression harness. Includes synthetic fixtures and a recorded upstream-signed image. */
 public final class WolfBootParserTest {
@@ -452,6 +457,150 @@ public final class WolfBootParserTest {
             cli.output().contains("Boot authorization: NOT CHECKED"), "upstream signature CLI status");
     }
 
+    private static void rejectEncrypted(Path input, WolfBootDecrypt.Mode mode, Path secret,
+            int header, Path publicKey, Path output, String name) throws Exception {
+        try {
+            WolfBootDecrypt.decrypt(input, mode, secret, header, publicKey, output);
+        } catch (IOException | IllegalArgumentException expected) {
+            check(!Files.exists(output), name + ": no output on failure");
+            return;
+        }
+        throw new AssertionError("Accepted invalid encrypted fixture: " + name);
+    }
+
+    private static void testEncryptedFirmware() throws Exception {
+        Path fixtures = Path.of("src/test/fixtures");
+        Path original = fixtures.resolve("riscv32-signed.bin");
+        Path publicKey = fixtures.resolve("riscv32-signed-public.bin");
+        Path wrongPublicKey = fixtures.resolve("ed25519-test-public.bin");
+        byte[] plain = Files.readAllBytes(original);
+        Path dir = Files.createTempDirectory("wolfboot-encryption-test-");
+        Path out = dir.resolve("decrypted.bin");
+        Path modified = dir.resolve("modified.bin");
+        Path wrong = dir.resolve("wrong.bin");
+        try {
+            for (var mode : WolfBootDecrypt.Mode.values()) {
+                Path input = fixtures.resolve("riscv32-" + mode + "-encrypted.bin");
+                Path secret = fixtures.resolve(mode + "-test-key.bin");
+                byte[] encrypted = Files.readAllBytes(input);
+                byte[] material = Files.readAllBytes(secret);
+                String expectedHash = switch (mode) {
+                    case CHACHA20 -> "7332b55daa935db05348a319fe24b623fd8a2b02e51c969c9d4209b2ea56700c";
+                    case AES128 -> "c3a9c5c7f6e9f7073ad5a8ac9610be89b7feec387caf4fb0d98e9e201541b50c";
+                    case AES256 -> "69a3559f5bbf8f02b318b67470980d00274d9ce9a59185baf0a21bfb222706ca";
+                };
+                check(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(encrypted))
+                    .equals(expectedHash), mode + " independent vector hash");
+                var result = WolfBootDecrypt.decrypt(input, mode, secret, 256, publicKey, out);
+                check(result.ciphertextSize() == (mode == WolfBootDecrypt.Mode.CHACHA20 ? 264 : 272) &&
+                    result.plaintextSize() == plain.length && Arrays.equals(Files.readAllBytes(out), plain),
+                    mode + " exact plaintext recovery");
+                check(result.verification().digest().status() == WolfBootDigestVerifier.Status.MATCH &&
+                    result.verification().signature().status() == WolfBootSignatureVerifier.Status.VERIFIED,
+                    mode + " verified digest and upstream signature");
+                try {
+                    WolfBootDecrypt.decrypt(input, mode, secret, 256, publicKey, out);
+                    throw new AssertionError("Overwrote output");
+                } catch (IOException expected) {
+                    check(Arrays.equals(Files.readAllBytes(out), plain), mode + " output overwrite protection");
+                }
+                Files.delete(out);
+                result = WolfBootDecrypt.decrypt(input, mode, secret, 256, null, out);
+                check(result.verification().signature().status() == WolfBootSignatureVerifier.Status.NOT_CHECKED,
+                    mode + " digest-only does not establish authenticity");
+                Files.delete(out);
+                byte[] bad = material.clone(); bad[0] ^= 1; Files.write(wrong, bad);
+                rejectEncrypted(input, mode, wrong, 256, publicKey, out, mode + " wrong key");
+                bad = material.clone(); bad[bad.length - 1] ^= 1; Files.write(wrong, bad);
+                rejectEncrypted(input, mode, wrong, 256, publicKey, out, mode + " wrong nonce/IV");
+                Files.write(wrong, Arrays.copyOf(material, material.length - 1));
+                rejectEncrypted(input, mode, wrong, 256, publicKey, out, mode + " short key file");
+                Files.write(wrong, Arrays.copyOf(material, material.length + 1));
+                rejectEncrypted(input, mode, wrong, 256, publicKey, out, mode + " oversized key file");
+                rejectEncrypted(input, mode, secret, 0, publicKey, out, mode + " inferred header forbidden");
+                rejectEncrypted(input, mode, secret, 255, publicKey, out, mode + " wrong header");
+                rejectEncrypted(input, mode, secret, 256, wrongPublicKey, out, mode + " wrong signing key");
+                bad = encrypted.clone(); bad[0x100] ^= 1; Files.write(modified, bad);
+                rejectEncrypted(modified, mode, secret, 256, null, out, mode + " corrupt payload");
+                bad = encrypted.clone(); bad[0x80] ^= 1; Files.write(modified, bad);
+                rejectEncrypted(modified, mode, secret, 256, publicKey, out, mode + " corrupt signature");
+                Files.write(modified, Arrays.copyOf(encrypted, encrypted.length - 1));
+                rejectEncrypted(modified, mode, secret, 256, publicKey, out, mode + " truncated ciphertext");
+                Files.write(modified, Arrays.copyOf(encrypted, encrypted.length + 16));
+                rejectEncrypted(modified, mode, secret, 256, publicKey, out, mode + " extra ciphertext");
+                if (mode != WolfBootDecrypt.Mode.CHACHA20) {
+                    bad = encrypted.clone(); bad[bad.length - 1] ^= 1; Files.write(modified, bad);
+                    rejectEncrypted(modified, mode, secret, 256, publicKey, out, mode + " non-FF padding");
+                }
+                check(Arrays.equals(encrypted, Files.readAllBytes(input)) &&
+                    Arrays.equals(material, Files.readAllBytes(secret)), mode + " input and key unchanged");
+            }
+            // Exercise multiple streaming chunks and AES with no padding needed.
+            // These locally generated round trips test streaming, not independent crypto semantics.
+            byte[] large = Arrays.copyOf(plain, 256 + 2 * 65536 + 16);
+            put32(large, 4, large.length - 256);
+            Arrays.fill(large, 256, large.length, (byte) 0x5a);
+            refreshDigest(large);
+            for (var mode : WolfBootDecrypt.Mode.values()) {
+                Path secret = fixtures.resolve(mode + "-test-key.bin");
+                byte[] material = Files.readAllBytes(secret);
+                int keySize = mode == WolfBootDecrypt.Mode.AES128 ? 16 : 32;
+                boolean chacha = mode == WolfBootDecrypt.Mode.CHACHA20;
+                Cipher cipher = Cipher.getInstance(chacha ? "ChaCha20" : "AES/CTR/NoPadding");
+                var key = new SecretKeySpec(Arrays.copyOf(material, keySize), chacha ? "ChaCha20" : "AES");
+                byte[] iv = Arrays.copyOfRange(material, keySize, material.length);
+                cipher.init(Cipher.ENCRYPT_MODE, key, chacha ? new ChaCha20ParameterSpec(iv, 0) : new IvParameterSpec(iv));
+                Files.write(modified, cipher.doFinal(large));
+                var result = WolfBootDecrypt.decrypt(modified, mode, secret, 256, null, out);
+                check(result.ciphertextSize() == large.length && result.plaintextSize() == large.length &&
+                    Arrays.equals(Files.readAllBytes(out), large), mode + " multi-chunk exact-length recovery");
+                Files.delete(out);
+            }
+            Path input = fixtures.resolve("riscv32-chacha20-encrypted.bin");
+            Path secret = fixtures.resolve("chacha20-test-key.bin");
+            var cli = cliResult(input, "--header-size", "256", "--decrypt", "chacha20", "--decrypt-key",
+                secret.toString(), "--decrypted-image", out.toString(), "--verify-signature", publicKey.toString());
+            check(cli.exit() == 0 && cli.output().contains("Decryption: COMPLETED (chacha20)") &&
+                cli.output().contains("Authenticity: VERIFIED (Ed25519/SHA-256)") &&
+                cli.output().contains("Boot authorization: NOT CHECKED") &&
+                Arrays.equals(Files.readAllBytes(out), plain), "decryption CLI and verification output");
+            Files.delete(out);
+            check(cli(input, "--decrypt", "chacha20") != 0 && !Files.exists(out), "incomplete CLI options rejected");
+            check(cli(input, "--decrypt", "unknown") != 0, "unknown cipher rejected");
+            check(cli(input, "--header-size", "256", "--decrypt", "chacha20", "--decrypt-key", secret.toString(),
+                "--decrypted-image", out.toString(), "--extract", modified.toString()) != 0 && !Files.exists(out),
+                "decryption and payload extraction cannot be combined");
+            check(cli(input, "--header-size", "256") != 0, "ciphertext is not auto-recognized as plaintext");
+            rejectEncrypted(fixtures.resolve("riscv32-aes128-encrypted.bin"), WolfBootDecrypt.Mode.AES256,
+                fixtures.resolve("aes256-test-key.bin"), 256, publicKey, out, "wrong mode");
+            byte[] originalCiphertext = Files.readAllBytes(input);
+            byte[] damaged = originalCiphertext.clone();
+            damaged[0x80] ^= 1;
+            Files.write(modified, damaged);
+            var failed = cliResult(modified, "--header-size", "256", "--decrypt", "chacha20", "--decrypt-key",
+                secret.toString(), "--decrypted-image", out.toString(), "--verify-signature", publicKey.toString());
+            check(failed.exit() != 0 && !Files.exists(out) && failed.output().contains("Integrity: MATCH") &&
+                failed.output().contains("Authenticity: INVALID_SIGNATURE") &&
+                failed.output().contains("Boot authorization: NOT CHECKED"), "CLI rejects corrupt encrypted signature");
+            try {
+                WolfBootDecrypt.decrypt(input, WolfBootDecrypt.Mode.CHACHA20, secret, 256, publicKey, input);
+                throw new AssertionError("Overwrote ciphertext");
+            } catch (IOException expected) {
+                check(Arrays.equals(Files.readAllBytes(input), originalCiphertext),
+                    "ciphertext output name rejected");
+            }
+            try (var files = Files.list(dir)) {
+                check(files.noneMatch(file -> file.getFileName().toString().startsWith(".wolfboot-decrypt-")),
+                    "staging files removed after success and failure");
+            }
+        } finally {
+            Files.deleteIfExists(out);
+            Files.deleteIfExists(modified);
+            Files.deleteIfExists(wrong);
+            Files.delete(dir);
+        }
+    }
+
     private record CliResult(int exit, String output) { }
 
     private static int cli(Path input, String... options) throws Exception {
@@ -548,5 +697,8 @@ public final class WolfBootParserTest {
         baseline = passed;
         testUpstreamSignatureVerification();
         System.out.println("PASS: " + (passed - baseline) + " upstream signature interoperability checks");
+        baseline = passed;
+        testEncryptedFirmware();
+        System.out.println("PASS: " + (passed - baseline) + " encrypted firmware checks");
     }
 }

@@ -50,11 +50,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
    the recovered upstream key is included in the expanded headless suite.
    All 134 standalone checks and ten headless imports passed on Windows and
    Linux at commit `b05be1b3d9d6354090acbe83908dbe4fdc228c10`.
-   Milestone 6.1 adds value-only digest and signature coloring, with expanded
-   headless assertions; Ghidra acceptance remains pending.
+   Milestone 6.1 value-only digest and signature coloring passed native Windows
+   GUI/headless and Linux CI at `ca0cf9f723abbc5291fc8479e1f8f33413d4942a` (134 checks, eleven imports).
    Other conventional and post-quantum algorithms and upstream library-mode
    comparison remain future work.
-7. Add explicit encrypted-image import; verify key, counter and padding semantics.
+7. Implement explicit offline decryption of ordinary complete encrypted update
+   packages (ChaCha20, AES-128-CTR and AES-256-CTR), followed by verification and
+   import of a new signed plaintext image. Independent OpenSSL ciphertext
+   vectors and standalone tests pass; genuine upstream encryption output and
+   expanded Ghidra/CI acceptance remain pending. Direct ciphertext import and
+   hardware-specific encrypted partitions are outside this implementation.
 8. Extend to flash dumps, partition trailers, nested formats, delta reconstruction,
    compression and optional board profiles. Keep all board examples independent.
 

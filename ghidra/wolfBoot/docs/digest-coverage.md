@@ -201,5 +201,6 @@ Coverage coloring passed Windows and Linux headless checks and native Windows
 GUI acceptance at commit `0a03ddc6e345273b6c9c55d007060419f73f513e`. The
 signature milestone passed at `b05be1b3d9d6354090acbe83908dbe4fdc228c10`.
 The field-color update retains the coverage colors and adds separate value
-colors. Its headless and GUI acceptance remain pending; see
+colors. Its native Windows GUI/headless and Linux CI acceptance passed at
+`ca0cf9f723abbc5291fc8479e1f8f33413d4942a`; see
 [signature verification](signature-verification.md).

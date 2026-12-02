@@ -223,4 +223,17 @@ check_architecture riscv32-upstream-verified "$root/src/test/fixtures/riscv32-si
     RISCV:LE:32:default gcc 0x10000 130000006f000000 4 \
     "$root/src/test/fixtures/riscv32-signed-public.bin" VERIFIED \
     9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e
-printf 'PASS: all wolfBoot signature import regressions\nLogs: %s\n' "$run_dir"
+printf 'PASS: all wolfBoot signature import regressions\n'
+
+# AES-256 vector exercises encrypted header, payload and final FF padding.
+fixture_dir="$root/src/test/fixtures"
+decrypted="$run_dir/riscv32-decrypted.bin"
+bash tools/inspect-wolfboot.sh "$fixture_dir/riscv32-aes256-encrypted.bin" \
+    --header-size 256 --decrypt aes256 --decrypt-key "$fixture_dir/aes256-test-key.bin" \
+    --decrypted-image "$decrypted" --verify-signature "$fixture_dir/riscv32-signed-public.bin"
+cmp -- "$decrypted" "$fixture_dir/riscv32-signed.bin"
+check_architecture riscv32-decrypted "$decrypted" \
+    RISCV:LE:32:default gcc 0x10000 130000006f000000 4 \
+    "$fixture_dir/riscv32-signed-public.bin" VERIFIED \
+    9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e
+printf 'PASS: encrypted firmware decryption and Ghidra import\nLogs: %s\n' "$run_dir"

@@ -43,8 +43,10 @@ vector, and genuine upstream CLI verification. The recovered upstream public
 key is included in the expanded automated regression suite. All 134 standalone
 checks and ten headless imports passed on Windows and Linux at commit
 `b05be1b3d9d6354090acbe83908dbe4fdc228c10`. Cryptographic field highlighting
-is implemented in this update; Ghidra acceptance is pending. This is not a
-release or boot authorization tool.
+passed native Windows GUI/headless and Linux CI at `ca0cf9f723abbc5291fc8479e1f8f33413d4942a`.
+Offline encrypted-image decryption is implemented; expanded Ghidra and genuine
+upstream encryption acceptance remain pending. This is not a release or boot
+authorization tool.
 
 ## Features
 
@@ -62,11 +64,16 @@ release or boot authorization tool.
 - Separately color checked cryptographic values: lavender for a matching stored
   SHA-256 digest, green for a verified Ed25519 signature, and red for an invalid
   signature. Type/length fields and excluded padding remain uncolored.
+- Decrypt ordinary complete ChaCha20, AES-128-CTR and AES-256-CTR update
+  packages using explicitly selected symmetric key/IV files and header size.
+  Require digest MATCH and any requested signature verification before export.
 
 No board, target toolchain, native library, or wolfBoot runtime is required for
 ordinary inspection. The initial loader supports byte-addressed target spaces.
-Encrypted images, full partition dumps, reconstruction of delta/compressed images,
-embedded executable loaders and other signature algorithms are deferred.
+Full partition dumps, reconstruction of delta/compressed images, embedded
+executable loaders and other signature algorithms are deferred. Ordinary encrypted
+update packages can be explicitly decrypted to verified signed plaintext before
+Ghidra import; direct ciphertext import is not supported.
 
 ## Build and install
 
@@ -265,6 +272,13 @@ formats, result semantics, examples, and acceptance instructions. Boot
 authorization always remains `NOT CHECKED`.
 See [digest verification](docs/digest-verification.md) for coverage, supported
 scope, limitations, and the milestone acceptance procedure.
+
+## Encrypted firmware
+
+Use the standalone inspector to produce a new verified signed plaintext file,
+then import that file into Ghidra. See [encrypted firmware inspection](docs/encrypted-firmware.md)
+for algorithm and key-file formats, commands for Windows and Linux, a complete
+fixture exercise, upstream interoperability and sensitive-data precautions.
 
 ## Development
 

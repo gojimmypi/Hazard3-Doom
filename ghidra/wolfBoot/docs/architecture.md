@@ -80,5 +80,7 @@ first and checks the raw public-key fingerprint before verifying the binary
 digest. Only result metadata and the fingerprint are persisted; no trust store
 is inferred from embedded key digests. Other algorithms and wolfBoot
 library-mode comparison remain future work. Never include private signing keys
-or persist symmetric keys. For future decryption, document plaintext persistence
-in Ghidra projects.
+or persist symmetric keys. Offline decryption uses the JCA cipher provider and
+a private staged plaintext snapshot; the existing parser and verification code
+validate it before export. Ghidra imports only that signed plaintext, so projects
+contain plaintext, not an encrypted view. See [encrypted firmware](encrypted-firmware.md).

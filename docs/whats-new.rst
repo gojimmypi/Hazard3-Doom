@@ -22,20 +22,26 @@ pages in the selected documentation version, not historical snapshots.
 2026-12-01
 ----------
 
-* **Updated:** :doc:`user-guide/ghidra-wolfboot` - Documents cryptographic
-  field highlighting in the wolfBoot firmware loader. Highlighting alone does
-  not establish signature validity or boot authorization.
-* **Added:** :doc:`whats-new` - Introduces this reverse chronological
-  documentation activity log.
-* **Updated:** :doc:`contributing` - Adds guidance for maintaining the
-  documentation activity log.
+* **Updated:** :doc:`user-guide/ghidra-wolfboot` - Adds explicit ChaCha20 and
+  AES-CTR encrypted firmware inspection, key/IV formats, verified plaintext
+  export, Ghidra import exercise and sensitive-data precautions.
+* **Updated:** :doc:`user-guide/ghidra-wolfboot` - Adds SHA-256 digest and
+  Ed25519 signature verification, genuine upstream and independent signed
+  fixture exercises, public-key selection, verification status explanations,
+  digest coverage and cryptographic field color legends, negative test cases,
+  and Windows/Linux automated regression instructions. Device boot
+  authorization remains unchecked.
 * **Added:** :doc:`user-guide/ghidra-wolfboot` - Build and install the
-  independent wolfBoot loader for Ghidra 12.1.3, inspect a synthetic firmware
-  image, and import it into Ghidra. Includes manifest and payload memory
-  mapping, screenshots and CLI inspection and extraction.
-* **Updated:** :doc:`user-guide/ghidra` and :doc:`user-guide/index` -
-  Distinguishes the H3IMG extension from the independent wolfBoot loader and
-  adds the new firmware analysis guide to the user guide.
+  independent wolfBoot loader, generate and inspect a synthetic firmware
+  image, and import it into Ghidra. Includes screenshots, manifest and
+  payload memory mapping, and standalone CLI inspection and extraction.
+  This entry records the initial guide; the verification instructions are
+  included in the update above.
+* **Updated:** :doc:`user-guide/ghidra` - Distinguishes the existing H3IMG
+  extension from the independent wolfBoot loader and links to the new
+  firmware analysis guide.
+* **Updated:** :doc:`user-guide/index` - Adds the wolfBoot firmware analysis
+  page to the debugging section alongside the H3IMG and JTAG guides.
 
 .. Historical source commits: ca0cf9f7, 57ac8584, fe75b7b9
 

@@ -74,4 +74,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   values and verified/invalid Ed25519 signature values, without changing hash
   coverage colors or trust policy. Extend exact-range headless assertions and
   automate the unsupported SHA-384 no-color import in both wrappers. Ghidra
-  acceptance is pending.
+  acceptance passed at `ca0cf9f723abbc5291fc8479e1f8f33413d4942a`.
+
+- Add explicit offline ChaCha20, AES-128-CTR and AES-256-CTR decryption of
+  ordinary sign-tool packages using supplied key/IV material and header size.
+  Validate exact padding, SHA-256 and optional Ed25519 authenticity before
+  publishing a new signed plaintext file for Ghidra import. Add public test-only
+  OpenSSL ciphertext vectors, 65 standalone checks and a decrypt/import headless
+  regression. Genuine upstream encryption and updated Ghidra CI acceptance
+  remain pending.

@@ -23,8 +23,10 @@ Scope and prerequisites
 
 The extension supports ordinary standalone plaintext wolfBoot images, with
 SHA-256 digest verification and optional Ed25519/SHA-256 signature verification.
-SHA-384, SHA3-384, other signature algorithms and encrypted firmware are not yet
-verified. An unsupported or mismatching digest does not, by itself, prevent
+SHA-384, SHA3-384 and other signature algorithms are not yet verified.
+Ordinary ChaCha20 and AES-CTR encrypted update packages can be explicitly
+decrypted and checked using the standalone tool, then imported as signed
+plaintext into Ghidra. An unsupported or mismatching digest does not, by itself, prevent
 forensic inspection. Mapping permissions are independent of verification status.
 
 Use JDK 21 for the standalone tools and Ghidra 12.1.3 for the extension.
@@ -540,13 +542,14 @@ if the check does not succeed and does not create an extraction output.
 Automated regression tests
 --------------------------
 
-The standalone suite has 134 checks, including independent OpenSSL and
-upstream wolfBoot signature vectors, negative signature and digest cases,
+The standalone suite has 199 checks, including independent OpenSSL and
+upstream wolfBoot signature vectors, encrypted-image vectors for all three
+ciphers, negative signature, digest and decryption cases,
 and 1,000 deterministic parser mutations. Ghidra headless tests additionally
 exercise the smoke test, four processor architectures (including a 64-bit
-address above 4 GiB and a big-endian payload), five keyed signature imports
-and one unsupported SHA-384 import. The field-color update extends these tests
-to assert exact background color sets, not just verification status messages.
+address above 4 GiB and a big-endian payload), five keyed signature imports,
+one unsupported SHA-384 import, and one decrypted AES-256 import. The headless
+tests assert exact background color sets, not just verification status messages.
 
 After installing the current extension archive and restarting Ghidra, run
 from ``ghidra/wolfBoot`` in native Windows PowerShell:
@@ -564,16 +567,19 @@ Or from the same directory in native Linux Bash with a Linux Ghidra installation
    bash tools/test-headless.sh
 
 Require all tests to pass, including the genuine upstream keyed import
-(``riscv32-upstream-verified``) and the unsupported digest test. The wrappers
+(``riscv32-upstream-verified``), the unsupported digest test and the decrypted
+image import (``riscv32-decrypted``). The wrappers
 print a separate log path for each import. The existing GitHub Actions workflow
 runs standalone tests on Windows and Linux, then builds, installs and runs
 headless Ghidra on Linux. Routine CI requires no private key or upstream
 signing environment.
 
 The digest, coverage and signature baseline passed Windows and Linux
-regressions at commit ``b05be1b3d9d6354090acbe83908dbe4fdc228c10``. The new
-field-color update retains those checks and requires fresh headless and GUI
-acceptance. See the extension's ``docs/testing.md`` and
+regressions at commit ``b05be1b3d9d6354090acbe83908dbe4fdc228c10``.
+Cryptographic field highlighting passed native Windows GUI/headless and Linux
+CI at commit ``ca0cf9f723abbc5291fc8479e1f8f33413d4942a``. Encrypted firmware support
+adds standalone and headless tests; updated Ghidra acceptance remains pending.
+See the extension's ``docs/testing.md`` and
 ``docs/digest-coverage.md`` for further details.
 
 Inspect other wolfBoot images
@@ -634,6 +640,122 @@ From ``ghidra/wolfBoot``, run the help command for the argument details.
 The committed fixtures already include their matching public keys, so no
 keystore extraction or signing operation is needed for the exercises above.
 
-Encrypted images, full partition dumps, delta/compression reconstruction,
+Encrypted firmware inspection
+-----------------------------
+
+wolfBoot can encrypt an entire signed update package, including the manifest
+and its ``WOLF`` magic. The ciphertext has no reliable identifying header.
+Do not import the ciphertext as executable code. Use the standalone inspector
+to decrypt and verify the signed image, then import the new plaintext file.
+The encryption key and the public signature-verification key are different.
+No private signing key is needed for inspection.
+
+The cipher and configured manifest size must be known from the original
+packaging process. Supported modes and binary key file formats are:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 20 20 20 20
+
+   * - Mode
+     - Key bytes
+     - IV/nonce bytes
+     - Total bytes
+     - Padding
+   * - ``chacha20``
+     - 32
+     - 12
+     - 44
+     - None
+   * - ``aes128``
+     - 16
+     - 16
+     - 32
+     - FF to 16-byte boundary
+   * - ``aes256``
+     - 32
+     - 16
+     - 48
+     - FF to 16-byte boundary
+
+The key file contains the raw symmetric key followed immediately by the nonce
+or IV. It is not a public key, keystore, password or hex-text file. The
+inspector requires exact ciphertext length and padding, successful SHA-256
+integrity checking and, when requested, successful signature verification
+before exporting a new signed plaintext image.
+
+Exercise: decrypt and inspect the AES-256 reference
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The repository includes a 272-byte AES-256 ciphertext independently created
+with OpenSSL from the genuine 264-byte wolfBoot-signed fixture. Its symmetric
+key file is public test-only material. Never reuse it for production firmware.
+The 8-byte transport padding is removed during decryption; the signed
+manifest and payload are preserved byte-for-byte.
+
+From ``ghidra/wolfBoot``, **Ubuntu / Linux / WSL Bash**:
+
+.. code-block:: bash
+
+   bash tools/test-parser.sh build/fixtures
+   bash tools/inspect-wolfboot.sh \
+       src/test/fixtures/riscv32-aes256-encrypted.bin \
+       --header-size 256 --decrypt aes256 \
+       --decrypt-key src/test/fixtures/aes256-test-key.bin \
+       --decrypted-image build/fixtures/riscv32-decrypted.bin \
+       --verify-signature src/test/fixtures/riscv32-signed-public.bin
+   cmp build/fixtures/riscv32-decrypted.bin src/test/fixtures/riscv32-signed.bin
+
+**Native Windows PowerShell**, from the same extension directory:
+
+.. code-block:: powershell
+
+   .\tools\test-parser.ps1 -FixtureDir build/fixtures
+   .\tools\inspect-wolfboot.ps1 src/test/fixtures/riscv32-aes256-encrypted.bin --header-size 256 --decrypt aes256 --decrypt-key src/test/fixtures/aes256-test-key.bin --decrypted-image build/fixtures/riscv32-decrypted.bin --verify-signature src/test/fixtures/riscv32-signed-public.bin
+   Get-FileHash -Algorithm SHA256 build/fixtures/riscv32-decrypted.bin,src/test/fixtures/riscv32-signed.bin
+
+Use an unused output filename if repeating this exercise. Require the following
+results (additional digest and public-key details are also printed):
+
+.. code-block:: text
+
+   Decryption: COMPLETED (aes256)
+   Ciphertext: 272 bytes; plaintext: 264 bytes
+   Integrity: MATCH (SHA-256)
+   Authenticity: VERIFIED (Ed25519/SHA-256)
+   Boot authorization: NOT CHECKED
+
+In the Ghidra project window, select **File > Import File** and choose
+``build/fixtures/riscv32-decrypted.bin``. Use the same settings and matching
+``riscv32-signed-public.bin`` public-key path as the genuine signed-image
+exercise above. Do not select the symmetric key file in Ghidra. The resulting
+manifest and payload, verification results and colors should match the
+original signed fixture. To try ChaCha20 or AES-128, select the corresponding
+``riscv32-chacha20-encrypted.bin`` or ``riscv32-aes128-encrypted.bin`` fixture,
+mode and ``chacha20-test-key.bin`` or ``aes128-test-key.bin`` file. Use a new
+output path for each run.
+
+.. warning::
+
+   Decryption alone does not establish authenticity. The symmetric ciphers
+   do not authenticate ciphertext. A digest match without signature
+   verification is only consistency with an embedded, untrusted digest.
+   Select a public key from an independently trusted source.
+
+   Decrypted firmware, temporary files and Ghidra projects contain plaintext.
+   Use a private directory with restrictive permissions/ACLs, including for
+   temporary staging. An interrupted operation may leave a
+   ``.wolfboot-decrypt-*.tmp`` file; ordinary deletion is not secure erasure.
+   Do not upload or commit actual encryption secrets or confidential firmware.
+
+The standalone tool rejects existing output files, requires an explicit header
+size, and does not combine decryption with payload extraction. If necessary,
+extract the payload in a second operation on the decrypted signed image. Wrong
+keys, incorrect sizes, malformed padding and failed required verification
+produce nonzero exit status. The extension's ``docs/encrypted-firmware.md``
+contains the pinned upstream source review, additional mode examples, test
+fixture provenance and the separate upstream encryption acceptance procedure.
+
+Direct ciphertext loading, full partition dumps, delta/compression reconstruction,
 embedded executable loaders, other hash and signature algorithms, and
 device-specific boot authorization remain outside the supported scope.

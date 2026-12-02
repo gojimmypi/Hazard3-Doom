@@ -207,6 +207,23 @@ try {
         (Join-Path $root 'src/test/fixtures/riscv32-signed-public.bin') 'VERIFIED' `
         '9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e'
     Write-Host 'PASS: all wolfBoot signature import regressions'
+    # AES-256 vector exercises encrypted header, payload and final FF padding.
+    $fixtureDir = Join-Path $root 'src/test/fixtures'
+    $decrypted = Join-Path $run 'riscv32-decrypted.bin'
+    $upstreamPublic = Join-Path $fixtureDir 'riscv32-signed-public.bin'
+    & java -cp build/parser-classes wolfboot.cli.WolfBootInspect `
+        (Join-Path $fixtureDir 'riscv32-aes256-encrypted.bin') --header-size 256 `
+        --decrypt aes256 --decrypt-key (Join-Path $fixtureDir 'aes256-test-key.bin') `
+        --decrypted-image $decrypted --verify-signature $upstreamPublic
+    if ($LASTEXITCODE -ne 0) { throw 'Encrypted firmware decryption failed.' }
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $decrypted).Hash -ne `
+        (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $fixtureDir 'riscv32-signed.bin')).Hash) {
+        throw 'Decrypted signed image does not match the original fixture.'
+    }
+    Invoke-ArchitectureImport 'riscv32-decrypted' $decrypted `
+        'RISCV:LE:32:default' 'gcc' '0x10000' '130000006f000000' '4' $upstreamPublic 'VERIFIED' `
+        '9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e'
+    Write-Host 'PASS: encrypted firmware decryption and Ghidra import'
     Write-Host "Logs: $run"
 } finally {
     Pop-Location

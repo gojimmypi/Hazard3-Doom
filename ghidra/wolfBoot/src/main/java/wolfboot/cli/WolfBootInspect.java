@@ -35,6 +35,7 @@ import wolfboot.format.WolfBootImage;
 import wolfboot.format.WolfBootParser;
 import wolfboot.format.WolfBootSignatureVerifier;
 import wolfboot.io.FileSource;
+import wolfboot.io.WolfBootDecrypt;
 
 /** Small standalone inspector; no Ghidra runtime or third-party dependencies. */
 public final class WolfBootInspect {
@@ -49,12 +50,15 @@ public final class WolfBootInspect {
     }
     private static void run(String[] args) throws IOException {
         if (args.length == 0) {
-            throw new IllegalArgumentException("Usage: WolfBootInspect IMAGE [--header-size BYTES] [--extract NEW_FILE] [--verify-digest] [--verify-signature PUBLIC_KEY]");
+            throw new IllegalArgumentException("Usage: WolfBootInspect IMAGE [--header-size BYTES] [--extract NEW_FILE] [--verify-digest] [--verify-signature PUBLIC_KEY] [--decrypt MODE --decrypt-key KEY_FILE --decrypted-image NEW_FILE]");
         }
         int header = 0;
         Path out = null;
         Path key = null;
         boolean verify = false;
+        WolfBootDecrypt.Mode mode = null;
+        Path secret = null;
+        Path decrypted = null;
         for (int i = 1; i < args.length; i++) {
             String option = args[i];
             if (option.equals("--verify-digest")) {
@@ -73,12 +77,39 @@ public final class WolfBootInspect {
                     if (key != null) throw new IllegalArgumentException("Duplicate public key");
                     key = Path.of(args[++i]);
                 }
+                case "--decrypt" -> {
+                    if (mode != null) throw new IllegalArgumentException("Duplicate encryption mode");
+                    mode = WolfBootDecrypt.Mode.parse(args[++i]);
+                }
+                case "--decrypt-key" -> {
+                    if (secret != null) throw new IllegalArgumentException("Duplicate encryption key file");
+                    secret = Path.of(args[++i]);
+                }
+                case "--decrypted-image" -> {
+                    if (decrypted != null) throw new IllegalArgumentException("Duplicate decrypted image path");
+                    decrypted = Path.of(args[++i]);
+                }
                 case "--extract" -> {
                     if (out != null) throw new IllegalArgumentException("Duplicate output path");
                     out = Path.of(args[++i]);
                 }
                 default -> throw new IllegalArgumentException("Unknown option: " + args[i]);
             }
+        }
+        if (mode != null || secret != null || decrypted != null) {
+            if (mode == null || secret == null || decrypted == null || header == 0 || out != null) {
+                throw new IllegalArgumentException("Decryption requires --decrypt MODE --decrypt-key KEY_FILE " +
+                    "--decrypted-image NEW_FILE and explicit --header-size; --extract is not allowed");
+            }
+            var result = WolfBootDecrypt.decrypt(Path.of(args[0]), mode, secret, header, key, decrypted);
+            System.out.println("Decryption: COMPLETED (" + result.mode() + ")");
+            System.out.printf("Ciphertext: %d bytes; plaintext: %d bytes%n",
+                result.ciphertextSize(), result.plaintextSize());
+            System.out.println("Digest ranges refer to decrypted plaintext file offsets");
+            System.out.println(result.verification().digest().describe());
+            System.out.println(result.verification().signature().describe() + "\nBoot authorization: NOT CHECKED");
+            System.out.println("Decrypted image: " + decrypted);
+            return;
         }
         try (FileSource source = new FileSource(Path.of(args[0]))) {
             WolfBootImage image = WolfBootParser.parse(source, header);

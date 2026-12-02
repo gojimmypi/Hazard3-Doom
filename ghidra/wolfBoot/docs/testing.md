@@ -243,7 +243,10 @@ and genuine upstream VERIFIED). They check verification statuses,
 key fingerprint, unchanged digest coverage colors, exact value-only field colors
 and payload mapping. Wrong key and unkeyed imports must not color the signature.
 An additional unsupported SHA-384 import checks that no colors are applied.
-The wrappers run eleven imports in total.
+The milestone 7 wrappers additionally decrypt the AES-256 reference, compare
+the signed plaintext with the original fixture and import it with its matching
+public key. The wrappers run twelve imports in total. Require
+`PASS: encrypted firmware decryption and Ghidra import`.
 Require `PASS: all wolfBoot signature import regressions` as well. See
 [signature verification](signature-verification.md).
 
@@ -297,7 +300,7 @@ unsupported-algorithm case. The standalone fixture generator produces `unsupport
 acceptance test. See [digest coverage](digest-coverage.md) for that headless
 check and GUI acceptance.
 
-## Validation status at source creation
+## Historical validation status at initial source creation
 
 - Linux OpenJDK 21: parser/CLI compilation with all javac warnings treated as
   errors; 36 regression checks including 1,000 mutations passed.
@@ -334,3 +337,17 @@ check and GUI acceptance.
   Windows headless helper also passed RISC-V, ARM Cortex-M, x86-64 and
   big-endian PowerPC after the new extension was installed. See the
   [repository user guide](../../../docs/user-guide/ghidra-wolfboot.rst).
+
+## Encrypted firmware tests
+
+The standalone suite adds 65 checks (199 total, plus the existing deterministic
+mutations). These include independent OpenSSL ciphertext hashes, all three
+modes, exact plaintext recovery, upstream signature verification, wrong symmetric
+key/IV and signing key, wrong lengths, truncated or appended ciphertext, corrupted
+payload/signature/padding, output overwrite protection, multi-chunk processing,
+CLI failure handling and staging cleanup. The fixed encrypted vectors use public
+test-only material; the standard CI path needs no OpenSSL executable or private
+signing key. See [encrypted firmware inspection](encrypted-firmware.md) for the
+optional genuine upstream sign-tool interoperability procedure and GUI exercise.
+The new headless imports must pass on Windows and Linux before milestone 7
+acceptance.

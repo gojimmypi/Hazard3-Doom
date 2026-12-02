@@ -109,3 +109,51 @@ generated under the selected fixture output directory by the test harness.
 The wrong public key is from RFC 8032 section 7.1 test 1; only public bytes
 are used. The original upstream image is independently verified with its recovered
 public key; see docs/signature-verification.md.
+
+## Independent encrypted-image vectors
+
+The three ciphertexts encrypt the unchanged `riscv32-signed.bin` using OpenSSL
+3.5.5 and the pinned wolfBoot sign-tool layout. These are independent encryption
+vectors over genuine upstream signed plaintext, not outputs of a wolfBoot
+encryption invocation. The test key files contain publicly disclosed,
+deterministic test-only key/IV material. Never reuse these in production.
+
+| Fixture | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `riscv32-chacha20-encrypted.bin` | 264 | `7332b55daa935db05348a319fe24b623fd8a2b02e51c969c9d4209b2ea56700c` |
+| `chacha20-test-key.bin` | 44 | `cf9c36ab0d2955764e515b1ce8bb78c0597e6c3a3cd32ada3c41c43eb91d620a` |
+| `riscv32-aes128-encrypted.bin` | 272 | `c3a9c5c7f6e9f7073ad5a8ac9610be89b7feec387caf4fb0d98e9e201541b50c` |
+| `aes128-test-key.bin` | 32 | `f9dc893ec67d3b68d642037b856be26b84c8c90ddabb42e4eab61fbb2993b8bf` |
+| `riscv32-aes256-encrypted.bin` | 272 | `69a3559f5bbf8f02b318b67470980d00274d9ce9a59185baf0a21bfb222706ca` |
+| `aes256-test-key.bin` | 48 | `ba8903e6d3207df3760b6ef221bdc15d164aa5d949c7058b783b8e300240b9b8` |
+
+For reproducibility only, the following Python 3 example invokes OpenSSL
+in a disposable directory containing a copy of the original signed fixture
+from `src/test/fixtures`. It writes new files and refuses existing outputs.
+No signing or private key is involved. OpenSSL's ChaCha20 IV argument consists
+of a little-endian 32-bit counter (zero here) followed by the 12-byte nonce.
+AES receives explicit FF padding, not OpenSSL padding.
+
+```python
+from pathlib import Path
+import subprocess
+
+plain = Path('riscv32-signed.bin').read_bytes()
+for mode, key_size, iv_size, cipher in (
+    ('chacha20', 32, 12, 'chacha20'),
+    ('aes128', 16, 16, 'aes-128-ctr'),
+    ('aes256', 32, 16, 'aes-256-ctr'),
+):
+    key = bytes(range(key_size))
+    iv = bytes(range(0xf0, 0xf0 + iv_size))
+    data = plain if mode == 'chacha20' else plain + b'\xff' * (-len(plain) % 16)
+    openssl_iv = b'\x00' * 4 + iv if mode == 'chacha20' else iv
+    encrypted = subprocess.run(
+        ['openssl', 'enc', '-' + cipher, '-K', key.hex(),
+         '-iv', openssl_iv.hex(), '-nopad'],
+        input=data, stdout=subprocess.PIPE, check=True).stdout
+    with Path(f'{mode}-test-key.bin').open('xb') as output:
+        output.write(key + iv)
+    with Path(f'riscv32-{mode}-encrypted.bin').open('xb') as output:
+        output.write(encrypted)
+```

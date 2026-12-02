@@ -48,3 +48,15 @@ provenance or device authorization. Import results refer to original file
 bytes, not subsequent memory edits. Keep input and key files stable during
 verification. Treat imported code as untrusted. See docs/digest-verification.md
 and docs/signature-verification.md for scope and limitations.
+
+For encrypted firmware, use a private output directory with restricted access.
+The standalone tool stages decrypted bytes, verifies the supported SHA-256
+manifest and any explicitly requested Ed25519 signature before exporting.
+A failed digest or requested signature check prevents normal output publication.
+The ciphers are not authenticated encryption; a matching digest alone does not
+authenticate ciphertext or plaintext. Supply a trusted public key for authenticity.
+Ghidra receives plaintext only, not the encryption key/IV. Staging, output,
+Ghidra projects, backups and crash remnants may contain sensitive plaintext.
+Normal staging cleanup is not secure erasure; interrupted operations may leave
+files. Never commit real keys or use public test-only material in production.
+See [encrypted firmware inspection](docs/encrypted-firmware.md).
