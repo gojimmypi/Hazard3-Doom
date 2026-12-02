@@ -7,6 +7,8 @@ Hazard3-Doom je mnogo više od Dooma pokrenutog na još jednoj FPGA pločici. To
 je obrazovni hardversko-softverski ekosustav izgrađen oko open-source Hazard3
 RISC-V procesora te ULX3S i ULX4M ECP5 FPGA obitelji.
 
+:doc:`Što je novo (na engleskom) <whats-new>` - Najnoviji dodaci i ažuriranja dokumentacije.
+
 .. admonition:: Isti Hazard3 CPU koji se koristi u Raspberry Pi RP2350
    :class: important
 
@@ -102,6 +104,7 @@ Istražite dalje
    :maxdepth: 2
    :caption: Pregled projekta
 
+   Što je novo (na engleskom) <whats-new>
    about/index
 
 .. toctree::

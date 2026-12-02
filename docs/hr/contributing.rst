@@ -32,6 +32,7 @@ Pravila dokumentacije
 * Jasno označite značajke dostupne samo na određenoj grani ili eksperimentalne značajke.
 * Ne uključujte komercijalni IWAD sadržaj.
 * Ožičenje specifično za pločicu držite u odjeljcima za tu pločicu.
+* Zabilježite važne nove ili ažurirane stranice u :doc:`Što je novo (na engleskom) <whats-new>`, obrnutim kronološkim redoslijedom, s izravnom poveznicom i kratkim opisom. Koristite datum izmjene dokumentacije i izostavite manje izmjene. Održavajte zajednički engleski izvor u ``docs/whats-new.rst``.
 * Dodajte stavke za otklanjanje poteškoća kada način kvara ima ponovljivu dijagnozu.
 * Prevedeni tekst namijenjen ljudima pod ``docs/<language>/`` je u UTF-8 i treba zadržati izvorne znakove potrebne za taj jezik. Izvorni kod, skripte, CI, nazive datoteka, doslovne naredbe, identifikatore, putanje, protokolarne nizove i drugi tekst namijenjen strojevima ostavite nepromijenjenima osim ako se samo sučelje doista promijeni.
 

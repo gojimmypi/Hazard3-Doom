@@ -1,0 +1,39 @@
+What's New
+==========
+
+Follow significant additions and updates to the Hazard3-Doom documentation.
+The most recent entries appear first. Each entry links to the relevant page
+in the selected documentation version. This is a documentation activity log,
+not a list of software releases.
+
+.. note::
+
+   This activity log is maintained in English and shared by the English,
+   French and Croatian documentation builds.
+
+2026-12-01
+----------
+
+* **Added:** :doc:`user-guide/ghidra-wolfboot` - Build and install the
+  independent wolfBoot loader, generate and inspect a synthetic firmware
+  image, and import it into Ghidra. Includes screenshots, manifest and
+  payload memory mapping, and standalone CLI inspection and extraction.
+  The documented initial loader does not establish cryptographic integrity,
+  authenticity or boot authorization.
+* **Updated:** :doc:`user-guide/ghidra` - Distinguishes the existing H3IMG
+  extension from the independent wolfBoot loader and links to the new
+  firmware analysis guide.
+* **Updated:** :doc:`user-guide/index` - Adds the wolfBoot firmware analysis
+  page to the debugging section alongside the H3IMG and JTAG guides.
+
+2026-11-30
+----------
+
+* **Added:** :doc:`walkthroughs/index` - Introduces a dedicated collection
+  of guided embedded systems exercises with prerequisites, commands,
+  expected observations and completion criteria.
+* **Added:** :doc:`walkthroughs/wolfboot-blinky` - A step-by-step exercise
+  covering native Windows and WSL host builds, RISC-V cross-compilation,
+  direct LED operation, development signing keys, authenticated execution,
+  and rejection tests using OpenOCD and GDB on the ULX3S-85F. This is a
+  volatile authenticated execution demonstration, not production secure boot.

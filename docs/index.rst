@@ -8,6 +8,8 @@ educational hardware and software ecosystem built around the open-source
 Hazard3 RISC-V processor and the ULX3S and ULX4M ECP5 FPGA families.
 
 
+:doc:`whats-new` - Recent documentation additions and updates.
+
 .. admonition:: The same Hazard3 CPU used in Raspberry Pi RP2350
    :class: important
 
@@ -106,6 +108,7 @@ Explore further
    :maxdepth: 2
    :caption: Project Overview
 
+   whats-new
    about/index
 
 .. toctree::

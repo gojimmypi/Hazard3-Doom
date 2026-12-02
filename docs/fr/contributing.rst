@@ -32,6 +32,7 @@ Règles de documentation
 * Identifiez explicitement les fonctionnalités propres à une branche ou expérimentales.
 * N'incluez aucun contenu d'IWAD commercial.
 * Conservez le câblage spécifique à une carte dans les sections propres à cette carte.
+* Signalez les ajouts et mises à jour importants dans :doc:`Nouveautés (en anglais) <whats-new>`, par ordre chronologique inverse, avec un lien direct et une courte description. Utilisez la date de modification de la documentation et omettez les retouches mineures. Maintenez la source anglaise commune dans ``docs/whats-new.rst``.
 * Ajoutez une entrée de dépannage lorsqu'un mode de panne possède un diagnostic reproductible.
 * Le texte humain traduit sous ``docs/<language>/`` est en UTF-8 et doit conserver les caractères natifs de la langue. Gardez inchangés le code source, les scripts, la CI, les noms de fichiers, les commandes littérales, les identifiants, les chemins, les chaînes de protocole et les autres textes destinés aux machines, sauf si l'interface correspondante change réellement.
 

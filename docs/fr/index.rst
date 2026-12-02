@@ -8,6 +8,8 @@ C'est un écosystème matériel et logiciel pédagogique construit autour du
 processeur RISC-V open source Hazard3 et des familles FPGA ECP5 ULX3S et ULX4M.
 
 
+:doc:`Nouveautés (en anglais) <whats-new>` - Derniers ajouts et mises à jour de la documentation.
+
 .. admonition:: Le même CPU Hazard3 que dans le Raspberry Pi RP2350
    :class: important
 
@@ -106,6 +108,7 @@ Pour aller plus loin
    :maxdepth: 2
    :caption: Vue d'ensemble du projet
 
+   Nouveautés (en anglais) <whats-new>
    about/index
 
 .. toctree::

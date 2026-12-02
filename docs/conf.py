@@ -91,6 +91,7 @@ def _use_translated_source(app, docname, source):
         # These new pages share the English source until translated.
         # All other documentation still requires a translated source.
         if docname in {
+            "whats-new",
             "walkthroughs/index",
             "walkthroughs/wolfboot-blinky",
             "user-guide/ghidra-wolfboot",
