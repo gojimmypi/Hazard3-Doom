@@ -1,6 +1,6 @@
 /* WolfBootDigestCoverage.java
  *
- * Map verified digest input ranges to persistent Listing background colors.
+ * Map digest input ranges and checked cryptographic values to Listing colors.
  *
  * Copyright (C) 2026 gojimmypi
  *
@@ -35,16 +35,23 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.util.exception.DuplicateNameException;
 import wolfboot.format.WolfBootDigestVerifier;
+import wolfboot.format.WolfBootFormat;
+import wolfboot.format.WolfBootImage;
+import wolfboot.format.WolfBootSignatureVerifier;
 
-/** Import-time coverage of original file bytes, not authentication or live memory verification. */
+/** Import-time results for original file bytes, not boot authorization or live memory verification. */
 final class WolfBootDigestCoverage {
     private static final Color MATCH_COLOR = new Color(0xc9d8f5);
     private static final Color MISMATCH_COLOR = new Color(0xf5d7a3);
+    private static final Color DIGEST_VALUE_COLOR = new Color(0xdccef3);
+    private static final Color VERIFIED_SIGNATURE_COLOR = new Color(0xc4e5cf);
+    private static final Color INVALID_SIGNATURE_COLOR = new Color(0xf4c4c4);
 
     private WolfBootDigestCoverage() { }
 
     static String apply(Program program, MemoryBlock header, MemoryBlock payload,
-            WolfBootDigestVerifier.Result digest) throws IOException, AddressOverflowException,
+            WolfBootImage image, WolfBootDigestVerifier.Result digest,
+            WolfBootSignatureVerifier.Result signature) throws IOException, AddressOverflowException,
             DuplicateNameException {
         Color color = switch (digest.status()) {
             case MATCH -> MATCH_COLOR;
@@ -52,7 +59,10 @@ final class WolfBootDigestCoverage {
             case UNSUPPORTED, ERROR -> null;
         };
         if (color == null) {
-            return "Digest coverage colors: none (no completed hash)";
+            return "Digest coverage colors: none (no completed hash)" +
+                "\nStored digest value color: none" +
+                "\nSignature value color: none" +
+                "\nOriginal import only; not a live memory check";
         }
 
         // Convert half-open file ranges to inclusive Ghidra addresses. Validate all
@@ -76,17 +86,62 @@ final class WolfBootDigestCoverage {
         }
         if (covered.isEmpty()) throw new IOException("Completed digest has no coverage ranges");
 
+        // A successful hash comparison checks the stored value, not its TLV
+        // framing. Only an actual signature verification gives a signature color.
+        AddressSet digestValue = new AddressSet();
+        AddressSet signatureValue = new AddressSet();
+        Color signatureColor = null;
+        String signatureLegend = "none";
+        if (digest.status() == WolfBootDigestVerifier.Status.MATCH) {
+            var field = image.first(3).orElseThrow(() -> new IOException("Missing SHA-256 field"));
+            long prefixEnd = digest.ranges().getFirst().end();
+            if (field.offset() != prefixEnd) throw new IOException("Digest TLV does not follow covered prefix");
+            digestValue = valueRange(header, field, 32, prefixEnd);
+            switch (signature.status()) {
+                case VERIFIED -> {
+                    signatureColor = VERIFIED_SIGNATURE_COLOR;
+                    signatureLegend = "green (VERIFIED)";
+                }
+                case INVALID_SIGNATURE -> {
+                    signatureColor = INVALID_SIGNATURE_COLOR;
+                    signatureLegend = "red (INVALID_SIGNATURE)";
+                }
+                default -> { } // Wrong key, unchecked, unsupported or failed checks.
+            }
+            if (signatureColor != null) {
+                var sig = image.first(WolfBootFormat.SIGNATURE).orElseThrow(
+                    () -> new IOException("Missing Ed25519 signature field"));
+                signatureValue = valueRange(header, sig, 64, (long) field.offset() + 4 + field.length());
+            }
+        }
+
         // This is the same persistent range map used by Ghidra's ColorizingService.
         // No PluginTool or GUI service is available during a headless import.
         String property = PropertyBasedBackgroundColorModel.COLOR_PROPERTY_NAME;
         IntRangeMap map = program.getIntRangeMap(property);
         if (map == null) map = program.createIntRangeMap(property);
         map.setValue(covered, color.getRGB());
+        if (!digestValue.isEmpty()) map.setValue(digestValue, DIGEST_VALUE_COLOR.getRGB());
+        if (signatureColor != null) map.setValue(signatureValue, signatureColor.getRGB());
         return "Digest coverage colors: " + (digest.status() == WolfBootDigestVerifier.Status.MATCH ?
             "blue (MATCH)" : "amber (MISMATCH)") +
-            "\nColored bytes: original import-time hash input" +
-            "\nUncolored bytes: outside digest coverage" +
-            "\nColors do not establish authenticity or authorization" +
+            "\nStored digest value color: " + (digestValue.isEmpty() ? "none" : "lavender (MATCH)") +
+            "\nSignature value color: " + signatureLegend +
+            "\nBlue/amber: original import-time hash input" +
+            "\nField colors: checked values only, not hash input" +
+            "\nColors do not establish key trust or boot authorization" +
             "\nOriginal import only; not a live memory check";
+    }
+
+    private static AddressSet valueRange(MemoryBlock header, WolfBootImage.Tlv field,
+            int expectedLength, long minimumTlvOffset) throws IOException, AddressOverflowException {
+        long start = (long) field.offset() + 4;
+        long end = start + field.length();
+        if (field.offset() < minimumTlvOffset || field.length() != expectedLength || end > header.getSize()) {
+            throw new IOException("Invalid cryptographic field color range");
+        }
+        AddressSet value = new AddressSet();
+        value.addRange(header.getStart().addNoWrap(start), header.getStart().addNoWrap(end - 1));
+        return value;
     }
 }

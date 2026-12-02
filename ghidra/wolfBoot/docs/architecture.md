@@ -38,6 +38,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   comments so a big-endian payload language cannot misinterpret header integers.
   Digest coverage is mapped from verifier file ranges onto the actual blocks
   using Ghidra's persistent Listing color range map; no GUI service is required.
+  Separate value-only colors use parsed TLV offsets and the shared verification
+  results, without rehashing or changing memory permissions.
 
 Input bytes are not modified. Original file data is stored using Ghidra FileBytes;
 manifest memory is a non-executable overlay in OTHER space. Runtime placement is

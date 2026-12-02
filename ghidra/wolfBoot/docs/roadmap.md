@@ -48,7 +48,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
    cases. Standalone tests pass with independent OpenSSL and genuine upstream
    vectors. Windows Ghidra GUI/headless tests passed for the OpenSSL vector;
    the recovered upstream key is included in the expanded headless suite.
-   Expanded headless and Linux CI acceptance remain pending.
+   All 134 standalone checks and ten headless imports passed on Windows and
+   Linux at commit `b05be1b3d9d6354090acbe83908dbe4fdc228c10`.
+   Milestone 6.1 adds value-only digest and signature coloring, with expanded
+   headless assertions; Ghidra acceptance remains pending.
    Other conventional and post-quantum algorithms and upstream library-mode
    comparison remain future work.
 7. Add explicit encrypted-image import; verify key, counter and padding semantics.

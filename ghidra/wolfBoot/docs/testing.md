@@ -233,14 +233,17 @@ MATCH for the genuine images and MISMATCH for the synthetic placeholders. The
 fixed RISC-V fixture also checks the known digest and exact ranges. Signature
 authenticity and boot authorization remain NOT CHECKED for these default imports.
 The updated scripts also check the complete persistent Listing color address
-set against independent fixture offsets, including the uncolored digest TLV,
-excluded header tail, and the payload above 4 GiB.
+set against independent fixture offsets, including uncolored TLV framing,
+excluded padding, the matching digest value and the payload above 4 GiB.
 Each case produces a separate log. Successful runs report
 `PASS: all wolfBoot architecture import regressions`. The wrappers then
 run five additional Ed25519 signature import regressions (independent
 OpenSSL VERIFIED, KEY_MISMATCH, INVALID_SIGNATURE, INTEGRITY_FAILED,
 and genuine upstream VERIFIED). They check verification statuses,
-key fingerprint, the unchanged digest coverage colors and payload mapping.
+key fingerprint, unchanged digest coverage colors, exact value-only field colors
+and payload mapping. Wrong key and unkeyed imports must not color the signature.
+An additional unsupported SHA-384 import checks that no colors are applied.
+The wrappers run eleven imports in total.
 Require `PASS: all wolfBoot signature import regressions` as well. See
 [signature verification](signature-verification.md).
 
@@ -278,16 +281,19 @@ synthetic additional-architecture fixtures so it does not need a wolfBoot
 checkout, a signing tool or a private key. On December 1, 2026, all four
 architecture cases passed in native Windows Ghidra 12.1.3. Linux CI
 also passed for the digest update at commit
-`a9c3119c2b8e081a221540e3fe9125b7946abe81`. Re-run the expanded cases
-for the coverage color update.
+`a9c3119c2b8e081a221540e3fe9125b7946abe81`. Coverage coloring and genuine
+signature interoperability subsequently passed on both platforms at
+`0a03ddc6e345273b6c9c55d007060419f73f513e` and
+`b05be1b3d9d6354090acbe83908dbe4fdc228c10`, respectively. Re-run the expanded
+cases for the field-color update.
 
 ## Digest verification regression
 
 The existing standalone parser entry point also executes the digest regression
 suite on Windows, Linux and Gradle check. See [digest verification](digest-verification.md)
 for the required output and acceptance procedure. No change to the existing CI
-workflow or executable helper scripts is required. The standalone fixture
-generator also produces `unsupported-sha384.bin` for the additional coverage
+workflow is required. Both headless helper scripts now also test the
+unsupported-algorithm case. The standalone fixture generator produces `unsupported-sha384.bin` for the additional coverage
 acceptance test. See [digest coverage](digest-coverage.md) for that headless
 check and GUI acceptance.
 

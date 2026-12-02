@@ -40,8 +40,11 @@ policy, or safety of the code. Never select a key merely because an untrusted
 image advertises its digest. No key is selected by default. Never supply a
 private key; a raw 32-byte private seed cannot be distinguished by length alone.
 Boot authorization remains NOT CHECKED. Verification results do not change
-executable mapping permissions. Listing background colors describe digest
-coverage only, not signature validity. Import results refer to original file
+executable mapping permissions. Listing background colors distinguish digest
+input ranges from checked digest and signature values. Green means the signature
+verified against the supplied key; red means that signature verification failed
+with a matching key hint and firmware digest. Neither color establishes key
+provenance or device authorization. Import results refer to original file
 bytes, not subsequent memory edits. Keep input and key files stable during
 verification. Treat imported code as untrusted. See docs/digest-verification.md
 and docs/signature-verification.md for scope and limitations.

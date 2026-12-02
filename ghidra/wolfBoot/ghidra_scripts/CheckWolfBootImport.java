@@ -53,6 +53,10 @@ public class CheckWolfBootImport extends GhidraScript {
                 !plate.contains("Authenticity: NOT CHECKED") || !plate.contains("Boot authorization: NOT CHECKED")) {
             throw new IllegalStateException("Unexpected synthetic digest metadata");
         }
+        if (!plate.contains("Stored digest value color: none") ||
+                !plate.contains("Signature value color: none")) {
+            throw new IllegalStateException("Unexpected cryptographic field legend");
+        }
         var colors = currentProgram.getIntRangeMap(PropertyBasedBackgroundColorModel.COLOR_PROPERTY_NAME);
         if (unsupported) {
             if ((colors != null && !colors.getAddressSet().isEmpty()) ||

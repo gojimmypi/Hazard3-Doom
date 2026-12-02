@@ -146,6 +146,16 @@ run_headless 'synthetic RISC-V smoke test' "$log" \
     -noanalysis -deleteProject -postScript CheckWolfBootImport.java
 printf 'PASS: headless wolfBoot import regression\n'
 
+run_headless 'unsupported SHA-384' "$run_dir/unsupported-sha384.log" \
+    'CheckWolfBootImport\.java> PASS: wolfBoot unsupported digest has no coverage colors([[:space:]]+\(GhidraScript\))?[[:space:]]*$' \
+    "$run_dir" wolfboot-unsupported \
+    -import "$run_dir/unsupported-sha384.bin" \
+    -loader WolfBootLoader -processor RISCV:LE:32:default -cspec gcc \
+    -loader-headerSize 256 -loader-payloadAddress 0x10000 \
+    -loader-entryAddress 0x10000 -loader-executable true \
+    -noanalysis -deleteProject -postScript CheckWolfBootImport.java unsupported
+printf 'PASS: wolfBoot unsupported digest has no coverage colors\n'
+
 check_architecture() {
     local name=$1 fixture=$2 language=$3 compiler=$4 base=$5 payload=$6 first_length=$7
     shift 7

@@ -113,13 +113,38 @@ public class CheckWolfBootArchitecture extends GhidraScript {
         var covered = colors.getAddressSet(rgb);
         require(covered.contains(start, start.addNoWrap(digestOffset - 1)) &&
             covered.contains(entry, payload.getEnd()) &&
-            covered.getNumAddresses() == digestOffset + expected.length &&
-            colors.getAddressSet().getNumAddresses() == covered.getNumAddresses(),
+            covered.getNumAddresses() == digestOffset + expected.length,
             "Digest coverage address set mismatch");
         require(colors.getValue(start.addNoWrap(digestOffset)) == null &&
             colors.getValue(manifest.getEnd()) == null &&
             plate.contains(digestMatch ? "Digest coverage colors: blue (MATCH)" :
                 "Digest coverage colors: amber (MISMATCH)"), "Unexpected excluded bytes or coverage legend");
+
+        // Independent fixture offsets: value bytes only, not type/length or padding.
+        long coloredCount = covered.getNumAddresses();
+        var stored = colors.getAddressSet(0xffdccef3);
+        require(stored.getNumAddresses() == (digestMatch ? 32 : 0), "Stored digest color size mismatch");
+        if (digestMatch) {
+            require(stored.contains(start.addNoWrap(0x58), start.addNoWrap(0x77)),
+                "Stored digest value color range mismatch");
+            coloredCount += 32;
+        }
+        boolean verified = signatureTest && args[5].equals("VERIFIED");
+        boolean invalid = signatureTest && args[5].equals("INVALID_SIGNATURE");
+        var validSignature = colors.getAddressSet(0xffc4e5cf);
+        var invalidSignature = colors.getAddressSet(0xfff4c4c4);
+        require(validSignature.getNumAddresses() == (verified ? 64 : 0) &&
+            invalidSignature.getNumAddresses() == (invalid ? 64 : 0), "Signature color size mismatch");
+        if (verified || invalid) {
+            require((verified ? validSignature : invalidSignature).contains(
+                start.addNoWrap(0x80), start.addNoWrap(0xbf)), "Signature value color range mismatch");
+            coloredCount += 64;
+        }
+        require(colors.getAddressSet().getNumAddresses() == coloredCount,
+            "Unexpected color outside checked ranges");
+        require(plate.contains("Stored digest value color: " + (digestMatch ? "lavender (MATCH)" : "none")) &&
+            plate.contains("Signature value color: " + (verified ? "green (VERIFIED)" :
+                invalid ? "red (INVALID_SIGNATURE)" : "none")), "Unexpected cryptographic field legend");
 
         // Decode the two instructions without relying on automatic analysis.
         require(disassemble(entry), "Disassembly failed");

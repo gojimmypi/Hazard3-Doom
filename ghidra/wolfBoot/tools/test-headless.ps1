@@ -120,6 +120,23 @@ try {
     Invoke-HeadlessCheck -Name 'synthetic RISC-V smoke test' -HeadlessArguments $headlessArgs -Log $log -PassPattern $passPattern
     Write-Host 'PASS: headless wolfBoot import regression'
 
+    $unsupportedArgs = @(
+        $run, 'wolfboot-unsupported',
+        '-import', (Join-Path $run 'unsupported-sha384.bin'),
+        '-loader', 'WolfBootLoader',
+        '-processor', 'RISCV:LE:32:default',
+        '-cspec', 'gcc',
+        '-loader-headerSize', '256',
+        '-loader-payloadAddress', '0x10000',
+        '-loader-entryAddress', '0x10000',
+        '-loader-executable', 'true',
+        '-noanalysis', '-deleteProject',
+        '-postScript', 'CheckWolfBootImport.java', 'unsupported'
+    )
+    $passPattern = 'CheckWolfBootImport\.java> PASS: wolfBoot unsupported digest has no coverage colors(\s+\(GhidraScript\))?\s*$'
+    Invoke-HeadlessCheck -Name 'unsupported SHA-384' -HeadlessArguments $unsupportedArgs -Log (Join-Path $run 'unsupported-sha384.log') -PassPattern $passPattern
+    Write-Host 'PASS: wolfBoot unsupported digest has no coverage colors'
+
     function Invoke-ArchitectureImport {
         param([string]$Name, [string]$Fixture, [string]$Language,
               [string]$Compiler, [string]$Base, [string]$Payload, [string]$FirstLength,

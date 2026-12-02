@@ -68,4 +68,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 - Add the recovered upstream public key, 9 standalone interoperability checks,
   a fifth keyed headless import on Windows/Linux, and an optional public
   keystore extraction utility. No CI workflow change or private key required.
-  Expanded headless and Linux CI acceptance remain pending.
+  All 134 standalone checks and ten headless imports passed on Windows and
+  Linux at commit b05be1b3d9d6354090acbe83908dbe4fdc228c10.
+- Add separate persistent Listing colors for matching stored SHA-256 digest
+  values and verified/invalid Ed25519 signature values, without changing hash
+  coverage colors or trust policy. Extend exact-range headless assertions and
+  automate the unsupported SHA-384 no-color import in both wrappers. Ghidra
+  acceptance is pending.

@@ -40,9 +40,11 @@ Digest coverage passed native Windows GUI/headless and Linux CI at commit
 verification with an explicitly supplied public key passed native Windows
 and WSL standalone tests, Windows Ghidra GUI/headless tests with the OpenSSL
 vector, and genuine upstream CLI verification. The recovered upstream public
-key is included in the expanded automated regression suite; updated headless
-and Linux CI acceptance remain pending. This is not a release or boot
-authorization tool.
+key is included in the expanded automated regression suite. All 134 standalone
+checks and ten headless imports passed on Windows and Linux at commit
+`b05be1b3d9d6354090acbe83908dbe4fdc228c10`. Cryptographic field highlighting
+is implemented in this update; Ghidra acceptance is pending. This is not a
+release or boot authorization tool.
 
 ## Features
 
@@ -57,6 +59,9 @@ authorization tool.
   for MISMATCH, and no coverage colors for unsupported or failed calculations.
 - Optionally verify Ed25519 signatures against a user-selected public key,
   including the embedded public-key digest. Boot authorization is not checked.
+- Separately color checked cryptographic values: lavender for a matching stored
+  SHA-256 digest, green for a verified Ed25519 signature, and red for an invalid
+  signature. Type/length fields and excluded padding remain uncolored.
 
 No board, target toolchain, native library, or wolfBoot runtime is required for
 ordinary inspection. The initial loader supports byte-addressed target spaces.
@@ -169,8 +174,10 @@ The rebuild helper does not establish GUI or headless import success by itself.
    `wolfboot_manifest` block is a non-executable overlay; `wolfboot_payload`
    begins at the selected payload address. Manifest fields have decoded comments.
    Double-click either block in Program Trees to view the import-time coverage
-   colors. See [digest coverage](docs/digest-coverage.md) for the legend,
-   exact address mapping and acceptance steps. Colors do not establish trust.
+   and cryptographic field colors. See [digest coverage](docs/digest-coverage.md)
+   for the legend, exact address mapping and acceptance steps. Green means
+   signature verification succeeded against the explicitly selected key, not
+   that the key is trusted or that the target will boot the image.
 6. Use the ordinary Ghidra analysis workflow. For targets with vector tables or
    special instruction modes, apply the appropriate processor-specific analysis.
 

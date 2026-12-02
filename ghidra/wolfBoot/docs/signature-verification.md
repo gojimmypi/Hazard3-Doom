@@ -92,9 +92,12 @@ VERIFIED is relative to the explicitly selected key, not a guarantee that the
 key is trustworthy, that a device will boot the image, or that the code is
 safe. Boot authorization always remains NOT CHECKED. Partition permissions,
 version/rollback policies, device trust anchors and security state are not
-simulated. Digest colors remain blue/amber based on the digest result only,
-even if signature verification fails. Only original imported file bytes are
-verified; later Ghidra memory patches are not checked. Keep standalone input
+simulated. Digest coverage colors remain blue/amber based on the digest result
+only. A matching digest value is separately lavender; a verified signature
+value is green and an invalid signature value is red. No signature value color
+is applied if the key does not match or the signature was not checked.
+See [digest coverage](digest-coverage.md) for the complete legend. Only
+original imported file bytes are verified; later Ghidra memory patches are not checked. Keep standalone input
 and key files unchanged during inspection/extraction. The CLI exit status is
 1 for any requested verification other than VERIFIED (or a digest-only
 non-match). Failed requested verification does not create an extraction
@@ -203,8 +206,10 @@ Check the Import Results Summary and the persistent `wolfboot_manifest`
 plate comment for all three separate statuses and the key fingerprint.
 Verify the same result after closing and reopening the program. Repeat
 with the three negative image/key combinations in the standalone table.
-Wrong key and corrupt signature still show blue digest coverage; tampered
-payload shows amber. None of the cases changes the mapping permissions.
+Wrong key and corrupt signature still show blue digest coverage and lavender
+stored digest values. Wrong key leaves the signature value uncolored; corrupt
+signature shows red. Verified signatures show green. Tampered payload shows
+amber coverage only. None of the cases changes the mapping permissions.
 For the original upstream fixture, import `riscv32-signed.bin` and supply
 `riscv32-signed-public.bin` as the public key (not as a firmware import).
 
@@ -212,5 +217,7 @@ Run the complete `tools/test-headless.sh` or `tools/test-headless.ps1` suite
 on the corresponding platform. Require all prior architecture tests and
 all five keyed signature import regressions to pass, including the
 `riscv32-upstream-verified` import. These headless
-checks are included in the existing CI workflow. Native Windows and Linux
-Ghidra execution remain acceptance requirements for this milestone.
+checks are included in the existing CI workflow. The ten-import signature
+baseline passed on Windows and Linux at commit
+`b05be1b3d9d6354090acbe83908dbe4fdc228c10`. The expanded field-color checks
+and unsupported import require fresh Ghidra acceptance.

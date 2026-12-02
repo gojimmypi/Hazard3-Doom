@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 10
 
-Total bytes: 42095
+Total bytes: 43603
 
 ## Verification
 
@@ -33,7 +33,7 @@ should be identified before a public release.
 | `inspect-wolfboot.ps1` | 2904 | `b29e0bab539faa5c8a14a0debf7d5d16769a3bf50a597ef31d3f6b798875bd6e` | REVIEW | File |
 | `inspect-wolfboot.sh` | 1869 | `2d39917f6877b7f5a2097917e2ad3f0ad9586cd7e818f5001900a4bfd0872933` | REVIEW | Shell script |
 | `rebuild.ps1` | 4411 | `8458e83400125b650c0d2860dd6aa91e7a0e1604ad98dd7e48ee61e906c345eb` | REVIEW | File |
-| `test-headless.ps1` | 9854 | `b7d1877372ae87b109baa7869c58da4a293db2828f5daaf8725aa3affaeaad62` | REVIEW | File |
-| `test-headless.sh` | 9702 | `1560b92ba7d6c181c7eb83150c2f809b72e502645cbfbd40a710e00dbc139ccd` | REVIEW | Shell script |
+| `test-headless.ps1` | 10730 | `1c117449e7f95df7709e13b4c92c804438ee35ec7a47f2b8a6a8b96c539377b7` | REVIEW | File |
+| `test-headless.sh` | 10334 | `6f9dafd187ee8ba0c970f5b364c55b74a8ec16a6f3e5e229b774001eba54e9d7` | REVIEW | Shell script |
 | `test-parser.ps1` | 1938 | `dd04cab8711dee46df51c1493d59a18b05a9b3b9276451fd0bcef108c6db9911` | REVIEW | File |
 | `test-parser.sh` | 1523 | `4c4f69368c6402b28dc49567e4399925cb4e23c85faba7fb64851a982a6bb14e` | REVIEW | Shell script |

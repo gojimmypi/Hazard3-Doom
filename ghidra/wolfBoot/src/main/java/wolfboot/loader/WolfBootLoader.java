@@ -225,7 +225,7 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             header.setWrite(false);
             header.setExecute(false);
             header.setComment("wolfBoot manifest; file offsets, not runtime addresses");
-            String coverage = WolfBootDigestCoverage.apply(program, header, payload, digest);
+            String coverage = WolfBootDigestCoverage.apply(program, header, payload, image, digest, signature);
             WolfBootMetadata.annotate(program, header.getStart(), image, digest, signature, coverage, settings.monitor());
             if (cfg.entry() != null) {
                 program.getSymbolTable().addExternalEntryPoint(cfg.entry());

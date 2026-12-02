@@ -12,9 +12,26 @@ execution on hardware, see :doc:`../walkthroughs/wolfboot-blinky`.
 
 .. important::
 
-   The initial loader is a static inspection tool. It does not verify the
-   image digest, signature, trusted key, or boot authorization. A successful
-   import is not proof of integrity or authenticity.
+   The loader verifies supported SHA-256 firmware digests automatically.
+   Ed25519 signature verification additionally requires a public key supplied
+   explicitly by the user. A digest match alone does not establish authenticity.
+   Even a valid signature does not establish key provenance or device boot
+   authorization. This is a static analysis tool, not a secure boot implementation.
+
+Scope and prerequisites
+-----------------------
+
+The extension supports ordinary standalone plaintext wolfBoot images, with
+SHA-256 digest verification and optional Ed25519/SHA-256 signature verification.
+SHA-384, SHA3-384, other signature algorithms and encrypted firmware are not yet
+verified. An unsupported or mismatching digest does not, by itself, prevent
+forensic inspection. Mapping permissions are independent of verification status.
+
+Use JDK 21 for the standalone tools and Ghidra 12.1.3 for the extension.
+No physical target, private key or native cryptographic library is required.
+The repository contains two public-only signed fixtures: one produced by the
+pinned upstream wolfBoot v2.10.0 signing tool and one independently signed by
+OpenSSL. Both contain the same small RISC-V payload.
 
 Build and install
 -----------------
@@ -40,7 +57,7 @@ and roadmap. The normal Hazard3-Doom build does not require these tools.
    .\gradlew.bat --version
    .\gradlew.bat --no-daemon clean check buildExtension
 
-**Ubuntu / Linux / WSL Bash**, from the Hazard3-Doom repository root:
+**Native Linux Bash**, from the Hazard3-Doom repository root:
 
 .. code-block:: bash
 
@@ -54,7 +71,11 @@ and roadmap. The normal Hazard3-Doom build does not require these tools.
 Replace the Ghidra installation path if necessary. The PowerShell path check
 must report ``True``; the Bash check must succeed. The build runs the parser
 regression harness and generates an installation ZIP in ``dist/`` within the
-extension directory.
+extension directory. WSL users with only a native Windows Ghidra installation
+should run the Windows build above in PowerShell, not point a Linux headless
+launcher at the Windows installation. Standalone Bash tests work in WSL without
+Ghidra. Use WSL for the full Linux extension build only when a native Linux
+Ghidra distribution is installed there.
 
 Start Ghidra (``ghidraRun.bat`` on Windows, ``ghidraRun`` on Linux). From the
 Ghidra project window select **File > Install Extensions**, click the add
@@ -110,6 +131,22 @@ reopen the old imported program as a substitute for testing the new loader.
 The helper tests the build and standalone parser; it does not establish that
 the new extension imports correctly until the Ghidra exercise is repeated.
 
+To check the installed JAR and scripts against a specific build, use the actual
+archive name printed by the rebuild helper. From ``ghidra/wolfBoot`` in native
+Windows PowerShell:
+
+.. code-block:: powershell
+
+   $archive = 'dist\ghidra_12.1.3_PUBLIC_20261201_ghidra-wolfboot.zip'
+   .\tools\extension-status.ps1 -RequireInstalled -Archive $archive
+   .\tools\test-headless.ps1 -ExtensionArchive $archive
+
+Replace the example archive name with the current build's name. If several
+archives are present, the status tool cannot select one unambiguously; an
+explicit archive avoids that warning. File identity checks complement, but do
+not replace, the headless import tests. If the loader is not offered for a
+known firmware fixture, check the installed extension and restart Ghidra.
+
 Generate a synthetic image
 --------------------------
 
@@ -120,7 +157,7 @@ for the standalone parser and fixture generator.
 
 .. code-block:: powershell
 
-   .\tools\test-parser.ps1
+   .\tools\test-parser.ps1 -FixtureDir build/fixtures
 
 If the downloaded script is blocked by Windows, review its contents and your
 execution policy before running it. Where the policy permits, remove the
@@ -131,15 +168,18 @@ Internet zone marker from that individual trusted script using
 
 .. code-block:: bash
 
-   bash tools/test-parser.sh
+   bash tools/test-parser.sh build/fixtures
 
-Both scripts should report 36 regression checks passing, including 1,000
-mutations. In either shell, generate and inspect the synthetic fixture:
+Both scripts compile the standalone tools and run the complete regression
+suite. The expected output is:
 
 .. code-block:: text
 
-   java -cp build/parser-classes wolfboot.format.WolfBootParserTest build/fixtures
-   java -cp build/parser-classes wolfboot.cli.WolfBootInspect build/fixtures/synthetic-wolfboot.bin
+   PASS: 36 regression checks (including 1000 mutations)
+   PASS: 11 upstream-signed fixture checks
+   PASS: 35 digest verification checks
+   PASS: 43 signature verification checks
+   PASS: 9 upstream signature interoperability checks
 
 The fixture contains a 256-byte manifest and an 8-byte RISC-V payload. The
 corresponding raw payload is ``build/fixtures/synthetic-payload.bin``. The
@@ -177,14 +217,22 @@ Import the synthetic image
      - ``0x10000``
    * - Map raw payload as executable
      - Checked
+   * - Trusted Ed25519 public key file (optional)
+     - Leave empty
 
-The import summary should report a 256-byte header, an 8-byte payload and
-``Integrity and authenticity NOT CHECKED``.
+The Import Results Summary should report a 256-byte header and an 8-byte
+payload. In **Additional Information**, expect the following status lines:
 
-.. figure:: ../images/Ghidra-wolfBoot.png
-   :alt: Ghidra import summary for the synthetic wolfBoot image
+.. code-block:: text
 
-   Successful synthetic firmware import in Ghidra 12.1.3 on Windows.
+   Integrity: MISMATCH (SHA-256)
+   Authenticity: NOT CHECKED
+   Boot authorization: NOT CHECKED
+
+The mismatch is intentional: the synthetic fixture contains a zero-filled
+stored digest. Import must still succeed. Its header prefix and payload
+receive amber backgrounds. The stored digest and signature values are not
+colored. This exercise tests the loader, not signing or secure boot.
 
 Inspect the memory map and payload
 ----------------------------------
@@ -236,10 +284,297 @@ The fixture contains ``13 00 00 00`` (``nop``) followed by ``6f 00 00 00``
 (a jump to itself at ``0x10004``). The decompiler should recognize the infinite
 loop after analysis.
 
-The extension also includes ``ghidra_scripts/CheckWolfBootImport.java`` for
-checking the synthetic layout and payload bytes. Use Script Manager to add
-that script directory and run the script. This automated Ghidra check and
-headless import are still pending validation; see the extension testing notes.
+The extension includes ``ghidra_scripts/CheckWolfBootImport.java`` and
+``ghidra_scripts/CheckWolfBootArchitecture.java``. The headless wrappers run
+these scripts against fresh imports to verify memory layout, payload bytes,
+annotations, verification results, exact background color ranges and
+architecture-specific disassembly. See the automated tests below.
+
+Verify a genuine wolfBoot signature
+-----------------------------------
+
+Use the repository fixture ``src/test/fixtures/riscv32-signed.bin`` within
+``ghidra/wolfBoot``. It was produced using the upstream wolfBoot v2.10.0 signing
+tool at commit ``eb710fe1656f20addb736b5c205f18bf53fa2998``. Its matching
+``riscv32-signed-public.bin`` contains only the raw 32-byte Ed25519 public key.
+The original public key was recovered from the public keystore and its
+fingerprint was confirmed against the firmware manifest. No private key is
+needed. The fixture key is for testing only, not a production trust anchor.
+
+Run the standalone inspector first. The ``--verify-signature`` option requests
+both digest and signature verification.
+
+**Windows PowerShell**, from ``ghidra/wolfBoot``:
+
+.. code-block:: powershell
+
+   .\tools\test-parser.ps1
+   .\tools\inspect-wolfboot.ps1 src/test/fixtures/riscv32-signed.bin --header-size 256 --verify-signature src/test/fixtures/riscv32-signed-public.bin
+
+**Ubuntu / Linux / WSL Bash**, from ``ghidra/wolfBoot``:
+
+.. code-block:: bash
+
+   bash tools/test-parser.sh
+   bash tools/inspect-wolfboot.sh src/test/fixtures/riscv32-signed.bin \
+       --header-size 256 --verify-signature src/test/fixtures/riscv32-signed-public.bin
+
+Expected verification output includes:
+
+.. code-block:: text
+
+   Integrity: MATCH (SHA-256)
+   Authenticity: VERIFIED (Ed25519/SHA-256)
+   Signature detail: Valid signature against explicitly supplied public key
+   Boot authorization: NOT CHECKED
+
+The stored and computed firmware digest must both equal:
+
+.. code-block:: text
+
+   7f3c2815ea798425e90261d97a2a6761618271a8998e2f4239922728cc5ea3ae
+
+The supplied raw public key SHA-256 must equal the manifest's ``HDR_PUBKEY``:
+
+.. code-block:: text
+
+   9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e
+
+The full-file SHA-256 shown in Ghidra's program information is a different
+hash; it includes the complete header and payload, including the stored digest
+and signature. Do not compare that value with the wolfBoot firmware digest.
+
+Import the signed image with its public key
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1. From the Ghidra project window select **File > Import File**. Select
+   ``src/test/fixtures/riscv32-signed.bin`` (the firmware, not the public key).
+   The selected format must be **wolfBoot Firmware Image**.
+2. Select the same RISC-V language and compiler as for the synthetic fixture.
+3. Click **Options**. Use header size ``256``, payload address ``0x10000``,
+   entry address ``0x10000``, and check **Map raw payload as executable**.
+4. In **Trusted Ed25519 public key file (optional)** enter the absolute path
+   to ``src/test/fixtures/riscv32-signed-public.bin``. For example, in Windows
+   PowerShell, from ``ghidra/wolfBoot``, obtain the path with:
+
+   .. code-block:: powershell
+
+      (Resolve-Path .\src\test\fixtures\riscv32-signed-public.bin).Path
+
+   In native Linux Bash:
+
+   .. code-block:: bash
+
+      realpath src/test/fixtures/riscv32-signed-public.bin
+
+   Use a path valid for the operating system running Ghidra. Do not paste a
+   WSL ``/mnt/c/...`` path into native Windows Ghidra.
+5. Complete the import under a new program name. In the Import Results Summary,
+   read the **Additional Information** section (scroll if needed). Expect
+   ``Integrity: MATCH``, ``Authenticity: VERIFIED`` and
+   ``Boot authorization: NOT CHECKED``.
+6. Open the program in CodeBrowser. In **Program Trees**, double-click
+   ``wolfboot_manifest``. The plate comment at the start of the block records
+   the verification results, fingerprints, ranges and color legend. Long
+   digest strings may be truncated by the Listing display; the import summary
+   or standalone inspector shows the complete values.
+7. Double-click ``wolfboot_payload`` to inspect the payload. Both instructions
+   should have blue backgrounds. Save, close and reopen the program to check
+   that the results and colors persist.
+
+The public-key file is not a firmware image. Ghidra correctly recognizes it as
+Raw Binary if imported separately. It is not necessary to import it into the
+project. For a previously imported program, installing an updated extension
+will not refresh the verification or coloring: import the original firmware
+again with the desired key.
+
+Integrity, authenticity and boot authorization
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The firmware manifest contains type-length-value (TLV) fields. For ordinary
+SHA-256 images, wolfBoot hashes the original header bytes up to, but not
+including, the digest TLV and then the complete declared payload. The stored
+SHA-256 digest is compared to this calculation. In the Ed25519 configuration,
+``HDR_PUBKEY`` contains a SHA-256 fingerprint of the raw public key, not the
+key itself. The verifier checks that the supplied key has the matching
+fingerprint and verifies the Ed25519 signature over the binary firmware digest.
+
+.. list-table:: Verification results
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Result
+     - Meaning
+   * - Integrity: MATCH
+     - The computed digest matches the stored value. Anyone who changes the
+       image could also replace its digest.
+   * - Integrity: MISMATCH
+     - The computed digest differs from the stored value.
+   * - Authenticity: VERIFIED
+     - The digest, public-key hint and Ed25519 signature checks succeeded
+       against the explicitly supplied key.
+   * - Authenticity: KEY_MISMATCH
+     - The supplied key does not match the embedded key fingerprint; the
+       signature has not been verified.
+   * - Authenticity: INVALID_SIGNATURE
+     - The signature does not verify against the supplied matching key.
+   * - Authenticity: INTEGRITY_FAILED
+     - Digest comparison failed; signature verification was not performed.
+   * - NOT CHECKED, UNSUPPORTED or ERROR
+     - A check was not requested, is outside the supported scope, or could
+       not be completed. Read the accompanying diagnostic.
+   * - Boot authorization: NOT CHECKED
+     - Device trust anchors, partition permissions, rollback policy and
+       hardware security state are outside the extension's scope.
+
+Always obtain production public keys from an independently trusted source.
+The embedded key fingerprint alone cannot establish key trust. The extension
+checks original imported bytes, not later edits to mapped Ghidra memory.
+
+Interpret the Listing colors
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Listing uses persistent background colors to distinguish digest input
+ranges from checked cryptographic values. The following legend describes the
+field-highlighting update. Its Ghidra acceptance tests are required before
+considering this update validated.
+
+.. list-table:: Import-time cryptographic colors
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Color
+     - Meaning
+   * - Blue (``#C9D8F5``)
+     - Original bytes included in a matching firmware digest.
+   * - Amber (``#F5D7A3``)
+     - Original bytes included in a nonmatching firmware digest.
+   * - Lavender (``#DCCEF3``)
+     - Stored SHA-256 digest value matches the computed digest.
+   * - Green (``#C4E5CF``)
+     - Ed25519 signature value verified against the supplied public key.
+   * - Red (``#F4C4C4``)
+     - Ed25519 signature value did not verify after digest and key-hint checks.
+   * - Normal background
+     - No displayed cryptographic result for these bytes.
+
+For the genuine fixture with a matching public key, expect the following
+inclusive file offsets and Listing colors:
+
+.. list-table:: Genuine fixture byte ranges
+   :header-rows: 1
+   :widths: 28 47 25
+
+   * - File offsets
+     - Contents
+     - Color
+   * - ``0x0000 - 0x0053``
+     - Header prefix, including key hint and covered padding
+     - Blue (84 bytes)
+   * - ``0x0054 - 0x0057``
+     - Digest type and length
+     - None
+   * - ``0x0058 - 0x0077``
+     - Stored digest value
+     - Lavender (32 bytes)
+   * - ``0x0078 - 0x007F``
+     - Excluded padding and signature type/length
+     - None
+   * - ``0x0080 - 0x00BF``
+     - Signature value
+     - Green (64 bytes)
+   * - ``0x00C0 - 0x00FF``
+     - Remaining header padding
+     - None
+   * - ``0x0100 - 0x0107``
+     - Payload (mapped at ``0x10000 - 0x10007``)
+     - Blue (8 bytes)
+
+The digest and signature TLVs are outside the hash input. Coloring their value
+bytes separately does not extend digest coverage. Current-location or selection
+backgrounds can temporarily obscure these colors; move the cursor outside the
+field. Processor-defined CSR memory must not receive any cryptographic colors.
+The legend and colors are import-time results, not a live verification display.
+
+Exercise negative verification results
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Generate the test fixtures using the standalone test command with
+``build/fixtures`` as described above. All examples below use the same header,
+processor and runtime addresses as the genuine fixture. Import a fresh program
+for each case. The independent OpenSSL fixture and its key are under
+``src/test/fixtures``; the negative fixtures and wrong public key are under
+``build/fixtures``.
+
+.. list-table:: Expected results for negative cases
+   :header-rows: 1
+   :widths: 32 30 38
+
+   * - Firmware
+     - Public key
+     - Expected result and colors
+   * - ``ed25519-openssl-signed.bin``
+     - ``ed25519-test-public.bin``
+     - VERIFIED; blue, lavender, green
+   * - ``ed25519-openssl-signed.bin``
+     - ``ed25519-wrong-public.bin``
+     - KEY_MISMATCH; blue, lavender only
+   * - ``ed25519-corrupt-signature.bin``
+     - ``ed25519-test-public.bin``
+     - INVALID_SIGNATURE; blue, lavender, red
+   * - ``ed25519-tampered-payload.bin``
+     - ``ed25519-test-public.bin``
+     - INTEGRITY_FAILED; amber only
+   * - ``riscv32-signed.bin``
+     - Leave empty
+     - NOT CHECKED authenticity; blue, lavender only
+   * - ``unsupported-sha384.bin``
+     - Leave empty
+     - UNSUPPORTED integrity; no colors
+
+The loader permits these imports for forensic analysis. No verification status
+changes memory permissions. In contrast, a CLI verification explicitly requested
+with ``--verify-digest`` or ``--verify-signature`` returns a nonzero exit status
+if the check does not succeed and does not create an extraction output.
+
+Automated regression tests
+--------------------------
+
+The standalone suite has 134 checks, including independent OpenSSL and
+upstream wolfBoot signature vectors, negative signature and digest cases,
+and 1,000 deterministic parser mutations. Ghidra headless tests additionally
+exercise the smoke test, four processor architectures (including a 64-bit
+address above 4 GiB and a big-endian payload), five keyed signature imports
+and one unsupported SHA-384 import. The field-color update extends these tests
+to assert exact background color sets, not just verification status messages.
+
+After installing the current extension archive and restarting Ghidra, run
+from ``ghidra/wolfBoot`` in native Windows PowerShell:
+
+.. code-block:: powershell
+
+   $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
+   .\tools\test-headless.ps1
+
+Or from the same directory in native Linux Bash with a Linux Ghidra installation:
+
+.. code-block:: bash
+
+   export GHIDRA_INSTALL_DIR=/opt/ghidra_12.1.3_PUBLIC
+   bash tools/test-headless.sh
+
+Require all tests to pass, including the genuine upstream keyed import
+(``riscv32-upstream-verified``) and the unsupported digest test. The wrappers
+print a separate log path for each import. The existing GitHub Actions workflow
+runs standalone tests on Windows and Linux, then builds, installs and runs
+headless Ghidra on Linux. Routine CI requires no private key or upstream
+signing environment.
+
+The digest, coverage and signature baseline passed Windows and Linux
+regressions at commit ``b05be1b3d9d6354090acbe83908dbe4fdc228c10``. The new
+field-color update retains those checks and requires fresh headless and GUI
+acceptance. See the extension's ``docs/testing.md`` and
+``docs/digest-coverage.md`` for further details.
 
 Inspect other wolfBoot images
 -----------------------------
@@ -271,7 +606,34 @@ Replace ``firmware.bin`` and ``256`` with the actual image path and header
 size. Extraction refuses to overwrite an existing output file. Compare the
 extracted bytes with the original binary from the same build.
 
+For ordinary supported images, add ``--verify-digest`` to request SHA-256
+verification or ``--verify-signature PUBLIC_KEY`` to request Ed25519/SHA-256
+verification. Supported public-key files are 32-byte raw Ed25519 keys or
+44-byte X.509 SubjectPublicKeyInfo DER encodings. PEM and complete wolfBoot
+keystore containers are not directly accepted. A public-only extraction
+utility is documented in the extension's ``docs/signature-verification.md``.
+Never supply a private key or seed. For the supported ordinary 48-byte,
+single-slot Ed25519 public keystore format, the extraction utility validates
+the key layout and a caller-supplied expected SHA-256 fingerprint and writes
+only the raw 32-byte public key to a new file. Obtain the expected fingerprint
+from an independent trusted reference. It refuses to overwrite existing files.
+From ``ghidra/wolfBoot``, run the help command for the argument details.
+
+**Windows PowerShell** (Python 3 installed):
+
+.. code-block:: powershell
+
+   python .\tools\extract-keystore-public-key.py --help
+
+**Ubuntu / Linux / WSL Bash**:
+
+.. code-block:: bash
+
+   python3 tools/extract-keystore-public-key.py --help
+
+The committed fixtures already include their matching public keys, so no
+keystore extraction or signing operation is needed for the exercises above.
+
 Encrypted images, full partition dumps, delta/compression reconstruction,
-embedded executable loaders, digest validation and signature verification
-are not supported by this initial version. Actual upstream-generated signed
-fixture validation is a subsequent development milestone.
+embedded executable loaders, other hash and signature algorithms, and
+device-specific boot authorization remain outside the supported scope.

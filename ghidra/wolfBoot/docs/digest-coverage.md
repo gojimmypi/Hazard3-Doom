@@ -30,10 +30,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 The loader applies persistent Listing background colors automatically during a
 fresh import. It uses the ranges from the existing digest verifier, not a
 second hash implementation. The colors describe original imported FileBytes,
-not subsequently patched memory. They are not authentication, authorization,
-or a guarantee of safe execution. Even if optional signature verification
-succeeds or fails, colors describe only the digest result. Boot authorization
-remains NOT CHECKED. Memory permissions do not depend on these results.
+not subsequently patched memory. Blue and amber describe only the digest
+input ranges. Separate colors on cryptographic values describe the corresponding
+comparison or signature result. None establishes key provenance, boot
+permission, or safety of execution. Boot authorization remains NOT CHECKED.
+Memory permissions do not depend on these results.
 
 | Digest result | Listing coverage color | Meaning |
 | --- | --- | --- |
@@ -41,10 +42,22 @@ remains NOT CHECKED. Memory permissions do not depend on these results.
 | MISMATCH | Amber (`#F5D7A3`) | Bytes included in the completed nonmatching hash |
 | UNSUPPORTED or ERROR | None | No completed hash to display |
 
-For a completed hash, the remaining header bytes receive no coverage color.
-Uncolored bytes are not necessarily invalid; they are outside this hash input.
-In particular, the stored digest TLV, signature TLV and remaining header
-padding are excluded. Covered padding before the digest TLV is colored.
+The stored digest TLV, signature TLV and remaining header padding are excluded
+from the hash input. Covered padding before the digest TLV is blue or amber.
+The following additional colors apply only to value bytes, not the two-byte
+type or two-byte length fields. Uncolored bytes are not necessarily invalid.
+
+| Field result | Value color | Meaning |
+| --- | --- | --- |
+| SHA-256 MATCH | Lavender (`#DCCEF3`) | Stored digest matches the computed digest |
+| Ed25519 VERIFIED | Green (`#C4E5CF`) | Signature verified against the supplied key |
+| Ed25519 INVALID_SIGNATURE | Red (`#F4C4C4`) | Signature did not verify after successful digest and key-hint checks |
+| Digest MISMATCH, UNSUPPORTED or ERROR | None on digest value | No matching digest value |
+| Signature NOT CHECKED, KEY_MISMATCH, INTEGRITY_FAILED, UNSUPPORTED or ERROR | None on signature value | No completed signature verdict |
+
+A wrong key is not an invalid signature. Green is relative to the supplied
+key, not evidence that a device trusts that key. The public-key hint remains
+blue/amber if it is part of the original hash input.
 The legend in the manifest plate comment and import log records the result at
 import. Ghidra user colors can subsequently be changed or cleared; the legend
 is not a live description of such changes.
@@ -59,9 +72,13 @@ For the recorded genuine SHA-256 fixture imported with a payload base of
 | `[0x0, 0x54)` | `wolfboot_manifest::00000000` through `wolfboot_manifest::00000053` | 84 |
 | `[0x100, 0x108)` | `ram:00010000` through `ram:00010007` | 8 |
 
-The header from offset `0x54` through `0xff` is not colored. The digest TLV
-begins at `0x54`; the signature TLV begins at `0x7c`. Ghidra's processor-defined
-register blocks (such as RISC-V CSR) do not receive coverage colors.
+The header from offset `0x54` through `0xff` is outside digest coverage.
+For a matching digest, the stored value at `0x58` through `0x77` is lavender.
+If the signature was verified, its value at `0x80` through `0xbf` is green;
+if invalid, it is red. Otherwise the signature value is uncolored. The digest
+and signature TLV framing and excluded padding remain uncolored. Ghidra's
+processor-defined register blocks (such as RISC-V CSR) remain uncolored.
+A verified fixture therefore has 92 blue, 32 lavender and 64 green bytes.
 
 `WolfBootDigestCoverage` maps each half-open range to an inclusive address
 range relative to the corresponding actual memory block. It validates range
@@ -82,11 +99,13 @@ copy of `src/test/fixtures/riscv32-signed.bin` using the wolfBoot loader,
 RISC-V little-endian 32-bit default language, gcc, explicit header size 256,
 payload and entry addresses `0x10000`, and executable mapping enabled.
 
-1. Confirm MATCH and the blue coverage legend in the Import Results Summary.
+1. Leave the public-key option empty. Confirm MATCH and the blue coverage
+   legend in the Import Results Summary.
 2. Open the new program. Double-click `wolfboot_manifest` in Program Trees.
    Click in the Listing to clear any selection that masks the background.
-   Confirm blue from offset 0 through 0x53; the digest TLV at 0x54, signature
-   at 0x7c and remaining header must retain the normal background.
+   Confirm blue from offset 0 through 0x53 and lavender at 0x58 through 0x77.
+   The digest type/length at 0x54 through 0x57, signature TLV and excluded
+   padding must retain the normal background when no public key is supplied.
 3. Double-click `wolfboot_payload`. Both RISC-V instructions should have blue
    backgrounds; unrelated processor-defined memory must not be colored.
 4. Save and close the program, then reopen it. Confirm the colors and legend
@@ -95,7 +114,20 @@ payload and entry addresses `0x10000`, and executable mapping enabled.
    helper. Expect MISMATCH and amber over header offsets 0 through 0x21 and
    both payload instructions. The digest TLV at 0x22 must not be colored.
 6. Import `build/fixtures/unsupported-sha384.bin` using the same options.
-   Expect UNSUPPORTED (SHA-384), a no-coverage legend and no coverage colors.
+   Expect UNSUPPORTED (SHA-384), a no-coverage legend and no colors.
+7. Import the genuine fixture again, supplying the absolute path of
+   `src/test/fixtures/riscv32-signed-public.bin` in the trusted public-key
+   option. Expect green at 0x80 through 0xbf, with the blue and lavender
+   ranges unchanged. Do not import the public key as a program.
+8. Import the independent OpenSSL fixture and use the negative image/key
+   combinations in [signature verification](signature-verification.md).
+   For a wrong key expect blue and lavender only; for a corrupt signature
+   expect blue, lavender and red; for a tampered payload expect amber only.
+   Check the manifest legend and save, close and reopen a keyed import.
+
+Ghidra's current-location/selection background can mask the actual range color.
+Move the cursor outside the field when inspecting its color. The manifest
+plate comment records the import-time result and the color legend.
 
 These are fixed light-background colors; appearance can vary with the theme
 and selections. Ghidra Listing background colors are editable using the
@@ -106,7 +138,9 @@ Previously imported programs must be freshly imported to obtain these annotation
 
 The existing headless smoke test and all four architecture tests now check
 both coverage colors and exact address sets, including excluded bytes and the
-x86-64 runtime address above 4 GiB. The existing PASS markers are unchanged;
+x86-64 runtime address above 4 GiB. The five keyed imports additionally check
+exact digest/signature value colors and the absence of unexpected colors.
+The existing PASS markers are unchanged;
 all assertions must succeed before those markers are printed. Existing
 standalone digest tests remain unchanged. Optional genuine fixtures generated
 with the pinned ordinary Ed25519/SHA-256 signer layout are expected to have
@@ -126,10 +160,10 @@ bash tools/test-parser.sh
 bash tools/test-headless.sh
 ```
 
-The unsupported-algorithm case is a separate additional headless check (not
-part of the existing CI wrapper). Generate its synthetic fixture and use the
-installed extension script with the `unsupported` argument. Use a disposable
-project directory that did not previously exist.
+Both standard wrappers now include the unsupported-algorithm case, for a total
+of eleven headless imports. To run just that case separately, generate its
+synthetic fixture and use the installed extension script with the `unsupported`
+argument. Use a disposable project directory that did not previously exist.
 
 Windows PowerShell:
 
@@ -165,5 +199,7 @@ alone does not establish script success.
 
 Coverage coloring passed Windows and Linux headless checks and native Windows
 GUI acceptance at commit `0a03ddc6e345273b6c9c55d007060419f73f513e`. The
-subsequent signature milestone leaves these colors unchanged; see
+signature milestone passed at `b05be1b3d9d6354090acbe83908dbe4fdc228c10`.
+The field-color update retains the coverage colors and adds separate value
+colors. Its headless and GUI acceptance remain pending; see
 [signature verification](signature-verification.md).
