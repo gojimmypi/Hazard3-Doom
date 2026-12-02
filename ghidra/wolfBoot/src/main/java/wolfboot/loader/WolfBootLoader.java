@@ -216,7 +216,8 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             header.setWrite(false);
             header.setExecute(false);
             header.setComment("wolfBoot manifest; file offsets, not runtime addresses");
-            WolfBootMetadata.annotate(program, header.getStart(), image, digest, settings.monitor());
+            String coverage = WolfBootDigestCoverage.apply(program, header, payload, digest);
+            WolfBootMetadata.annotate(program, header.getStart(), image, digest, coverage, settings.monitor());
             if (cfg.entry() != null) {
                 program.getSymbolTable().addExternalEntryPoint(cfg.entry());
             }
@@ -224,6 +225,7 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             settings.log().appendMsg("wolfBoot: header " + image.headerSize() + " bytes; payload " +
                 image.payloadSize() + " bytes.");
             settings.log().appendMsg(digest.describe() + "\nAuthenticity: NOT CHECKED\nBoot authorization: NOT CHECKED");
+            settings.log().appendMsg(coverage);
             if (image.inferredHeader()) settings.log().appendMsg(
                 "Header size inferred under standalone-file assumption; confirm with signer configuration.");
             if (!cfg.executable()) settings.log().appendMsg("Payload imported as non-executable data.");

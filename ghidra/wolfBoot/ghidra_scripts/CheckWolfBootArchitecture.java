@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 
 import ghidra.app.script.GhidraScript;
+import ghidra.app.util.viewer.listingpanel.PropertyBasedBackgroundColorModel;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.mem.MemoryBlock;
@@ -88,6 +89,23 @@ public class CheckWolfBootArchitecture extends GhidraScript {
                 plate.contains("Computed digest: 7f3c2815ea798425e90261d97a2a6761618271a8998e2f4239922728cc5ea3ae"),
                 "Unexpected genuine digest metadata");
         }
+
+        // Check the persistent Listing range map, not transient GUI selection state.
+        // Both the fixed and optional genuine fixtures use the pinned signer layout.
+        int digestOffset = genuine ? 0x54 : 0x22;
+        int rgb = genuine ? 0xffc9d8f5 : 0xfff5d7a3;
+        var colors = currentProgram.getIntRangeMap(PropertyBasedBackgroundColorModel.COLOR_PROPERTY_NAME);
+        require(colors != null, "Missing digest coverage colors");
+        var covered = colors.getAddressSet(rgb);
+        require(covered.contains(start, start.addNoWrap(digestOffset - 1)) &&
+            covered.contains(entry, payload.getEnd()) &&
+            covered.getNumAddresses() == digestOffset + expected.length &&
+            colors.getAddressSet().getNumAddresses() == covered.getNumAddresses(),
+            "Digest coverage address set mismatch");
+        require(colors.getValue(start.addNoWrap(digestOffset)) == null &&
+            colors.getValue(manifest.getEnd()) == null &&
+            plate.contains(genuine ? "Digest coverage colors: blue (MATCH)" :
+                "Digest coverage colors: amber (MISMATCH)"), "Unexpected excluded bytes or coverage legend");
 
         // Decode the two instructions without relying on automatic analysis.
         require(disassemble(entry), "Disassembly failed");

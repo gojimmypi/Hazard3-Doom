@@ -228,6 +228,9 @@ All fixtures have a 256-byte manifest. The import checks now require a SHA-256
 MATCH for the genuine images and MISMATCH for the synthetic placeholders. The
 fixed RISC-V fixture also checks the known digest and exact ranges. Signature
 authenticity and boot authorization remain NOT CHECKED for all fixtures.
+The updated scripts also check the complete persistent Listing color address
+set against independent fixture offsets, including the uncolored digest TLV,
+excluded header tail, and the payload above 4 GiB.
 Each case produces a separate log. Successful runs end with
 `PASS: all wolfBoot architecture import regressions`.
 
@@ -264,15 +267,19 @@ synthetic cases. The fixed RISC-V fixture is still tested. Ordinary CI uses
 synthetic additional-architecture fixtures so it does not need a wolfBoot
 checkout, a signing tool or a private key. On December 1, 2026, all four
 architecture cases passed in native Windows Ghidra 12.1.3. Linux CI
-also passed at the December 1, 2026 pre-digest baseline. Re-run the expanded
-cases for the digest update.
+also passed for the digest update at commit
+`a9c3119c2b8e081a221540e3fe9125b7946abe81`. Re-run the expanded cases
+for the coverage color update.
 
 ## Digest verification regression
 
 The existing standalone parser entry point also executes the digest regression
 suite on Windows, Linux and Gradle check. See [digest verification](digest-verification.md)
 for the required output and acceptance procedure. No change to the existing CI
-workflow, executable helper scripts, or fixture generation is required.
+workflow or executable helper scripts is required. The standalone fixture
+generator also produces `unsupported-sha384.bin` for the additional coverage
+acceptance test. See [digest coverage](digest-coverage.md) for that headless
+check and GUI acceptance.
 
 ## Validation status at source creation
 

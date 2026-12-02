@@ -32,12 +32,11 @@ repository. It remains independently buildable and has no Hazard3-Doom runtime
 or hardware dependencies. The [repository Ghidra guide](../../docs/user-guide/ghidra-wolfboot.rst)
 includes a complete synthetic-image import exercise.
 
-**Development status:** initial implementation, targeting Ghidra 12.1.3 and
-wolfBoot v2.10.0. Native Windows compilation, packaging, GUI import, memory
-mapping, disassembly and decompilation have passed with a synthetic fixture.
-Headless import, the Ghidra regression script and upstream-generated signed
-fixtures remain to be validated. This is not a release or a firmware authenticity
-verifier.
+**Development status:** targeting Ghidra 12.1.3 and wolfBoot v2.10.0.
+SHA-256 digest verification passed Windows and Linux standalone and Ghidra
+regressions, including four processor architectures and a genuine signed fixture.
+Digest coverage colors are implemented; updated Ghidra acceptance is pending.
+This is not a release or a firmware authenticity verifier.
 
 ## Features
 
@@ -48,6 +47,8 @@ verifier.
 - Opt in to executable mapping after confirming the header size and payload address.
 - Inspect and extract payloads using a standalone Java command-line utility.
 - Verify SHA-256 digest consistency for ordinary standalone plaintext images.
+- Color digest-covered original bytes in the Listing; blue for MATCH, amber
+  for MISMATCH, and no coverage colors for unsupported or failed calculations.
 
 No board, target toolchain, native library, or wolfBoot runtime is required for
 ordinary inspection. The initial loader supports byte-addressed target spaces.
@@ -156,6 +157,9 @@ The rebuild helper does not establish GUI or headless import success by itself.
 5. Finish import. Open the program and examine the Memory Map. The
    `wolfboot_manifest` block is a non-executable overlay; `wolfboot_payload`
    begins at the selected payload address. Manifest fields have decoded comments.
+   Double-click either block in Program Trees to view the import-time coverage
+   colors. See [digest coverage](docs/digest-coverage.md) for the legend,
+   exact address mapping and acceptance steps. Colors do not establish trust.
 6. Use the ordinary Ghidra analysis workflow. For targets with vector tables or
    special instruction modes, apply the appropriate processor-specific analysis.
 

@@ -38,9 +38,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
    remains a later milestone.
 4. Publish v0.1.0 only after the above acceptance tests pass.
 5. Implement SHA-256 digest consistency checking using existing Java APIs
-   (implemented; standalone tests passed, updated Ghidra acceptance pending).
-   Digest ranges are not authenticated ranges. Highlighting and additional
-   hash algorithms remain deferred.
+   (validated on Windows and Linux at commit
+   `a9c3119c2b8e081a221540e3fe9125b7946abe81`). Digest ranges are not
+   authenticated ranges. Add digest coverage coloring (implemented; updated
+   Ghidra acceptance pending). Additional hash algorithms remain deferred.
 6. Evaluate signature verification adapters for conventional and post-quantum
    algorithms, trusted key selection, and upstream library-mode comparison.
 7. Add explicit encrypted-image import; verify key, counter and padding semantics.

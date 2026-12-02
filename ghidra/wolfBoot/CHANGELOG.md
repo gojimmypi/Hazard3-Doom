@@ -51,4 +51,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   Ghidra metadata with explicit digest ranges and results. Preserve mapping
   behavior and report authenticity and boot authorization as NOT CHECKED.
   Additional hash algorithms and special image classes remain unsupported.
-  Updated Ghidra and Windows acceptance tests remain to be run.
+  Windows/WSL standalone, Windows and Linux headless, and native Windows GUI
+  digest verification passed at commit a9c3119c2b8e081a221540e3fe9125b7946abe81.
+- Add persistent Listing background colors for completed digest input ranges,
+  with distinct MATCH/MISMATCH colors, no coloring for unsupported or failed
+  calculations, a manifest legend and exact-range headless regression checks.
+  Updated Ghidra acceptance remains pending.

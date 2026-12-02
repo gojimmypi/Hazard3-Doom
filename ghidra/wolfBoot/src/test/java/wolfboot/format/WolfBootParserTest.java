@@ -339,6 +339,8 @@ public final class WolfBootParserTest {
             Path dir=Path.of(args[0]); Files.createDirectories(dir);
             Files.write(dir.resolve("synthetic-wolfboot.bin"),f.bytes);
             Files.write(dir.resolve("synthetic-payload.bin"),PAYLOAD);
+            Files.write(dir.resolve("unsupported-sha384.bin"),
+                new Fixture(256).standard(0x0101, 0x14, 64).bytes);
             writeArchitectureFixture(dir, "arm-cortex", "00bffee7");
             writeArchitectureFixture(dir, "x86-64", "90ebfe");
             writeArchitectureFixture(dir, "powerpc-be", "6000000048000000");

@@ -40,14 +40,15 @@ final class WolfBootMetadata {
     private WolfBootMetadata() { }
 
     static void annotate(Program program, Address start, WolfBootImage image,
-            WolfBootDigestVerifier.Result digest, TaskMonitor monitor)
+            WolfBootDigestVerifier.Result digest, String coverage, TaskMonitor monitor)
             throws Exception {
         Listing listing = program.getListing();
         annotateField(listing, start, 0, 4, "wolfBoot magic: WOLF");
         annotateField(listing, start, 4, 4, "Payload length (LE32): " + image.payloadSize());
         listing.setComment(start, CommentType.PLATE, "wolfBoot manifest (file offsets)\nHeader size: " +
             image.headerSize() + (image.inferredHeader() ? " (inferred)" : " (explicit)") +
-            "\n" + digest.describe() + "\nAuthenticity: NOT CHECKED\nBoot authorization: NOT CHECKED");
+            "\n" + digest.describe() + "\nAuthenticity: NOT CHECKED\nBoot authorization: NOT CHECKED" +
+            "\n" + coverage);
         for (WolfBootImage.Tlv field : image.fields()) {
             monitor.checkCancelled();
             annotateField(listing, start, field.offset(), 2,

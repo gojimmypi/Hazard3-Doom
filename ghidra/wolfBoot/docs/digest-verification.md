@@ -103,8 +103,9 @@ Malformed images can be rejected by the parser before verification. Completed
 hash results include algorithm, stored and computed digest, and two half-open
 file-offset ranges. No range is described as authenticated. Anyone can replace
 both a payload and its digest. Signature authenticity and boot authorization
-are always NOT CHECKED. No signature validation, highlighting, encryption or
-new executable mapping policy is implemented.
+are always NOT CHECKED. No signature validation, encryption or new executable
+mapping policy is implemented. See [digest coverage](digest-coverage.md) for
+import-time Listing colors based on these exact ranges.
 
 ## CLI and Ghidra behavior
 
@@ -160,6 +161,7 @@ all architecture layout/disassembly checks still pass. Optional genuine signed
 additional-architecture fixtures should instead report MATCH. The synthetic
 smoke test must also report MISMATCH in its manifest metadata.
 
-Milestone acceptance requires the new Windows and Linux regression results
-and successful CI for the exact updated commit. Do not advance to highlighting,
-signature verification or encrypted firmware before that validation.
+Digest verification acceptance passed on Windows and Linux at commit
+`a9c3119c2b8e081a221540e3fe9125b7946abe81`, including native Windows GUI
+import and persistent manifest annotations. Coverage coloring requires its own
+acceptance before proceeding to signature verification or encryption.

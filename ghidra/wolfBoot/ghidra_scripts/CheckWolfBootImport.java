@@ -26,11 +26,15 @@
 // Verify the synthetic fixture import; not a cryptographic verification script.
 // @category wolfBoot
 import ghidra.app.script.GhidraScript;
+import ghidra.app.util.viewer.listingpanel.PropertyBasedBackgroundColorModel;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.listing.CommentType;
 
 public class CheckWolfBootImport extends GhidraScript {
     @Override public void run() throws Exception {
+        String[] args = getScriptArgs();
+        boolean unsupported = args.length == 1 && args[0].equals("unsupported");
+        if (args.length != 0 && !unsupported) throw new IllegalArgumentException("Unexpected script arguments");
         MemoryBlock manifest = currentProgram.getMemory().getBlock("wolfboot_manifest");
         MemoryBlock payload = currentProgram.getMemory().getBlock("wolfboot_payload");
         if (manifest == null || payload == null || manifest.getSize() != 256 ||
@@ -45,9 +49,29 @@ public class CheckWolfBootImport extends GhidraScript {
             throw new IllegalStateException("Payload does not match fixture");
         }
         String plate = currentProgram.getListing().getComment(CommentType.PLATE, manifest.getStart());
-        if (plate == null || !plate.contains("Integrity: MISMATCH (SHA-256)") ||
+        if (plate == null || !plate.contains(unsupported ? "Integrity: UNSUPPORTED (SHA-384)" : "Integrity: MISMATCH (SHA-256)") ||
                 !plate.contains("Authenticity: NOT CHECKED") || !plate.contains("Boot authorization: NOT CHECKED")) {
             throw new IllegalStateException("Unexpected synthetic digest metadata");
+        }
+        var colors = currentProgram.getIntRangeMap(PropertyBasedBackgroundColorModel.COLOR_PROPERTY_NAME);
+        if (unsupported) {
+            if ((colors != null && !colors.getAddressSet().isEmpty()) ||
+                    !plate.contains("Digest coverage colors: none (no completed hash)")) {
+                throw new IllegalStateException("Unsupported digest must not have coverage colors");
+            }
+            println("PASS: wolfBoot unsupported digest has no coverage colors");
+            return;
+        }
+        int rgb = 0xfff5d7a3;
+        if (colors == null) throw new IllegalStateException("Missing digest coverage colors");
+        var covered = colors.getAddressSet(rgb);
+        if (!covered.contains(manifest.getStart(), manifest.getStart().addNoWrap(0x21)) ||
+                !covered.contains(payload.getStart(), payload.getEnd()) ||
+                covered.getNumAddresses() != 0x22 + 8 ||
+                colors.getAddressSet().getNumAddresses() != covered.getNumAddresses() ||
+                colors.getValue(manifest.getStart().addNoWrap(0x22)) != null ||
+                !plate.contains("Digest coverage colors: amber (MISMATCH)")) {
+            throw new IllegalStateException("Unexpected synthetic digest coverage colors");
         }
         println("PASS: wolfBoot synthetic fixture layout and payload");
     }

@@ -35,6 +35,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 - `wolfboot.loader`: Ghidra ByteProvider adapter, native loader lifecycle, import
   options and memory blocks. Manifest annotations use byte arrays and decoded
   comments so a big-endian payload language cannot misinterpret header integers.
+  Digest coverage is mapped from verifier file ranges onto the actual blocks
+  using Ghidra's persistent Listing color range map; no GUI service is required.
 
 Input bytes are not modified. Original file data is stored using Ghidra FileBytes;
 manifest memory is a non-executable overlay in OTHER space. Runtime placement is
