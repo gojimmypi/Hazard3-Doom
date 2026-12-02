@@ -43,3 +43,48 @@ jobs:
         env:
           READTHEDOCS_LANGUAGE: fr
         run: python -m sphinx -W --keep-going -b html docs docs/_build/html-fr
+
+      - name: Summarize documentation build
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ## Documentation build successful
+
+          | Language | Build status |
+          | --- | --- |
+          | English | PASS |
+          | Croatian | PASS |
+          | French | PASS |
+
+          ### Published documentation
+          EOF
+
+          case "${GITHUB_REPOSITORY_OWNER,,}" in
+            ulx3s)
+              docs_url="https://hazard3-doom.readthedocs.io/"
+              ;;
+            gojimmypi)
+              docs_url="https://hazard3-doom-gojimmypi-develop.readthedocs.io/"
+              ;;
+            *)
+              docs_url=""
+              ;;
+          esac
+
+          if [ -n "$docs_url" ]; then
+            {
+              printf '\n- [Latest documentation](%sen/latest/)\n' "$docs_url"
+              printf '%s\n' "- [Stable documentation](${docs_url}en/stable/)"
+              printf '%s\n' '- [Read the Docs publishing status](https://app.readthedocs.org/dashboard/)'
+            } >> "$GITHUB_STEP_SUMMARY"
+            cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+
+          Publishing is handled independently by Read the Docs.
+          The hosted documentation may not yet reflect this commit.
+          EOF
+          else
+            cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+
+          No Read the Docs publication URL is configured for this repository owner.
+          The successful documentation build does not imply publication.
+          EOF
+          fi
