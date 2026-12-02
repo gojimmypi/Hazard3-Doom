@@ -6,14 +6,14 @@ The most recent entries appear first. Each entry links to the relevant page
 in the selected documentation version. This is a documentation activity log,
 not a list of software releases.
 
-.. note::
-
-   This activity log is maintained in English and shared by the English,
-   French and Croatian documentation builds.
-
 2026-12-02
 ----------
 
+* **Added:** :doc:`glossary` - Terminology reference and automatic first-
+  occurrence glossary links with local hover and keyboard previews.
+* **Updated:** :doc:`user-guide/ghidra-wolfboot` - Records milestone 7.1
+  acceptance (205 standalone checks and 20 native headless cases); upstream
+  ciphertext interoperability remains pending.
 * **Updated:** :doc:`user-guide/ghidra-wolfboot` - Adds direct encrypted
   firmware import in Ghidra, explicit cipher selection, key-file Browse
   controls, optional verified plaintext export, ciphertext provenance,

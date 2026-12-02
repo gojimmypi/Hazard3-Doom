@@ -32,7 +32,8 @@ Documentation rules
 * Mark branch-only or experimental features explicitly.
 * Do not include commercial IWAD content.
 * Keep board-specific wiring in board-specific sections.
-* Record significant new or updated documentation pages in :doc:`whats-new` in reverse chronological order, with a direct page link and a short description. Use the date of the documentation change; omit minor edits. Maintain the shared English source in ``docs/whats-new.rst``.
+* Record significant new or updated documentation pages in :doc:`whats-new` in reverse chronological order, with a direct page link and a short description. Use the date of the documentation change; omit minor edits. Maintain the English and translated activity logs together.
+* Add new technical terms to :doc:`glossary` and synchronize the French and Croatian term keys and definitions. Use explicit ``:term:`` markup for ambiguous occurrences.
 * Add troubleshooting entries when a failure mode has a repeatable diagnosis.
 * Translated human-language prose under ``docs/<language>/`` is UTF-8 and should preserve the native characters required by that language. Keep source code, scripts, CI, filenames, command literals, identifiers, paths, protocol strings, and other machine-facing text unchanged unless the underlying interface itself changes.
 

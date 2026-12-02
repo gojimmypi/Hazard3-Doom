@@ -18,6 +18,7 @@
 # -----------------------------------------------------------------------------
 
 import os
+import sys
 from datetime import datetime
 
 project = "Hazard3-Doom"
@@ -31,7 +32,13 @@ hazard3_commit = "3c0aca063517bb7fdbe869019c984954c7dd5c97"
 hazard3_upstream_repo = "https://github.com/Wren6991/Hazard3"
 hazard3_upstream_commit = "8af992930f71a69b0e06c38734c1094f41a05ca0"
 
-extensions = ["sphinx.ext.extlinks"]
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "_ext"))
+extensions = ["sphinx.ext.extlinks", "glossary_autolink"]
+
+# Explicit :term: markup can still link ambiguous words.
+glossary_autolink_enabled = True
+glossary_autolink_first_only = True
+glossary_autolink_tooltips = True
 
 rst_epilog = f"""
 .. |hazard3_commit| replace:: ``{hazard3_commit}``
@@ -72,6 +79,38 @@ translation_languages = {
 }
 translation_language = language.split("_", 1)[0]
 translation_name = translation_languages.get(translation_language)
+# Language-specific spelling aliases point to the original glossary term IDs.
+glossary_autolink_aliases = {
+    "fr": {
+        "empreinte cryptographique": "Digest",
+        "empreinte": "Digest",
+        "chiffrement": "Encryption",
+        "déchiffrement": "Decryption",
+        "texte chiffré": "Ciphertext",
+        "texte clair": "Plaintext",
+        "clé publique": "Public key",
+        "clé privée": "Private key",
+        "intégrité": "Integrity",
+        "authenticité": "Authenticity",
+        "démarrage sécurisé": "Secure boot",
+        "circuit logique programmable": "FPGA",
+    },
+    "hr": {
+        "kriptografski sažetak": "Digest",
+        "sažetak": "Digest",
+        "šifriranje": "Encryption",
+        "dešifriranje": "Decryption",
+        "šifrirani podaci": "Ciphertext",
+        "nešifrirani podaci": "Plaintext",
+        "javni ključ": "Public key",
+        "privatni ključ": "Private key",
+        "integritet": "Integrity",
+        "autentičnost": "Authenticity",
+        "potpis": "Signature",
+        "sigurno pokretanje": "Secure boot",
+        "programirljivo logičko polje": "FPGA",
+    },
+}.get(translation_language, {})
 exclude_patterns = [
     "_build",
     "Thumbs.db",
@@ -91,10 +130,8 @@ def _use_translated_source(app, docname, source):
         # These new pages share the English source until translated.
         # All other documentation still requires a translated source.
         if docname in {
-            "whats-new",
             "walkthroughs/index",
             "walkthroughs/wolfboot-blinky",
-            "user-guide/ghidra-wolfboot",
         }:
             return
         raise RuntimeError(

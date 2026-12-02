@@ -7,7 +7,9 @@ Hazard3-Doom je mnogo više od Dooma pokrenutog na još jednoj FPGA pločici. To
 je obrazovni hardversko-softverski ekosustav izgrađen oko open-source Hazard3
 RISC-V procesora te ULX3S i ULX4M ECP5 FPGA obitelji.
 
-:doc:`Što je novo (na engleskom) <whats-new>` - Najnoviji dodaci i ažuriranja dokumentacije.
+:doc:`Što je novo <whats-new>` - Najnoviji dodaci i ažuriranja dokumentacije.
+
+:doc:`glossary` - Definicije i prikazi pojmova u dokumentaciji.
 
 .. admonition:: Isti Hazard3 CPU koji se koristi u Raspberry Pi RP2350
    :class: important
@@ -72,9 +74,9 @@ dna, Hazard3-Doom je napravljen za istraživanje.
    prijenos preko COM porta ili priloženi Windows ``.exe``. Put
    :doc:`getting-started/no-install` u pregledniku ne zahtijeva WSL.
 
-   The explicitly labeled native Windows CMake host builds in
-   :doc:`walkthroughs/index` are an additional exception. FPGA and RISC-V
-   firmware source builds continue to use WSL.
+   Izričito označene CMake host izgradnje u izvornom Windowsu u
+   :doc:`walkthroughs/index` dodatna su iznimka. FPGA i RISC-V firmware
+   izgradnje iz izvornog koda i dalje koriste WSL.
 
 Počnite ovdje
 -------------
@@ -104,7 +106,7 @@ Istražite dalje
    :maxdepth: 2
    :caption: Pregled projekta
 
-   Što je novo (na engleskom) <whats-new>
+   Što je novo <whats-new>
    about/index
 
 .. toctree::
@@ -142,6 +144,7 @@ Istražite dalje
    :caption: Referenca
 
    reference/index
+   glossary
    faq
    troubleshooting
    contributing

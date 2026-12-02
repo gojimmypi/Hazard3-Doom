@@ -8,7 +8,9 @@ C'est un écosystème matériel et logiciel pédagogique construit autour du
 processeur RISC-V open source Hazard3 et des familles FPGA ECP5 ULX3S et ULX4M.
 
 
-:doc:`Nouveautés (en anglais) <whats-new>` - Derniers ajouts et mises à jour de la documentation.
+:doc:`Nouveautés <whats-new>` - Derniers ajouts et mises à jour de la documentation.
+
+:doc:`glossary` - Définitions et aperçus terminologiques dans la documentation.
 
 .. admonition:: Le même CPU Hazard3 que dans le Raspberry Pi RP2350
    :class: important
@@ -76,9 +78,9 @@ inspecter et modifier de bout en bout, Hazard3-Doom est conçu pour être explor
    port COM ou un ``.exe`` Windows fourni. Le chemin
    :doc:`getting-started/no-install` dans le navigateur ne nécessite pas WSL.
 
-   The explicitly labeled native Windows CMake host builds in
-   :doc:`walkthroughs/index` are an additional exception. FPGA and RISC-V
-   firmware source builds continue to use WSL.
+   Les builds hôtes CMake sous Windows natif explicitement indiqués dans
+   :doc:`walkthroughs/index` constituent une autre exception. Les builds
+   FPGA et firmware RISC-V depuis les sources continuent à utiliser WSL.
 
 Commencer ici
 -------------
@@ -108,7 +110,7 @@ Pour aller plus loin
    :maxdepth: 2
    :caption: Vue d'ensemble du projet
 
-   Nouveautés (en anglais) <whats-new>
+   Nouveautés <whats-new>
    about/index
 
 .. toctree::
@@ -146,6 +148,7 @@ Pour aller plus loin
    :caption: Référence
 
    reference/index
+   glossary
    faq
    troubleshooting
    contributing

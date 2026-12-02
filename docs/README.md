@@ -91,3 +91,67 @@ See the [Contributing Documentation](https://hazard3-doom.readthedocs.io/en/late
 ### Email
 
 - [ulx3s.fpga@gmail.com](mailto:ulx3s.fpga@gmail.com) (If you do not use chats)
+
+## Glossary links and previews
+
+`glossary.rst` is the authoritative English glossary. The `fr/glossary.rst`
+and `hr/glossary.rst` sources retain the same term keys. Localized definitions
+are preferred; untranslated definitions are explicitly marked in English.
+Use native Sphinx `:term:` references for ambiguous terms or links inside
+markup excluded by the automatic linker.
+
+The local extension `_ext/glossary_autolink.py` adds links during HTML writing,
+without editing any documentation source. It uses parsed glossary targets
+and first-paragraph definitions rather than a second tooltip dictionary.
+The first eligible occurrence of a term per page is linked; explicit glossary
+references count as occurrences, existing unrelated links are preserved,
+and code, headings and paths are excluded. Longest matching phrases win;
+acronyms and mixed-case names require exact case. A match cannot span multiple
+inline formatting nodes. Common ambiguous words and short tokens are excluded
+from automatic matching, but remain available through explicit `:term:` roles.
+The `no-glossary` class suppresses automatic linking within an element.
+
+For example, exclude a paragraph using native reStructuredText:
+
+```rst
+.. rst-class:: no-glossary
+
+This paragraph intentionally uses ordinary prose without automatic links.
+```
+
+Configuration in `conf.py` controls automatic linking and previews:
+`glossary_autolink_enabled`, `glossary_autolink_first_only`,
+`glossary_autolink_tooltips`, `glossary_autolink_exclude`, and
+`glossary_autolink_aliases` (localized spelling aliases) and
+`glossary_autolink_exclude_pages` (Sphinx document names without `.rst`).
+The default exclusions are defined in the extension. If overriding the term
+list, extend the default rather than replacing it inadvertently.
+
+Hover or focus a glossary link to preview its definition. Escape dismisses
+the preview. Clicking or pressing Enter follows the link; touch users can
+follow the link directly. With JavaScript disabled, the link still works and
+the native title contains the preview. No external API, network request, or
+additional Python dependency is required. The automatic linker is intentionally
+limited to the HTML and dirhtml builders.
+
+After modifying glossary entries, keep the language files synchronized and
+run the glossary tests (Ubuntu/WSL Bash, from the repository root, with the
+local documentation environment activated):
+
+```bash
+python3 -m unittest discover -s docs/tests -p 'test_glossary*.py' -v
+```
+
+Run the three language builds separately with fresh output/doctree directories:
+
+```bash
+for lang in en fr hr; do
+    READTHEDOCS_LANGUAGE="$lang" python3 -m sphinx -W --keep-going -E -a \
+        -b html -d "docs/_build/doctrees-$lang" docs "docs/_build/html-$lang" || exit 1
+done
+```
+
+Check a nested page, an existing hyperlink, a repeated term, a code example,
+keyboard focus, and the glossary in each generated language. The automated
+fixture test exercises real Sphinx-generated HTML, including a second build
+following a glossary edit. Browser interaction should also be checked manually.

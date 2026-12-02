@@ -30,7 +30,7 @@ SELF_NAME="${SELF_PATH##*/}"
 # Only paths present in the current Git index are inventoried. Ignored and
 # untracked local files, including locally installed toolchains, are skipped.
 # The generated manifest files are excluded from their own inventory so that
-# repeated runs over an unchanged Git index produce identical content.
+# repeated runs over an unchanged Git index and metadata produce identical content.
 
 # Run shellcheck to ensure this is a good script.
 # Specify the executable shell checker you want to use:
@@ -68,6 +68,12 @@ The SHA-256 manifest can also be verified directly with:
 
 Only files present in the current Git index are inventoried. Ignored and
 untracked files under DIRECTORY are not read or hashed.
+
+Existing Component and Kind values are retained by relative path, even when
+file contents change. Custom values in INVENTORY.md take precedence over
+INVENTORY.tsv; the automatic classifications are used for new entries or
+when no existing value is available. REVIEW and File are fallback values.
+Edit the Markdown table to update descriptions, then regenerate the manifests.
 
 Options:
   --check       Regenerate temporary manifests and verify they exactly match the
@@ -484,6 +490,93 @@ markdown_escape()
     printf '%s' "${value}"
 }
 
+# Preserve descriptive metadata independently of the recorded size and hash.
+# The Markdown table is the human-editable source; the TSV is a fallback.
+# Decode the two escape sequences emitted by markdown_escape(), so paths and
+# descriptions containing pipes or backslashes round-trip without changes.
+merge_inventory_metadata()
+{
+    local existing_tsv="/dev/null"
+    local existing_md="/dev/null"
+
+    if [[ -f "${TSV_OUT}" ]]; then
+        existing_tsv="${TSV_OUT}"
+    fi
+    if [[ -f "${MD_OUT}" ]]; then
+        existing_md="${MD_OUT}"
+    fi
+
+    awk -F '\t' -v OFS='\t' '
+        # Split a Markdown table row on unescaped pipes and undo escaping.
+        function markdown_fields(line, fields,    i, c, next_c, n) {
+            n = 1
+            fields[n] = ""
+            for (i = 2; i <= length(line); i++) {
+                c = substr(line, i, 1)
+                next_c = substr(line, i + 1, 1)
+                if (c == "\\" && (next_c == "\\" || next_c == "|")) {
+                    fields[n] = fields[n] next_c
+                    i++
+                } else if (c == "|") {
+                    n++
+                    fields[n] = ""
+                } else {
+                    fields[n] = fields[n] c
+                }
+            }
+            if (n != 6 || fields[6] != "") {
+                return 0
+            }
+            for (i = 1; i <= 5; i++) {
+                sub(/^ /, "", fields[i])
+                sub(/ $/, "", fields[i])
+            }
+            return 1
+        }
+        # Prefer a custom Markdown value, then a custom TSV value. A generic
+        # value must not overwrite an existing, more specific description.
+        function metadata(md, tsv, automatic, placeholder) {
+            if (md != "" && md != placeholder && md != automatic) {
+                return md
+            }
+            if (tsv != "" && tsv != placeholder && tsv != automatic) {
+                return tsv
+            }
+            if (md != "" && md != placeholder) {
+                return md
+            }
+            if (tsv != "" && tsv != placeholder) {
+                return tsv
+            }
+            return automatic
+        }
+        { sub(/\r$/, "") }
+        FILENAME == ARGV[1] {
+            if (FNR > 1 && NF == 5) {
+                tsv_component[$1] = $4
+                tsv_kind[$1] = $5
+            }
+            next
+        }
+        FILENAME == ARGV[2] {
+            if ($0 ~ /^\| `/ && markdown_fields($0, fields) &&
+                fields[1] ~ /^`.*`$/ && fields[2] ~ /^[0-9]+$/ &&
+                fields[3] ~ /^`[0-9a-f]+`$/) {
+                path = substr(fields[1], 2, length(fields[1]) - 2)
+                md_component[path] = fields[4]
+                md_kind[path] = fields[5]
+            }
+            next
+        }
+        FNR == 1 { print; next }
+        {
+            $4 = metadata(md_component[$1], tsv_component[$1], $4, "REVIEW")
+            $5 = metadata(md_kind[$1], tsv_kind[$1], $5, "File")
+            print
+        }
+    ' "${existing_tsv}" "${existing_md}" "${TSV_TMP}"
+}
+
 is_generated_output()
 {
     local path="$1"
@@ -515,10 +608,11 @@ TSV_TMP="$(make_temp_file)"
 SHA_TMP="$(make_temp_file)"
 MD_TMP="$(make_temp_file)"
 LIST_TMP="$(make_temp_file)"
+METADATA_TMP="$(make_temp_file)"
 
 cleanup()
 {
-    rm -f -- "${TSV_TMP}" "${SHA_TMP}" "${MD_TMP}" "${LIST_TMP}"
+    rm -f -- "${TSV_TMP}" "${SHA_TMP}" "${MD_TMP}" "${LIST_TMP}" "${METADATA_TMP}"
 }
 trap cleanup EXIT
 
@@ -594,6 +688,9 @@ while IFS= read -r -d '' repo_path; do
     file_count=$((file_count + 1))
     total_bytes=$((total_bytes + size_before))
 done < "${LIST_TMP}"
+
+merge_inventory_metadata > "${METADATA_TMP}"
+mv -f -- "${METADATA_TMP}" "${TSV_TMP}"
 
 {
     echo "# Hazard3-Doom Inventory"
@@ -680,7 +777,7 @@ mv -f -- "${TSV_TMP}" "${TSV_OUT}"
 mv -f -- "${SHA_TMP}" "${SHA_OUT}"
 mv -f -- "${MD_TMP}" "${MD_OUT}"
 
-# The moved files no longer need cleanup. Re-arm the trap for LIST_TMP only.
+# The moved files no longer need cleanup.
 TSV_TMP=""
 SHA_TMP=""
 MD_TMP=""

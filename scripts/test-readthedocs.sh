@@ -43,7 +43,8 @@ usage() {
 Usage:
   ./scripts/test-readthedocs.sh [options]
 
-Build the Hazard3-Doom Sphinx documentation locally and fail on warnings.
+Run documentation regression tests and build the Hazard3-Doom Sphinx
+documentation locally. Fail on test errors or Sphinx warnings.
 
 Options:
   --language LANG       Build en, fr, hr, or all (default: all)
@@ -63,6 +64,10 @@ Examples:
 Normal mode is intended as a fast local preflight check. If the local Python
 is older than the Read the Docs Python version, the script uses a compatible
 Sphinx release while preserving the rest of docs/requirements.txt.
+
+Documentation regression tests run once before the HTML builds, including
+when --language selects a single language. Glossary and translation parity
+checks cover all languages.
 
 Use --require-rtd-python when exact Read the Docs interpreter/package parity
 is required.
@@ -309,6 +314,24 @@ else
 fi
 readonly languages
 
+run_documentation_tests() {
+    printf '\n=== Documentation regression tests ===\n'
+
+    [[ -f "${DOCS_DIR}/tests/test_glossary.py" ]] ||
+        die "Missing glossary regression tests: ${DOCS_DIR}/tests/test_glossary.py"
+
+    # Use the same interpreter and Sphinx version as the documentation builds.
+    # Discover all documentation tests, including future test modules.
+    if ! PYTHONDONTWRITEBYTECODE=1 "${VENV_PYTHON}" -m unittest discover \
+        -s "${DOCS_DIR}/tests" \
+        -p 'test_*.py' \
+        -v; then
+        die "Documentation regression tests failed."
+    fi
+
+    pass "Documentation regression tests"
+}
+
 build_language() {
     local lang="$1"
     local output_dir="${BUILD_ROOT}/html/${lang}"
@@ -371,6 +394,8 @@ printf 'Repository: %s\n' "${REPO_ROOT}"
 printf 'Configuration: %s\n' "${RTD_CONFIG}"
 printf 'Requirements: %s\n' "${EFFECTIVE_REQUIREMENTS}"
 printf 'Git identifier: %s\n' "${git_identifier}"
+
+run_documentation_tests
 
 for lang in "${languages[@]}"; do
     build_language "${lang}"

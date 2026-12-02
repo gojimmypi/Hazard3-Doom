@@ -10,6 +10,8 @@ Hazard3 RISC-V processor and the ULX3S and ULX4M ECP5 FPGA families.
 
 :doc:`whats-new` - Recent documentation additions and updates.
 
+:doc:`glossary` - Definitions and terminology previews throughout the documentation.
+
 .. admonition:: The same Hazard3 CPU used in Raspberry Pi RP2350
    :class: important
 
@@ -146,6 +148,7 @@ Explore further
    :caption: Reference
 
    reference/index
+   glossary
    faq
    troubleshooting
    contributing

@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 116
 
-Total bytes: 982677
+Total bytes: 987093
 
 ## Verification
 
@@ -83,7 +83,7 @@ should be identified before a public release.
 | `install-oss-cad-suite.sh` | 8211 | `4d19a2992c4a23eee95f9c0dfa920de28770804497226b035b8db741d0b98698` | REVIEW | Shell script |
 | `install-riscv-toolchain.sh` | 7289 | `23aa7c22b9298fd52ad9db6c7697bf73adfb56aa1a7cefc71c7c3b4f36ea90ec` | REVIEW | Shell script |
 | `install-yosys.sh` | 8816 | `f7fd39609e7f597f7a2e13cd36b440719fb9204994b4798a4d84a8def6799aa5` | REVIEW | Shell script |
-| `inventory.sh` | 19307 | `bd170c7cb23e9c06fdb6936de4f021a597abf3de753823262eb8a62a506ba4b8` | Hazard3-Doom repository | Shell script |
+| `inventory.sh` | 22833 | `4e5d167bf30cac4875dfd9ebf6ff23b08866f267880a88acb62d4385815181e0` | Hazard3-Doom repository | Shell script |
 | `load-firmware-12f.sh` | 5005 | `cb8b0ec2524e760b63656af0cd894459ec5015b37f14d88f4eba4283da87cc66` | REVIEW | Shell script |
 | `load-firmware-direct-verify.py` | 6691 | `3092a9b9a8447ba83ea325863e1d6b8ac4583b7580aef24465de1934d0af48f5` | REVIEW | File |
 | `load-firmware.bat` | 3233 | `3a8f6a2cb06ae93ae85db245320b9834547d96dc33c3967fe4106e0d524e5de5` | REVIEW | File |
@@ -134,7 +134,7 @@ should be identified before a public release.
 | `test-fixtures/fpga-regression/test-scripts.sh` | 135 | `0f69241a5527b42134442e6c4376dbc1c382e78992f33d0c3ca788be85927568` | REVIEW | Shell script |
 | `test-fpga-regression.py` | 8243 | `0c587745bb71ade0d2897c85d30035f2e38fa1b91d7f23e9eb7bd213daa3f1d4` | REVIEW | File |
 | `test-fpga-regression.sh` | 16276 | `ff2bb6eddaa6a25d92bab1f7829516e87de487de2922c54d6387c93ab0a0eaf7` | REVIEW | Shell script |
-| `test-readthedocs.sh` | 11128 | `cb4c49cf3e3065fdc851d66c193b23966d615c10721cdb889e7ae4cdd0d70f4b` | REVIEW | Shell script |
+| `test-readthedocs.sh` | 12018 | `fb50beaca3fdb4f596da875c417d7c87d9ea25feca7f0ac8f8c5a640b9fa51b0` | REVIEW | Shell script |
 | `test-scripts.sh` | 29652 | `b98cceec6f679fb7b11e2784f2087c5e72f5cb37163a59c74eeb4d915371c50a` | REVIEW | Shell script |
 | `test-sweep-ecp5-clocks.py` | 20431 | `ba68ea2aac4f08cae1bb8c49e041d1149ef9272a9f96512a1c994a54132e0df9` | REVIEW | File |
 | `test-sweep-reporting.py` | 13978 | `3f1023f8130edd09dd1c593c5b79def48f05ce99e9e059034373d64398e79b30` | REVIEW | File |
