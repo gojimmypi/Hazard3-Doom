@@ -31,8 +31,9 @@ The loader applies persistent Listing background colors automatically during a
 fresh import. It uses the ranges from the existing digest verifier, not a
 second hash implementation. The colors describe original imported FileBytes,
 not subsequently patched memory. They are not authentication, authorization,
-or a guarantee of safe execution. Signature authenticity and boot authorization
-remain NOT CHECKED. No CLI behavior or memory permissions change.
+or a guarantee of safe execution. Even if optional signature verification
+succeeds or fails, colors describe only the digest result. Boot authorization
+remains NOT CHECKED. Memory permissions do not depend on these results.
 
 | Digest result | Listing coverage color | Meaning |
 | --- | --- | --- |
@@ -162,6 +163,7 @@ Require `PASS: wolfBoot unsupported digest has no coverage colors` and no
 `REPORT SCRIPT ERROR:` lines in the headless output. A zero launcher exit
 alone does not establish script success.
 
-The new Ghidra build, Windows and Linux headless checks, and GUI acceptance
-must pass before starting signature verification. No encrypted-image support,
-trusted-key selection or signature checks are part of this change.
+Coverage coloring passed Windows and Linux headless checks and native Windows
+GUI acceptance at commit `0a03ddc6e345273b6c9c55d007060419f73f513e`. The
+subsequent signature milestone leaves these colors unchanged; see
+[signature verification](signature-verification.md).

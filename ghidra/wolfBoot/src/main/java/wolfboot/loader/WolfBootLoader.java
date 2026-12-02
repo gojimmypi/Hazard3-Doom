@@ -26,6 +26,7 @@ package wolfboot.loader;
 
 import java.io.IOException;
 import java.math.BigInteger;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -45,9 +46,9 @@ import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.util.exception.CancelledException;
-import wolfboot.format.WolfBootDigestVerifier;
 import wolfboot.format.WolfBootImage;
 import wolfboot.format.WolfBootParser;
+import wolfboot.format.WolfBootSignatureVerifier;
 
 /** Ghidra 12.1.3 adapter. No board-specific defaults and no cryptographic trust claims. */
 public final class WolfBootLoader extends AbstractProgramWrapperLoader {
@@ -55,6 +56,7 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
     private static final String BASE = "Payload address (hex)";
     private static final String ENTRY = "Entry address (hex; optional)";
     private static final String EXEC = "Map raw payload as executable";
+    private static final String PUBLIC_KEY = "Trusted Ed25519 public key file (optional)";
     public static final String HEADER_BLOCK = "wolfboot_manifest";
     public static final String PAYLOAD_BLOCK = "wolfboot_payload";
 
@@ -99,6 +101,8 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             Loader.COMMAND_LINE_ARG_PREFIX + "-entryAddress"));
         options.add(new Option(EXEC, false, Boolean.class,
             Loader.COMMAND_LINE_ARG_PREFIX + "-executable"));
+        options.add(new Option(PUBLIC_KEY, "", String.class,
+            Loader.COMMAND_LINE_ARG_PREFIX + "-publicKey"));
         return options;
     }
 
@@ -109,7 +113,7 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             .orElseThrow(() -> new IllegalArgumentException("Missing option: " + name)).getValue();
     }
 
-    private record ImportConfig(WolfBootImage image, Address base, Address entry, boolean executable) { }
+    private record ImportConfig(WolfBootImage image, Address base, Address entry, boolean executable, Path publicKey) { }
 
     private static Address address(AddressSpace space, String text) {
         String digits = text.trim().replaceFirst("^0[xX]", "");
@@ -157,7 +161,9 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
         } catch (ghidra.program.model.address.AddressOverflowException e) {
             throw new IOException("Payload does not fit selected address space", e);
         }
-        return new ImportConfig(image, base, entry, executable);
+        String keyText = (String) value(options, PUBLIC_KEY);
+        Path publicKey = keyText.isBlank() ? null : Path.of(keyText);
+        return new ImportConfig(image, base, entry, executable, publicKey);
     }
 
     @Override
@@ -184,7 +190,7 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
         FileBytes file = MemoryBlockUtils.createFileBytes(program, settings.provider(), settings.monitor());
         try {
             // Verify the original bytes stored in the database, not mutable mapped memory.
-            var digest = WolfBootDigestVerifier.verify(new WolfBootParser.Source() {
+            var verification = WolfBootSignatureVerifier.verify(new WolfBootParser.Source() {
                 @Override public long length() { return file.getSize(); }
                 @Override public byte[] read(long offset, int length) throws IOException {
                     if (settings.monitor().isCancelled()) throw new IOException("Verification cancelled");
@@ -194,7 +200,9 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
                     }
                     return bytes;
                 }
-            }, image);
+            }, image, cfg.publicKey());
+            var digest = verification.digest();
+            var signature = verification.signature();
             settings.monitor().checkCancelled();
             // Use direct memory API: never silently fall back to a runtime overlay on conflict.
             if (program.getMemory().intersects(cfg.base(), cfg.base().addNoWrap(image.payloadSize() - 1))) {
@@ -208,7 +216,8 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             payload.setRead(true);
             payload.setWrite(false);
             payload.setExecute(cfg.executable());
-            payload.setComment("Original wolfBoot payload; authenticity NOT CHECKED");
+            payload.setComment("Original wolfBoot payload; " + signature.describe().split("\n", 2)[0] +
+                "; boot authorization NOT CHECKED");
             // OTHER is not a target execution address. Overlay preserves file-relative offsets.
             MemoryBlock header = program.getMemory().createInitializedBlock(HEADER_BLOCK,
                 AddressSpace.OTHER_SPACE.getAddress(0), file, 0, image.headerSize(), true);
@@ -217,14 +226,14 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             header.setExecute(false);
             header.setComment("wolfBoot manifest; file offsets, not runtime addresses");
             String coverage = WolfBootDigestCoverage.apply(program, header, payload, digest);
-            WolfBootMetadata.annotate(program, header.getStart(), image, digest, coverage, settings.monitor());
+            WolfBootMetadata.annotate(program, header.getStart(), image, digest, signature, coverage, settings.monitor());
             if (cfg.entry() != null) {
                 program.getSymbolTable().addExternalEntryPoint(cfg.entry());
             }
             for (String warning : image.warnings()) settings.log().appendMsg("wolfBoot: " + warning);
             settings.log().appendMsg("wolfBoot: header " + image.headerSize() + " bytes; payload " +
                 image.payloadSize() + " bytes.");
-            settings.log().appendMsg(digest.describe() + "\nAuthenticity: NOT CHECKED\nBoot authorization: NOT CHECKED");
+            settings.log().appendMsg(digest.describe() + "\n" + signature.describe() + "\nBoot authorization: NOT CHECKED");
             settings.log().appendMsg(coverage);
             if (image.inferredHeader()) settings.log().appendMsg(
                 "Header size inferred under standalone-file assumption; confirm with signer configuration.");

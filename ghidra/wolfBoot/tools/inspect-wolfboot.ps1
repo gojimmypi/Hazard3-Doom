@@ -34,9 +34,10 @@ Examples:
   .\tools\inspect-wolfboot.ps1 sample_v1_signed.bin
   .\tools\inspect-wolfboot.ps1 sample_v1_signed.bin --header-size 256
   .\tools\inspect-wolfboot.ps1 sample_v1_signed.bin --header-size 256 --extract sample.bin
+  .\tools\inspect-wolfboot.ps1 sample_v1_signed.bin --header-size 256 --verify-signature public.bin
 
 Additional arguments are passed directly to WolfBootInspect.
-Relative image and extraction paths are resolved from the caller's directory.
+Relative image, public key and extraction paths are resolved from the caller's directory.
 If the parser has not been built, tools/test-parser.ps1 is run first.
 '@
 }

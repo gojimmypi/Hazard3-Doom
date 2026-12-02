@@ -41,7 +41,9 @@ public class CheckWolfBootArchitecture extends GhidraScript {
 
     @Override public void run() throws Exception {
         String[] args = getScriptArgs();
-        require(args.length == 5, "Expected fixture, language, base, payload hex, first instruction length");
+        require(args.length == 5 || args.length == 7,
+            "Expected fixture, language, base, payload hex, first instruction length, optional authenticity and fingerprint");
+        boolean signatureTest = args.length == 7;
         byte[] fixture = Files.readAllBytes(Path.of(args[0]));
         String language = args[1];
         long base = Long.decode(args[2]);
@@ -79,11 +81,23 @@ public class CheckWolfBootArchitecture extends GhidraScript {
             "Little-endian version annotation mismatch");
         String plate = listing.getComment(CommentType.PLATE, start);
         boolean genuine = !Path.of(args[0]).getFileName().toString().endsWith("-synthetic.bin");
-        require(plate != null && plate.contains(genuine ? "Integrity: MATCH (SHA-256)" :
-            "Integrity: MISMATCH (SHA-256)") && plate.contains("Authenticity: NOT CHECKED") &&
+        boolean digestMatch = genuine && (!signatureTest || !args[5].equals("INTEGRITY_FAILED"));
+        String authenticity = signatureTest ? args[5] + " (Ed25519/SHA-256)" : "NOT CHECKED";
+        require(plate != null && plate.contains(digestMatch ? "Integrity: MATCH (SHA-256)" :
+            "Integrity: MISMATCH (SHA-256)") && plate.contains("Authenticity: " + authenticity) &&
             plate.contains("Boot authorization: NOT CHECKED"), "Unexpected verification status");
+        if (signatureTest) {
+            require(plate.contains("Digest range: [0x0, 0x54)") &&
+                plate.contains("Digest range: [0x100, 0x108)"), "Unexpected signature test digest ranges");
+            if (args[6].equals("none")) {
+                require(!plate.contains("Supplied public key SHA-256:"), "Unexpected key fingerprint");
+            } else {
+                require(plate.contains("Supplied public key SHA-256: " + args[6]), "Wrong public key fingerprint");
+            }
+            require(payload.getComment().contains("Authenticity: " + authenticity), "Payload authenticity annotation mismatch");
+        }
 
-        if (language.equals("RISCV:LE:32:default")) {
+        if (!signatureTest && language.equals("RISCV:LE:32:default")) {
             require(plate.contains("Digest range: [0x0, 0x54)") &&
                 plate.contains("Digest range: [0x100, 0x108)") &&
                 plate.contains("Computed digest: 7f3c2815ea798425e90261d97a2a6761618271a8998e2f4239922728cc5ea3ae"),
@@ -93,7 +107,7 @@ public class CheckWolfBootArchitecture extends GhidraScript {
         // Check the persistent Listing range map, not transient GUI selection state.
         // Both the fixed and optional genuine fixtures use the pinned signer layout.
         int digestOffset = genuine ? 0x54 : 0x22;
-        int rgb = genuine ? 0xffc9d8f5 : 0xfff5d7a3;
+        int rgb = digestMatch ? 0xffc9d8f5 : 0xfff5d7a3;
         var colors = currentProgram.getIntRangeMap(PropertyBasedBackgroundColorModel.COLOR_PROPERTY_NAME);
         require(colors != null, "Missing digest coverage colors");
         var covered = colors.getAddressSet(rgb);
@@ -104,7 +118,7 @@ public class CheckWolfBootArchitecture extends GhidraScript {
             "Digest coverage address set mismatch");
         require(colors.getValue(start.addNoWrap(digestOffset)) == null &&
             colors.getValue(manifest.getEnd()) == null &&
-            plate.contains(genuine ? "Digest coverage colors: blue (MATCH)" :
+            plate.contains(digestMatch ? "Digest coverage colors: blue (MATCH)" :
                 "Digest coverage colors: amber (MISMATCH)"), "Unexpected excluded bytes or coverage legend");
 
         // Decode the two instructions without relying on automatic analysis.
@@ -115,6 +129,7 @@ public class CheckWolfBootArchitecture extends GhidraScript {
         require(first != null && first.getLength() == firstLength && second != null &&
             second.getLength() == expected.length - firstLength, "Unexpected instruction boundaries");
         require(Arrays.asList(second.getFlows()).contains(secondAddress), "Expected self-branch");
+        if (signatureTest) println("PASS: wolfBoot signature import " + args[5]);
         println("PASS: wolfBoot architecture import " + language);
     }
 }

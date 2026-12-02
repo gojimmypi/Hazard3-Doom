@@ -14,9 +14,10 @@ Examples:
   inspect-wolfboot.sh sample_v1_signed.bin
   inspect-wolfboot.sh sample_v1_signed.bin --header-size 256
   inspect-wolfboot.sh sample_v1_signed.bin --header-size 256 --extract sample.bin
+  inspect-wolfboot.sh sample_v1_signed.bin --header-size 256 --verify-signature public.bin
 
 Additional arguments are passed directly to WolfBootInspect.
-Relative image and extraction paths are resolved from the caller's directory.
+Relative image, public key and extraction paths are resolved from the caller's directory.
 If the parser has not been built, tools/test-parser.sh is run first.
 USAGE
 }

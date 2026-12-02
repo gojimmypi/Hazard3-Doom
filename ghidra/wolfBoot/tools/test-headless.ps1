@@ -122,22 +122,37 @@ try {
 
     function Invoke-ArchitectureImport {
         param([string]$Name, [string]$Fixture, [string]$Language,
-              [string]$Compiler, [string]$Base, [string]$Payload, [string]$FirstLength)
+              [string]$Compiler, [string]$Base, [string]$Payload, [string]$FirstLength,
+              [string]$PublicKey, [string]$Authenticity, [string]$Fingerprint)
         if (-not (Test-Path -LiteralPath $Fixture -PathType Leaf)) {
             throw "Missing fixture: $Fixture"
         }
         $archLog = Join-Path $run "$Name.log"
+        $loaderOptions = @()
+        $scriptOptions = @()
+        if ($PublicKey) {
+            $loaderOptions = @('-loader-publicKey', $PublicKey)
+            $scriptOptions = @($Authenticity, $Fingerprint)
+        }
         $arguments = @(
             $run, "wolfboot-$Name", '-import', $Fixture,
             '-loader', 'WolfBootLoader', '-processor', $Language, '-cspec', $Compiler,
             '-loader-headerSize', '256', '-loader-payloadAddress', $Base,
-            '-loader-entryAddress', $Base, '-loader-executable', 'true',
+            '-loader-entryAddress', $Base, '-loader-executable', 'true'
+        ) + $loaderOptions + @(
             '-noanalysis', '-deleteProject', '-postScript', 'CheckWolfBootArchitecture.java',
             $Fixture, $Language, $Base, $Payload, $FirstLength
-        )
+        ) + $scriptOptions
         $passPattern = 'CheckWolfBootArchitecture\.java> PASS: wolfBoot architecture import ' + [regex]::Escape($Language) + '(\s+\(GhidraScript\))?\s*$'
+        if ($PublicKey) {
+            $passPattern = 'CheckWolfBootArchitecture\.java> PASS: wolfBoot signature import ' + [regex]::Escape($Authenticity) + '(\s+\(GhidraScript\))?\s*$'
+        }
         Invoke-HeadlessCheck -Name $Name -HeadlessArguments $arguments -Log $archLog -PassPattern $passPattern
-        Write-Host "PASS: wolfBoot architecture import $Language"
+        if ($PublicKey) {
+            Write-Host "PASS: wolfBoot signature import $Authenticity"
+        } else {
+            Write-Host "PASS: wolfBoot architecture import $Language"
+        }
     }
 
     function Get-ArchitectureFixture([string]$Name) {
@@ -156,6 +171,21 @@ try {
     Invoke-ArchitectureImport 'powerpc-be' (Get-ArchitectureFixture 'powerpc-be') `
         'PowerPC:BE:32:default' 'default' '0x10000' '6000000048000000' '4'
     Write-Host 'PASS: all wolfBoot architecture import regressions'
+
+    $signatureImage = Join-Path $root 'src/test/fixtures/ed25519-openssl-signed.bin'
+    $publicKey = Join-Path $root 'src/test/fixtures/ed25519-test-public.bin'
+    $keyHash = 'f090a40cb2fe1937d1d9e7d479d9520a39937c5a0098abef04f858dd7fe67d0e'
+    $wrongHash = '21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9'
+    Invoke-ArchitectureImport 'ed25519-verified' $signatureImage `
+        'RISCV:LE:32:default' 'gcc' '0x10000' '130000006f000000' '4' $publicKey 'VERIFIED' $keyHash
+    Invoke-ArchitectureImport 'ed25519-wrong-key' $signatureImage `
+        'RISCV:LE:32:default' 'gcc' '0x10000' '130000006f000000' '4' `
+        (Join-Path $run 'ed25519-wrong-public.bin') 'KEY_MISMATCH' $wrongHash
+    Invoke-ArchitectureImport 'ed25519-corrupt-signature' (Join-Path $run 'ed25519-corrupt-signature.bin') `
+        'RISCV:LE:32:default' 'gcc' '0x10000' '130000006f000000' '4' $publicKey 'INVALID_SIGNATURE' $keyHash
+    Invoke-ArchitectureImport 'ed25519-tampered-payload' (Join-Path $run 'ed25519-tampered-payload.bin') `
+        'RISCV:LE:32:default' 'gcc' '0x10000' '130010006f000000' '4' $publicKey 'INTEGRITY_FAILED' 'none'
+    Write-Host 'PASS: all wolfBoot signature import regressions'
     Write-Host "Logs: $run"
 } finally {
     Pop-Location

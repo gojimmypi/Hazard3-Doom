@@ -28,7 +28,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 ## Layers
 
 - `wolfboot.format`: bounded little-endian format parser, tag registry, immutable
-  image model and independent streaming digest verifier. Does not depend on Ghidra.
+  image model, independent streaming digest verifier and Ed25519 signature
+  verifier. Does not depend on Ghidra.
 - `wolfboot.io`: random-access file adapter for the independent parser.
 - `wolfboot.cli`: standalone inspector and streaming extraction of the original
   payload; no duplicate parser implementation.
@@ -71,7 +72,11 @@ version is 0.1.0-dev, independent of Ghidra's extension compatibility version.
 
 Structure, digest integrity, signature validity, trusted key selection and target
 authorization are separate properties. Digest consistency uses Java MessageDigest;
-signature verification is deferred. Future verification should reuse existing
-cryptographic APIs and compare with wolfBoot library-mode tests. Never infer trust
-from embedded key digests. Never include private signing keys or persist symmetric
-keys. For future decryption, document plaintext persistence in Ghidra projects.
+signature verification uses Java KeyFactory and Signature with a user-supplied
+Ed25519 public key. The shared signature verifier invokes the digest verifier
+first and checks the raw public-key fingerprint before verifying the binary
+digest. Only result metadata and the fingerprint are persisted; no trust store
+is inferred from embedded key digests. Other algorithms and wolfBoot
+library-mode comparison remain future work. Never include private signing keys
+or persist symmetric keys. For future decryption, document plaintext persistence
+in Ghidra projects.

@@ -102,10 +102,12 @@ file. Prefer the explicitly configured header size when known.
 Malformed images can be rejected by the parser before verification. Completed
 hash results include algorithm, stored and computed digest, and two half-open
 file-offset ranges. No range is described as authenticated. Anyone can replace
-both a payload and its digest. Signature authenticity and boot authorization
-are always NOT CHECKED. No signature validation, encryption or new executable
-mapping policy is implemented. See [digest coverage](digest-coverage.md) for
-import-time Listing colors based on these exact ranges.
+both a payload and its digest. Digest verification alone does not check
+signature authenticity or boot authorization. Optional Ed25519 verification
+uses the same digest calculation (see [signature verification](signature-verification.md)).
+No encryption or new executable mapping policy is implemented. See
+[digest coverage](digest-coverage.md) for import-time Listing colors based on
+these exact ranges.
 
 ## CLI and Ghidra behavior
 
@@ -119,7 +121,8 @@ always requires an explicit header size and a new output path.
 
 The Ghidra loader checks the original FileBytes stored at import, using the
 same verifier. Manifest plate comments and import logs contain the digest
-result, range data and the two separate NOT CHECKED trust statuses. This is
+result and range data, with authenticity NOT CHECKED unless an explicit key
+is selected. Boot authorization is always NOT CHECKED. This is
 an import-time result, not a live check of subsequently patched memory. The
 result does not change the existing data/executable mapping policy. The loader
 checks cancellation between reads. Malformed input remains subject to normal
@@ -163,5 +166,5 @@ smoke test must also report MISMATCH in its manifest metadata.
 
 Digest verification acceptance passed on Windows and Linux at commit
 `a9c3119c2b8e081a221540e3fe9125b7946abe81`, including native Windows GUI
-import and persistent manifest annotations. Coverage coloring requires its own
-acceptance before proceeding to signature verification or encryption.
+import and persistent manifest annotations. Coverage coloring subsequently
+passed at commit `0a03ddc6e345273b6c9c55d007060419f73f513e`.

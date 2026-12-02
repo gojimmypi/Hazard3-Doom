@@ -32,8 +32,16 @@ reporting channel exist. Do not publish secrets or sensitive firmware in issues.
 This extension is an inspection tool, not a boot authorization or secure boot
 implementation. SHA-256 digest verification checks consistency with an untrusted
 embedded value, not authenticity. Anyone able to change an image can replace
-both the covered bytes and the stored digest. Signature authenticity and boot
-authorization remain NOT CHECKED, including for genuine signed fixtures. Digest
-results do not change executable mapping permissions. Listing background colors
-record original import-time hash coverage and result only; they do not establish
-trust or verify subsequent memory edits. Treat imported code as untrusted. See docs/digest-verification.md for scope and limitations.
+both the covered bytes and the stored digest. Ed25519/SHA-256 signature
+verification requires an explicitly supplied public key from a trusted source.
+VERIFIED establishes a valid signature for the checked digest against that key;
+it does not establish the key's provenance, device authorization, rollback
+policy, or safety of the code. Never select a key merely because an untrusted
+image advertises its digest. No key is selected by default. Never supply a
+private key; a raw 32-byte private seed cannot be distinguished by length alone.
+Boot authorization remains NOT CHECKED. Verification results do not change
+executable mapping permissions. Listing background colors describe digest
+coverage only, not signature validity. Import results refer to original file
+bytes, not subsequent memory edits. Keep input and key files stable during
+verification. Treat imported code as untrusted. See docs/digest-verification.md
+and docs/signature-verification.md for scope and limitations.

@@ -148,6 +148,8 @@ printf 'PASS: headless wolfBoot import regression\n'
 
 check_architecture() {
     local name=$1 fixture=$2 language=$3 compiler=$4 base=$5 payload=$6 first_length=$7
+    shift 7
+    local -a loader_options=() script_options=()
     local arch_log="$run_dir/$name.log"
     if [[ ! -f "$fixture" ]]; then
         echo "Missing fixture: $fixture" >&2
@@ -155,14 +157,26 @@ check_architecture() {
     fi
     # The fixed language IDs contain no regex metacharacters.
     local pass_pattern="CheckWolfBootArchitecture\.java> PASS: wolfBoot architecture import $language([[:space:]]+\(GhidraScript\))?[[:space:]]*$"
+    if (( $# == 3 )); then
+        loader_options=(-loader-publicKey "$1")
+        script_options=("$2" "$3")
+        pass_pattern="CheckWolfBootArchitecture\\.java> PASS: wolfBoot signature import $2([[:space:]]+\\(GhidraScript\\))?[[:space:]]*$"
+    elif (( $# != 0 )); then
+        echo 'Invalid signature regression arguments' >&2
+        return 1
+    fi
     run_headless "$name" "$arch_log" "$pass_pattern" \
         "$run_dir" "wolfboot-$name" \
         -import "$fixture" -loader WolfBootLoader -processor "$language" -cspec "$compiler" \
         -loader-headerSize 256 -loader-payloadAddress "$base" \
         -loader-entryAddress "$base" -loader-executable true \
-        -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java \
-        "$fixture" "$language" "$base" "$payload" "$first_length"
-    printf 'PASS: wolfBoot architecture import %s\n' "$language"
+        "${loader_options[@]}" -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java \
+        "$fixture" "$language" "$base" "$payload" "$first_length" "${script_options[@]}"
+    if (( $# == 3 )); then
+        printf 'PASS: wolfBoot signature import %s\n' "$2"
+    else
+        printf 'PASS: wolfBoot architecture import %s\n' "$language"
+    fi
 }
 
 architecture_fixture() {
@@ -181,4 +195,18 @@ check_architecture x86-64 "$(architecture_fixture x86-64)" \
     x86:LE:64:default gcc 0x100010000 90ebfe 1
 check_architecture powerpc-be "$(architecture_fixture powerpc-be)" \
     PowerPC:BE:32:default default 0x10000 6000000048000000 4
-printf 'PASS: all wolfBoot architecture import regressions\nLogs: %s\n' "$run_dir"
+printf 'PASS: all wolfBoot architecture import regressions\n'
+
+signature_image="$root/src/test/fixtures/ed25519-openssl-signed.bin"
+public_key="$root/src/test/fixtures/ed25519-test-public.bin"
+key_hash=f090a40cb2fe1937d1d9e7d479d9520a39937c5a0098abef04f858dd7fe67d0e
+wrong_hash=21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9
+check_architecture ed25519-verified "$signature_image" \
+    RISCV:LE:32:default gcc 0x10000 130000006f000000 4 "$public_key" VERIFIED "$key_hash"
+check_architecture ed25519-wrong-key "$signature_image" \
+    RISCV:LE:32:default gcc 0x10000 130000006f000000 4 "$run_dir/ed25519-wrong-public.bin" KEY_MISMATCH "$wrong_hash"
+check_architecture ed25519-corrupt-signature "$run_dir/ed25519-corrupt-signature.bin" \
+    RISCV:LE:32:default gcc 0x10000 130000006f000000 4 "$public_key" INVALID_SIGNATURE "$key_hash"
+check_architecture ed25519-tampered-payload "$run_dir/ed25519-tampered-payload.bin" \
+    RISCV:LE:32:default gcc 0x10000 130010006f000000 4 "$public_key" INTEGRITY_FAILED none
+printf 'PASS: all wolfBoot signature import regressions\nLogs: %s\n' "$run_dir"

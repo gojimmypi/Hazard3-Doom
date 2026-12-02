@@ -35,8 +35,11 @@ includes a complete synthetic-image import exercise.
 **Development status:** targeting Ghidra 12.1.3 and wolfBoot v2.10.0.
 SHA-256 digest verification passed Windows and Linux standalone and Ghidra
 regressions, including four processor architectures and a genuine signed fixture.
-Digest coverage colors are implemented; updated Ghidra acceptance is pending.
-This is not a release or a firmware authenticity verifier.
+Digest coverage passed native Windows GUI/headless and Linux CI at commit
+`0a03ddc6e345273b6c9c55d007060419f73f513e`. Ed25519/SHA-256 signature
+verification with an explicitly supplied public key is implemented; upstream
+fixture and Ghidra acceptance are pending. This is not a release or boot
+authorization tool.
 
 ## Features
 
@@ -49,11 +52,13 @@ This is not a release or a firmware authenticity verifier.
 - Verify SHA-256 digest consistency for ordinary standalone plaintext images.
 - Color digest-covered original bytes in the Listing; blue for MATCH, amber
   for MISMATCH, and no coverage colors for unsupported or failed calculations.
+- Optionally verify Ed25519 signatures against a user-selected public key,
+  including the embedded public-key digest. Boot authorization is not checked.
 
 No board, target toolchain, native library, or wolfBoot runtime is required for
 ordinary inspection. The initial loader supports byte-addressed target spaces.
 Encrypted images, full partition dumps, reconstruction of delta/compressed images,
-embedded executable loaders and signature verification are deferred.
+embedded executable loaders and other signature algorithms are deferred.
 
 ## Build and install
 
@@ -154,6 +159,9 @@ The rebuild helper does not establish GUI or headless import success by itself.
    `0x` hexadecimal) and payload address (hexadecimal). Select **Map raw payload
    as executable** only if the payload is a raw executable binary. Optionally
    enter its entry address (hexadecimal, in the selected instruction mode).
+   Optionally enter the absolute path of a trusted Ed25519 public key file in
+   **Trusted Ed25519 public key file (optional)**. Leave blank for digest-only
+   inspection. See [signature verification](docs/signature-verification.md).
 5. Finish import. Open the program and examine the Memory Map. The
    `wolfboot_manifest` block is a non-executable overlay; `wolfboot_payload`
    begins at the selected payload address. Manifest fields have decoded comments.
@@ -236,10 +244,15 @@ Windows PowerShell:
 ```
 
 With `--verify-digest`, only a digest match permits extraction, and any other
-verification result exits with status 1. Without this flag, inspection and
-extraction retain their previous behavior. Ghidra checks the digest at import
-and reports the result without changing mapping permissions. A match is not
-signature authenticity or boot authorization; both remain `NOT CHECKED`.
+verification result exits with status 1. Without either verification option,
+inspection and extraction retain their previous behavior. Ghidra checks the
+digest at import and reports the result without changing mapping permissions.
+A digest match alone is not signature authenticity or boot authorization.
+Use `--verify-signature PUBLIC_KEY` to request signature verification, which
+also checks the digest and requires a successful signature before extraction.
+See [signature verification](docs/signature-verification.md) for public-key
+formats, result semantics, examples, and acceptance instructions. Boot
+authorization always remains `NOT CHECKED`.
 See [digest verification](docs/digest-verification.md) for coverage, supported
 scope, limitations, and the milestone acceptance procedure.
 

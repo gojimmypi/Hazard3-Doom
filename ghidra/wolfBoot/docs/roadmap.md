@@ -34,16 +34,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 3. Genuine Ed25519/SHA-256 signed RISC-V firmware generated with pinned
    wolfBoot v2.10.0 keytools: parser, extraction and native Windows Ghidra
    import passed. Expand upstream-generated fixtures for other algorithms,
-   large headers, custom TLVs and special image types. Signature verification
-   remains a later milestone.
+   large headers, custom TLVs and special image types. See item 6 for signature
+   verification.
 4. Publish v0.1.0 only after the above acceptance tests pass.
 5. Implement SHA-256 digest consistency checking using existing Java APIs
    (validated on Windows and Linux at commit
    `a9c3119c2b8e081a221540e3fe9125b7946abe81`). Digest ranges are not
-   authenticated ranges. Add digest coverage coloring (implemented; updated
-   Ghidra acceptance pending). Additional hash algorithms remain deferred.
-6. Evaluate signature verification adapters for conventional and post-quantum
-   algorithms, trusted key selection, and upstream library-mode comparison.
+   authenticated ranges. Digest coverage coloring passed Windows GUI/headless
+   and Linux CI at commit `0a03ddc6e345273b6c9c55d007060419f73f513e`.
+   Additional hash algorithms remain deferred.
+6. Implement Ed25519/SHA-256 signature verification with an explicit trusted
+   public-key input, shared CLI/loader verification and negative regression
+   cases. Standalone tests pass with an independent OpenSSL vector; genuine
+   upstream fixture signature verification and Ghidra acceptance are pending.
+   Other conventional and post-quantum algorithms and upstream library-mode
+   comparison remain future work.
 7. Add explicit encrypted-image import; verify key, counter and padding semantics.
 8. Extend to flash dumps, partition trailers, nested formats, delta reconstruction,
    compression and optional board profiles. Keep all board examples independent.

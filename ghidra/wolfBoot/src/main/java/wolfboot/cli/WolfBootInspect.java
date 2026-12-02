@@ -33,6 +33,7 @@ import java.nio.file.StandardOpenOption;
 import wolfboot.format.WolfBootDigestVerifier;
 import wolfboot.format.WolfBootImage;
 import wolfboot.format.WolfBootParser;
+import wolfboot.format.WolfBootSignatureVerifier;
 import wolfboot.io.FileSource;
 
 /** Small standalone inspector; no Ghidra runtime or third-party dependencies. */
@@ -48,10 +49,11 @@ public final class WolfBootInspect {
     }
     private static void run(String[] args) throws IOException {
         if (args.length == 0) {
-            throw new IllegalArgumentException("Usage: WolfBootInspect IMAGE [--header-size BYTES] [--extract NEW_FILE] [--verify-digest]");
+            throw new IllegalArgumentException("Usage: WolfBootInspect IMAGE [--header-size BYTES] [--extract NEW_FILE] [--verify-digest] [--verify-signature PUBLIC_KEY]");
         }
         int header = 0;
         Path out = null;
+        Path key = null;
         boolean verify = false;
         for (int i = 1; i < args.length; i++) {
             String option = args[i];
@@ -66,6 +68,10 @@ public final class WolfBootInspect {
                     if (header != 0) throw new IllegalArgumentException("Duplicate header size");
                     header = Integer.decode(args[++i]);
                     if (header <= 0) throw new IllegalArgumentException("Header size must be positive");
+                }
+                case "--verify-signature" -> {
+                    if (key != null) throw new IllegalArgumentException("Duplicate public key");
+                    key = Path.of(args[++i]);
                 }
                 case "--extract" -> {
                     if (out != null) throw new IllegalArgumentException("Duplicate output path");
@@ -83,9 +89,14 @@ public final class WolfBootInspect {
                     field.name(), field.length(), field.description());
             }
             for (String warning : image.warnings()) System.out.println("WARNING: " + warning);
-            var result = verify ? WolfBootDigestVerifier.verify(source, image) : null;
+            var verification = verify || key != null ? WolfBootSignatureVerifier.verify(source, image, key) : null;
+            var result = verification == null ? null : verification.digest();
+            var signature = verification == null ? WolfBootSignatureVerifier.notChecked() : verification.signature();
             System.out.println(result == null ? "Integrity: NOT CHECKED" : result.describe());
-            System.out.println("Authenticity: NOT CHECKED\nBoot authorization: NOT CHECKED");
+            System.out.println(signature.describe() + "\nBoot authorization: NOT CHECKED");
+            if (key != null && signature.status() != WolfBootSignatureVerifier.Status.VERIFIED) {
+                throw new IOException("Requested signature verification did not succeed; extraction not attempted");
+            }
             if (result != null && result.status() != WolfBootDigestVerifier.Status.MATCH) {
                 throw new IOException("Requested digest verification did not match; extraction not attempted");
             }

@@ -56,4 +56,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 - Add persistent Listing background colors for completed digest input ranges,
   with distinct MATCH/MISMATCH colors, no coloring for unsupported or failed
   calculations, a manifest legend and exact-range headless regression checks.
-  Updated Ghidra acceptance remains pending.
+  Windows GUI/headless and Linux CI passed at commit
+  0a03ddc6e345273b6c9c55d007060419f73f513e.
+- Add shared Ed25519/SHA-256 signature verification with explicit external
+  public-key selection, raw-key hint matching, CLI and Ghidra metadata, and
+  independent OpenSSL signed fixture plus positive and negative tests. Boot
+  authorization and digest coverage coloring semantics are unchanged.
+  Standalone Java tests passed; genuine upstream fixture signature and
+  Ghidra acceptance remain pending.

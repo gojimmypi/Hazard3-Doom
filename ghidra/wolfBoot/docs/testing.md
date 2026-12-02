@@ -32,7 +32,8 @@ The dependency-free parser regression harness covers different header sizes,
 unsigned and signed metadata, SHA variants, unknown and duplicate TLVs, alignment,
 end markers, truncation, bad magic, oversized fields and deterministic mutations.
 Synthetic digests and signatures are placeholders and are not cryptographically
-valid. This is not a cryptographic test suite.
+valid. Separate digest and signature regression cases use fixed signed
+fixtures; see the verification documents for their coverage.
 
 Run the following commands from the extension directory, `ghidra/wolfBoot`,
 not the Hazard3-Doom repository root. Use `bash tools/test-parser.sh` in
@@ -173,7 +174,8 @@ same working tree because they share generated build output.
 
 The test requires a successful launcher exit and the script's PASS message.
 A missing PASS message or a reported script error fails the test, even when
-Ghidra returns exit status zero. No signature verification is performed.
+Ghidra returns exit status zero. Default imports have no public key selected.
+The same wrappers also exercise explicitly keyed signature verification.
 
 In GitHub Actions, the extension job extracts the freshly built installation
 ZIP into the temporary Ghidra distribution's `Ghidra/Extensions` directory
@@ -227,12 +229,17 @@ above 4 GiB. The PowerPC case checks a little-endian header with big-endian code
 All fixtures have a 256-byte manifest. The import checks now require a SHA-256
 MATCH for the genuine images and MISMATCH for the synthetic placeholders. The
 fixed RISC-V fixture also checks the known digest and exact ranges. Signature
-authenticity and boot authorization remain NOT CHECKED for all fixtures.
+authenticity and boot authorization remain NOT CHECKED for these default imports.
 The updated scripts also check the complete persistent Listing color address
 set against independent fixture offsets, including the uncolored digest TLV,
 excluded header tail, and the payload above 4 GiB.
-Each case produces a separate log. Successful runs end with
-`PASS: all wolfBoot architecture import regressions`.
+Each case produces a separate log. Successful runs report
+`PASS: all wolfBoot architecture import regressions`. The wrappers then
+run four additional Ed25519 signature import regressions (VERIFIED,
+KEY_MISMATCH, INVALID_SIGNATURE, INTEGRITY_FAILED). They check trust statuses,
+key fingerprint, the unchanged digest coverage colors and payload mapping.
+Require `PASS: all wolfBoot signature import regressions` as well. See
+[signature verification](signature-verification.md).
 
 ### Optional genuine signed fixtures for the additional architectures
 

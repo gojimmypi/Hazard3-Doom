@@ -262,6 +262,158 @@ public final class WolfBootParserTest {
         }
     }
 
+    private static final String SIGNATURE_FIXTURE_HASH =
+        "db956f0341c9dae5ca1f56d31ce5fed3d202b72aecb3dc65d6de8ccadc154905";
+    private static final String SIGNATURE_KEY_HASH =
+        "f090a40cb2fe1937d1d9e7d479d9520a39937c5a0098abef04f858dd7fe67d0e";
+    // RFC 8032 section 7.1 test 1 public key, not its private seed.
+    private static final byte[] WRONG_PUBLIC_KEY = HexFormat.of().parseHex(
+        "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
+
+    private static WolfBootSignatureVerifier.Verification signature(byte[] bytes, int header, Path key)
+            throws IOException {
+        return WolfBootSignatureVerifier.verify(source(bytes), parse(bytes, header), key);
+    }
+
+    private static void refreshDigest(byte[] bytes) throws Exception {
+        var hash = MessageDigest.getInstance("SHA-256");
+        hash.update(bytes, 0, 0x54);
+        hash.update(bytes, 256, bytes.length - 256);
+        System.arraycopy(hash.digest(), 0, bytes, 0x58, 32);
+    }
+
+    private static byte[] corruptedSignature(byte[] bytes) {
+        byte[] changed = bytes.clone(); changed[0x80] ^= 1;
+        return changed;
+    }
+
+    private static byte[] changedPayload(byte[] bytes) {
+        byte[] changed = bytes.clone(); changed[0x102] ^= 0x10;
+        return changed;
+    }
+
+    private static void testSignatureVerification(String[] args) throws Exception {
+        var verified = WolfBootSignatureVerifier.Status.VERIFIED;
+        var wrongKey = WolfBootSignatureVerifier.Status.KEY_MISMATCH;
+        var invalid = WolfBootSignatureVerifier.Status.INVALID_SIGNATURE;
+        var integrityFailed = WolfBootSignatureVerifier.Status.INTEGRITY_FAILED;
+        var unsupported = WolfBootSignatureVerifier.Status.UNSUPPORTED;
+        var error = WolfBootSignatureVerifier.Status.ERROR;
+        var notChecked = WolfBootSignatureVerifier.Status.NOT_CHECKED;
+        Path fixtures = Path.of("src/test/fixtures");
+        Path key = fixtures.resolve("ed25519-test-public.bin");
+        Path spki = fixtures.resolve("ed25519-test-public-spki.bin");
+        Path input = fixtures.resolve("ed25519-openssl-signed.bin");
+        byte[] bytes = Files.readAllBytes(input);
+        var hash = MessageDigest.getInstance("SHA-256");
+        check(HexFormat.of().formatHex(hash.digest(bytes)).equals(SIGNATURE_FIXTURE_HASH), "signature fixture hash");
+        check(HexFormat.of().formatHex(hash.digest(Files.readAllBytes(key))).equals(SIGNATURE_KEY_HASH), "public fixture hash");
+        var positive = signature(bytes, 256, key);
+        check(positive.signature().status() == verified && positive.signature().keyDigest().equals(SIGNATURE_KEY_HASH) &&
+            positive.digest().status() == WolfBootDigestVerifier.Status.MATCH, "independent Ed25519 signature");
+        check(positive.equals(signature(bytes, 0, key)), "inferred signature verification");
+        check(positive.equals(signature(bytes, 256, spki)), "SPKI and raw key agree");
+        check(signature(bytes, 256, null).signature().status() == notChecked, "no implicit key selection");
+        byte[] genuine = Files.readAllBytes(fixtures.resolve("riscv32-signed.bin"));
+        check(signature(genuine, 256, null).signature().status() == notChecked, "upstream fixture has no supplied key");
+        check(signature(genuine, 256, key).signature().status() == wrongKey, "upstream fixture rejects unrelated key");
+        var badSignature = signature(corruptedSignature(bytes), 256, key);
+        check(badSignature.digest().status() == WolfBootDigestVerifier.Status.MATCH &&
+            badSignature.signature().status() == invalid, "signature-only mutation preserves digest match");
+        byte[] tampered = changedPayload(bytes);
+        check(signature(tampered, 256, key).signature().status() == integrityFailed, "payload tampering stops signature check");
+        refreshDigest(tampered);
+        var rehashed = signature(tampered, 256, key);
+        check(rehashed.digest().status() == WolfBootDigestVerifier.Status.MATCH &&
+            rehashed.signature().status() == invalid, "recomputed attacker digest is not authentic");
+        byte[] changed = bytes.clone(); changed[12] ^= 1;
+        check(signature(changed, 256, key).signature().status() == integrityFailed, "covered header mutation");
+        refreshDigest(changed);
+        check(signature(changed, 256, key).signature().status() == invalid, "rehashed header mutation");
+        changed = bytes.clone(); changed[0x30] ^= 1; refreshDigest(changed);
+        check(signature(changed, 256, key).signature().status() == wrongKey, "rehashed key hint mutation");
+        changed = bytes.clone(); changed[0x58] ^= 1;
+        check(signature(changed, 256, key).signature().status() == integrityFailed, "stored digest mutation");
+        changed = bytes.clone(); Arrays.fill(changed, 0xa0, 0xc0, (byte) 0xff);
+        check(signature(changed, 256, key).signature().status() == invalid, "noncanonical signature scalar");
+        changed = bytes.clone(); put16(changed, 0xc0, 0);
+        check(signature(changed, 256, key).signature().status() == verified, "excluded end marker is not authenticated");
+        changed = bytes.clone(); put16(changed, 0x24, 0x0201); refreshDigest(changed);
+        check(signature(changed, 256, key).signature().status() == unsupported, "different authentication algorithm");
+        check(signature(new Fixture(256).standard(0x0101, 0x14, 64).bytes, 256, key).signature().status() == unsupported,
+            "unvalidated digest algorithm");
+        check(signature(new Fixture(256).standard(0x0101, 3, 64).field(0x20, new byte[64]).bytes, 256, key)
+            .signature().status() == unsupported, "duplicate signature declined");
+        check(signature(new Fixture(256).standard(0x0101, 3, 64).field(0x22, new byte[64]).bytes, 256, key)
+            .signature().status() == unsupported, "hybrid signature declined");
+        // Structurally parseable manifest with no key hint, but a matching digest.
+        var missingHint = new Fixture(256).standard(0x0101, 3, 64);
+        hash.update(missingHint.bytes, 0, 0x22); hash.update(PAYLOAD);
+        System.arraycopy(hash.digest(), 0, missingHint.bytes, 0x26, 32);
+        check(signature(missingHint.bytes, 256, key).signature().status() == unsupported, "missing key hint declined");
+        changed = bytes.clone(); put16(changed, 0x7e, 63); changed[0xbf] = (byte) 0xff;
+        check(signature(changed, 256, key).signature().status() == unsupported, "wrong signature length declined");
+        var stale = WolfBootSignatureVerifier.verify(source(corruptedSignature(bytes)), parse(bytes, 256), key);
+        check(stale.signature().status() == error, "source/manifest inconsistency cannot verify");
+
+        Path dir = Files.createTempDirectory("wolfboot-signature-test-");
+        Path other = dir.resolve("wrong key.bin");
+        Path output = dir.resolve("extracted.bin");
+        Path badInput = dir.resolve("bad image.bin");
+        Path malformed = dir.resolve("malformed key.bin");
+        try {
+            Files.write(other, WRONG_PUBLIC_KEY);
+            check(signature(bytes, 256, other).signature().status() == wrongKey, "wrong public key");
+            check(signature(bytes, 256, malformed).signature().status() == error, "missing public key file");
+            check(signature(bytes, 256, dir).signature().status() == error, "key path is directory");
+            for (int length : new int[] {0, 31, 33, 44, 45, 64, 65536}) {
+                Files.write(malformed, new byte[length]);
+                check(signature(bytes, 256, malformed).signature().status() == error, "invalid public key file length/format " + length);
+            }
+            // Even a matching hint and forged signature must not accept the identity key.
+            byte[] identity = new byte[32]; identity[0] = 1;
+            Files.write(malformed, identity);
+            changed = bytes.clone();
+            System.arraycopy(hash.digest(identity), 0, changed, 0x30, 32);
+            refreshDigest(changed);
+            Arrays.fill(changed, 0x80, 0xc0, (byte) 0); changed[0x80] = 1;
+            check(signature(changed, 256, malformed).signature().status() == error, "identity public key rejected");
+            var cli = cliResult(input, "--verify-signature", key.toString());
+            check(cli.exit() == 0 && cli.output().contains("Integrity: MATCH (SHA-256)") &&
+                cli.output().contains("Authenticity: VERIFIED (Ed25519/SHA-256)") &&
+                cli.output().contains("Boot authorization: NOT CHECKED"), "CLI signature status");
+            check(cli(input, "--verify-digest", "--verify-signature", spki.toString(), "--header-size", "256",
+                "--extract", output.toString()) == 0 && Arrays.equals(Files.readAllBytes(output), PAYLOAD),
+                "verified signature extraction");
+            Files.delete(output);
+            check(cli(input, "--verify-signature", other.toString(), "--header-size", "256", "--extract",
+                output.toString()) != 0 && !Files.exists(output), "wrong key prevents requested extraction");
+            Files.write(badInput, corruptedSignature(bytes));
+            var failure = cliResult(badInput, "--verify-signature", key.toString(), "--header-size", "256",
+                "--extract", output.toString());
+            check(failure.exit() != 0 && failure.output().contains("Authenticity: INVALID_SIGNATURE") &&
+                failure.output().contains("Integrity: MATCH") && !Files.exists(output), "invalid signature CLI failure");
+            Files.write(badInput, changedPayload(bytes));
+            failure = cliResult(badInput, "--verify-signature", key.toString());
+            check(failure.exit() != 0 && failure.output().contains("Authenticity: INTEGRITY_FAILED"), "tampered payload CLI failure");
+            check(cli(input, "--verify-signature") != 0, "missing key option value");
+            check(cli(input, "--verify-signature", key.toString(), "--verify-signature", key.toString()) != 0,
+                "duplicate key option");
+            check(cli(input, "--verify-signature", key.toString(), "--header-size", "256", "--extract",
+                key.toString()) != 0 && HexFormat.of().formatHex(hash.digest(Files.readAllBytes(key))).equals(SIGNATURE_KEY_HASH),
+                "public key file protected from extraction overwrite");
+            if (args.length == 1) {
+                Path generated = Path.of(args[0]);
+                Files.write(generated.resolve("ed25519-wrong-public.bin"), WRONG_PUBLIC_KEY);
+                Files.write(generated.resolve("ed25519-corrupt-signature.bin"), corruptedSignature(bytes));
+                Files.write(generated.resolve("ed25519-tampered-payload.bin"), changedPayload(bytes));
+            }
+        } finally {
+            Files.deleteIfExists(malformed); Files.deleteIfExists(badInput); Files.deleteIfExists(output);
+            Files.deleteIfExists(other); Files.deleteIfExists(dir);
+        }
+    }
+
     private record CliResult(int exit, String output) { }
 
     private static int cli(Path input, String... options) throws Exception {
@@ -352,5 +504,8 @@ public final class WolfBootParserTest {
         baseline = passed;
         testDigestVerification();
         System.out.println("PASS: " + (passed - baseline) + " digest verification checks");
+        baseline = passed;
+        testSignatureVerification(args);
+        System.out.println("PASS: " + (passed - baseline) + " signature verification checks");
     }
 }
