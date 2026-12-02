@@ -66,6 +66,7 @@ public final class WolfBootDecrypt {
             for (Mode mode : values()) if (mode.name.equals(name)) return mode;
             throw new IllegalArgumentException("Expected encryption mode chacha20, aes128 or aes256");
         }
+        public int keyMaterialSize() { return keySize + ivSize; }
         @Override public String toString() { return name; }
     }
 
@@ -76,11 +77,24 @@ public final class WolfBootDecrypt {
 
     /**
      * Decrypt to a private staging file, verify that snapshot, then publish a new
-     * plaintext image. No key is passed to Ghidra. Use a private output
+     * plaintext image. Use a private output
      * directory; the caller must keep input and key files stable during use.
      */
     public static Result decrypt(Path input, Mode mode, Path secret, int headerSize,
             Path publicKey, Path output) throws IOException {
+        if (!Files.isRegularFile(input)) {
+            throw new IOException("Encrypted image must be a regular file");
+        }
+        try (FileSource source = new FileSource(input)) {
+            return decrypt(source, mode, secret, headerSize, publicKey, output);
+        }
+    }
+
+    /** Decrypt a random-access source (including a Ghidra ByteProvider adapter).
+     * The caller owns the source and may implement cancellation in its reads.
+     */
+    public static Result decrypt(WolfBootParser.Source input, Mode mode, Path secret,
+            int headerSize, Path publicKey, Path output) throws IOException {
         if (headerSize < 8 || headerSize > 65535) {
             throw new IllegalArgumentException("Decryption requires an explicit header size from 8 to 65535");
         }
@@ -88,10 +102,10 @@ public final class WolfBootDecrypt {
         if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Decrypted output already exists; choose a new filename");
         }
-        if (!Files.isRegularFile(input) || !Files.isRegularFile(secret)) {
-            throw new IOException("Encrypted image and key/IV must be regular files");
+        if (!Files.isRegularFile(secret)) {
+            throw new IOException("Encryption key/IV must be a regular file");
         }
-        long size = Files.size(input);
+        long size = input.length();
         if (size <= headerSize || size > MAX_SIGNED_SIZE + mode.alignment - 1 ||
                 size % mode.alignment != 0) {
             throw new IOException("Invalid encrypted image length for selected mode");
@@ -120,8 +134,18 @@ public final class WolfBootDecrypt {
             long plainSize = validateAndTrim(staged, mode, headerSize, size);
             WolfBootSignatureVerifier.Verification verification;
             try (FileSource source = new FileSource(staged)) {
-                var image = WolfBootParser.parse(source, headerSize);
-                verification = WolfBootSignatureVerifier.verify(source, image, publicKey);
+                WolfBootParser.Source checked = new WolfBootParser.Source() {
+                    @Override public long length() throws IOException {
+                        if (input.length() != size) throw new IOException("Encrypted input length changed");
+                        return source.length();
+                    }
+                    @Override public byte[] read(long offset, int length) throws IOException {
+                        if (input.length() != size) throw new IOException("Encrypted input length changed");
+                        return source.read(offset, length);
+                    }
+                };
+                var image = WolfBootParser.parse(checked, headerSize);
+                verification = WolfBootSignatureVerifier.verify(checked, image, publicKey);
             }
             if (verification.digest().status() != WolfBootDigestVerifier.Status.MATCH) {
                 throw verificationFailure(verification);
@@ -131,6 +155,7 @@ public final class WolfBootDecrypt {
             }
             // Same-directory move, without REPLACE_EXISTING. No output is
             // published before the staged plaintext has passed verification.
+            if (input.length() != size) throw new IOException("Encrypted input length changed");
             Files.move(staged, target);
             staged = null;
             return new Result(mode, size, plainSize, verification);
@@ -166,27 +191,25 @@ public final class WolfBootDecrypt {
         }
     }
 
-    private static void stream(Path input, Path staged, long expected, Cipher cipher)
+    private static void stream(WolfBootParser.Source input, Path staged, long expected, Cipher cipher)
             throws IOException, GeneralSecurityException {
-        byte[] buffer = new byte[CHUNK];
         long total = 0;
-        try (var in = Files.newInputStream(input); var out = Files.newOutputStream(staged)) {
-            int count;
-            while ((count = in.read(buffer)) != -1) {
-                total += count;
-                if (total > expected) throw new IOException("Encrypted input grew during decryption");
-                byte[] plain = cipher.update(buffer, 0, count);
+        try (var out = Files.newOutputStream(staged)) {
+            while (total < expected) {
+                int count = (int) Math.min(CHUNK, expected - total);
+                byte[] buffer = input.read(total, count);
+                if (buffer.length != count) throw new IOException("Short encrypted input read");
+                byte[] plain = cipher.update(buffer);
                 if (plain != null) {
                     try { out.write(plain); } finally { Arrays.fill(plain, (byte) 0); }
                 }
+                total += count;
             }
-            if (total != expected || Files.size(input) != expected) {
+            if (input.length() != expected) {
                 throw new IOException("Encrypted input length changed during decryption");
             }
             byte[] plain = cipher.doFinal();
             try { out.write(plain); } finally { Arrays.fill(plain, (byte) 0); }
-        } finally {
-            Arrays.fill(buffer, (byte) 0);
         }
         if (Files.size(staged) != expected) throw new IOException("Unexpected decrypted length");
     }

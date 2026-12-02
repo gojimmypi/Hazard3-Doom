@@ -25,6 +25,7 @@
 // @category wolfBoot
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HexFormat;
 
@@ -41,9 +42,10 @@ public class CheckWolfBootArchitecture extends GhidraScript {
 
     @Override public void run() throws Exception {
         String[] args = getScriptArgs();
-        require(args.length == 5 || args.length == 7,
-            "Expected fixture, language, base, payload hex, first instruction length, optional authenticity and fingerprint");
-        boolean signatureTest = args.length == 7;
+        require(args.length == 5 || args.length == 7 || args.length == 9,
+            "Expected fixture, language, base, payload hex, first instruction length, optional authenticity and fingerprint, optional cipher and ciphertext");
+        boolean signatureTest = args.length >= 7;
+        boolean encryptedTest = args.length == 9;
         byte[] fixture = Files.readAllBytes(Path.of(args[0]));
         String language = args[1];
         long base = Long.decode(args[2]);
@@ -82,7 +84,8 @@ public class CheckWolfBootArchitecture extends GhidraScript {
         String plate = listing.getComment(CommentType.PLATE, start);
         boolean genuine = !Path.of(args[0]).getFileName().toString().endsWith("-synthetic.bin");
         boolean digestMatch = genuine && (!signatureTest || !args[5].equals("INTEGRITY_FAILED"));
-        String authenticity = signatureTest ? args[5] + " (Ed25519/SHA-256)" : "NOT CHECKED";
+        String authenticity = signatureTest && !args[5].equals("NOT CHECKED") ?
+            args[5] + " (Ed25519/SHA-256)" : "NOT CHECKED";
         require(plate != null && plate.contains(digestMatch ? "Integrity: MATCH (SHA-256)" :
             "Integrity: MISMATCH (SHA-256)") && plate.contains("Authenticity: " + authenticity) &&
             plate.contains("Boot authorization: NOT CHECKED"), "Unexpected verification status");
@@ -102,6 +105,24 @@ public class CheckWolfBootArchitecture extends GhidraScript {
                 plate.contains("Digest range: [0x100, 0x108)") &&
                 plate.contains("Computed digest: 7f3c2815ea798425e90261d97a2a6761618271a8998e2f4239922728cc5ea3ae"),
                 "Unexpected genuine digest metadata");
+        }
+
+        if (encryptedTest) {
+            byte[] ciphertext = Files.readAllBytes(Path.of(args[8]));
+            String ciphertextHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(ciphertext));
+            require("wolfBoot Encrypted Firmware Image".equals(currentProgram.getExecutableFormat()) &&
+                ciphertextHash.equalsIgnoreCase(currentProgram.getExecutableSHA256()),
+                "Encrypted source provenance mismatch");
+            require(plate.contains("Decryption: COMPLETED (" + args[7] + ")") &&
+                plate.contains("Ciphertext: " + ciphertext.length + " bytes; plaintext: " + fixture.length + " bytes") &&
+                plate.contains("Digest ranges and mapped file bytes refer to decrypted plaintext"),
+                "Missing decrypted plaintext provenance");
+            var files = memory.getAllFileBytes();
+            require(files.size() == 1 && files.get(0).getSize() == fixture.length,
+                "Expected only decrypted signed image file bytes");
+            byte[] storedFile = new byte[fixture.length];
+            require(files.get(0).getOriginalBytes(0, storedFile) == storedFile.length &&
+                Arrays.equals(storedFile, fixture), "Decrypted file-byte snapshot mismatch");
         }
 
         // Check the persistent Listing range map, not transient GUI selection state.
@@ -154,6 +175,7 @@ public class CheckWolfBootArchitecture extends GhidraScript {
         require(first != null && first.getLength() == firstLength && second != null &&
             second.getLength() == expected.length - firstLength, "Unexpected instruction boundaries");
         require(Arrays.asList(second.getFlows()).contains(secondAddress), "Expected self-branch");
+        if (encryptedTest) println("PASS: wolfBoot native encrypted import " + args[7] + " " + args[5]);
         if (signatureTest) println("PASS: wolfBoot signature import " + args[5]);
         println("PASS: wolfBoot architecture import " + language);
     }

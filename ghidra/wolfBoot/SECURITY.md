@@ -55,8 +55,15 @@ manifest and any explicitly requested Ed25519 signature before exporting.
 A failed digest or requested signature check prevents normal output publication.
 The ciphers are not authenticated encryption; a matching digest alone does not
 authenticate ciphertext or plaintext. Supply a trusted public key for authenticity.
-Ghidra receives plaintext only, not the encryption key/IV. Staging, output,
-Ghidra projects, backups and crash remnants may contain sensitive plaintext.
+The native encrypted loader reads the symmetric material only during import;
+it does not intentionally save key bytes, IVs or key paths in program metadata
+or persistent option state. Paths may be visible in dialogs, headless command
+lines or OS/Ghidra diagnostics. The Java cryptographic provider and OS may retain
+copies in memory, swap or crash dumps. Native import temporarily stages decrypted
+bytes under the Java temporary directory, verifies before mapping, and removes
+its staging directory on normal success/failure/cancellation. Export is opt-in.
+Use restricted ACLs for the temporary, project and optional export directories.
+Staging, output, Ghidra projects, backups and crash remnants may contain sensitive plaintext.
 Normal staging cleanup is not secure erasure; interrupted operations may leave
 files. Never commit real keys or use public test-only material in production.
 See [encrypted firmware inspection](docs/encrypted-firmware.md).

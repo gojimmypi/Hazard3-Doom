@@ -44,8 +44,10 @@ key is included in the expanded automated regression suite. All 134 standalone
 checks and ten headless imports passed on Windows and Linux at commit
 `b05be1b3d9d6354090acbe83908dbe4fdc228c10`. Cryptographic field highlighting
 passed native Windows GUI/headless and Linux CI at `ca0cf9f723abbc5291fc8479e1f8f33413d4942a`.
-Offline encrypted-image decryption is implemented; expanded Ghidra and genuine
-upstream encryption acceptance remain pending. This is not a release or boot
+Offline encrypted-image decryption passed Windows and WSL standalone tests,
+Windows GUI import of recovered plaintext, and twelve Windows headless imports.
+Native encrypted import is implemented; its Ghidra acceptance, Linux CI and
+genuine upstream encryption-tool interoperability remain pending. This is not a release or boot
 authorization tool.
 
 ## Features
@@ -67,13 +69,15 @@ authorization tool.
 - Decrypt ordinary complete ChaCha20, AES-128-CTR and AES-256-CTR update
   packages using explicitly selected symmetric key/IV files and header size.
   Require digest MATCH and any requested signature verification before export.
+- Explicitly select the encrypted loader in Ghidra, browse for key files, and
+  decrypt/verify before mapping. A separate plaintext export is optional.
 
 No board, target toolchain, native library, or wolfBoot runtime is required for
 ordinary inspection. The initial loader supports byte-addressed target spaces.
 Full partition dumps, reconstruction of delta/compressed images, embedded
 executable loaders and other signature algorithms are deferred. Ordinary encrypted
-update packages can be explicitly decrypted to verified signed plaintext before
-Ghidra import; direct ciphertext import is not supported.
+update packages can be explicitly decrypted to verified plaintext before
+Ghidra import, or imported directly using the manual encrypted loader.
 
 ## Build and install
 
@@ -275,8 +279,11 @@ scope, limitations, and the milestone acceptance procedure.
 
 ## Encrypted firmware
 
-Use the standalone inspector to produce a new verified signed plaintext file,
-then import that file into Ghidra. See [encrypted firmware inspection](docs/encrypted-firmware.md)
+Select **wolfBoot Encrypted Firmware Image** manually in Ghidra, specify
+the original cipher, key/IV file and header size, and optionally select a
+trusted signing public key and unused plaintext export path. Alternatively,
+use the standalone inspector to decrypt and verify before normal plaintext
+import. See [encrypted firmware inspection](docs/encrypted-firmware.md)
 for algorithm and key-file formats, commands for Windows and Linux, a complete
 fixture exercise, upstream interoperability and sensitive-data precautions.
 

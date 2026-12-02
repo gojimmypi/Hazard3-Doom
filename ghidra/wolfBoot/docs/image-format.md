@@ -75,8 +75,9 @@ may reject unusual or future formats that an upstream target can interpret.
 The ordinary digest covers the raw bytes preceding the digest TLV and the
 declared payload, not the entire file. See [digest verification](digest-verification.md)
 for the pinned source review and SHA-256 verification scope. Signing and encryption are distinct: encryption can obscure the
-magic and the entire manifest. The standalone decryption tool supports ordinary
+magic and the entire manifest. The shared decryption tool supports ordinary
 ChaCha20 and AES-CTR sign-tool packages with explicit mode, key/IV and header
 size. See [encrypted firmware inspection](encrypted-firmware.md) for the precise
-counter and FF padding rules. Direct ciphertext and full flash partition imports
-remain unsupported by the loader.
+counter and FF padding rules. Native encrypted import requires explicit loader
+selection; automatic ciphertext recognition and full flash partition imports
+remain unsupported.

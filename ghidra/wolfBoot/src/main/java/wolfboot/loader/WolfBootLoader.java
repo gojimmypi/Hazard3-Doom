@@ -46,17 +46,18 @@ import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.util.exception.CancelledException;
+import wolfboot.format.WolfBootDigestVerifier;
 import wolfboot.format.WolfBootImage;
 import wolfboot.format.WolfBootParser;
 import wolfboot.format.WolfBootSignatureVerifier;
 
 /** Ghidra 12.1.3 adapter. No board-specific defaults and no cryptographic trust claims. */
-public final class WolfBootLoader extends AbstractProgramWrapperLoader {
-    private static final String HEADER = "Header size (bytes; auto for inspection)";
-    private static final String BASE = "Payload address (hex)";
-    private static final String ENTRY = "Entry address (hex; optional)";
-    private static final String EXEC = "Map raw payload as executable";
-    private static final String PUBLIC_KEY = "Trusted Ed25519 public key file (optional)";
+public class WolfBootLoader extends AbstractProgramWrapperLoader {
+    protected static final String HEADER = "Header size (bytes; auto for inspection)";
+    protected static final String BASE = "Payload address (hex)";
+    protected static final String ENTRY = "Entry address (hex; optional)";
+    protected static final String EXEC = "Map raw payload as executable";
+    protected static final String PUBLIC_KEY = "Trusted Ed25519 public key file (optional)";
     public static final String HEADER_BLOCK = "wolfboot_manifest";
     public static final String PAYLOAD_BLOCK = "wolfboot_payload";
 
@@ -78,6 +79,10 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
         } catch (WolfBootParser.FormatException e) {
             return List.of();
         }
+        return languageSpecs();
+    }
+
+    protected final Collection<LoadSpec> languageSpecs() {
         List<LoadSpec> specs = new ArrayList<>();
         for (var language : getLanguageService().getLanguageDescriptions(false)) {
             for (var compiler : language.getCompatibleCompilerSpecDescriptions()) {
@@ -108,14 +113,14 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
 
     @Override public boolean supportsLoadIntoProgram(Program program) { return false; }
 
-    private static Object value(List<Option> options, String name) {
+    protected static Object value(List<Option> options, String name) {
         return options.stream().filter(o -> o.getName().equals(name)).findFirst()
             .orElseThrow(() -> new IllegalArgumentException("Missing option: " + name)).getValue();
     }
 
     private record ImportConfig(WolfBootImage image, Address base, Address entry, boolean executable, Path publicKey) { }
 
-    private static Address address(AddressSpace space, String text) {
+    protected static Address address(AddressSpace space, String text) {
         String digits = text.trim().replaceFirst("^0[xX]", "");
         if (!digits.matches("[0-9a-fA-F]{1,16}")) {
             throw new IllegalArgumentException("Invalid hexadecimal address: " + text);
@@ -175,19 +180,30 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
                     spec.getLanguageCompilerSpec().languageID).getAddressFactory().getDefaultAddressSpace();
                 config(provider, options, space);
             }
-            return super.validateOptions(provider, spec, options, program);
+            return validateCommonOptions(provider, spec, options, program);
         } catch (Exception e) {
             return "wolfBoot: " + e.getMessage();
         }
     }
 
+    protected final String validateCommonOptions(ByteProvider provider, LoadSpec spec,
+            List<Option> options, Program program) {
+        return super.validateOptions(provider, spec, options, program);
+    }
+
     @Override
     protected void load(Program program, ImporterSettings settings) throws IOException, CancelledException {
-        ImportConfig cfg = config(settings.provider(), settings.options(),
+        loadPlaintext(program, settings, settings.provider(), false, "");
+    }
+
+    /** Map and verify a plaintext snapshot; encrypted imports must fail closed. */
+    protected final void loadPlaintext(Program program, ImporterSettings settings,
+            ByteProvider plaintext, boolean requireVerified, String provenance) throws IOException, CancelledException {
+        ImportConfig cfg = config(plaintext, settings.options(),
             program.getAddressFactory().getDefaultAddressSpace());
         WolfBootImage image = cfg.image();
         settings.monitor().checkCancelled();
-        FileBytes file = MemoryBlockUtils.createFileBytes(program, settings.provider(), settings.monitor());
+        FileBytes file = MemoryBlockUtils.createFileBytes(program, plaintext, settings.monitor());
         try {
             // Verify the original bytes stored in the database, not mutable mapped memory.
             var verification = WolfBootSignatureVerifier.verify(new WolfBootParser.Source() {
@@ -204,6 +220,10 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             var digest = verification.digest();
             var signature = verification.signature();
             settings.monitor().checkCancelled();
+            if (requireVerified && (digest.status() != WolfBootDigestVerifier.Status.MATCH ||
+                    (cfg.publicKey() != null && signature.status() != WolfBootSignatureVerifier.Status.VERIFIED))) {
+                throw new IOException("Decrypted snapshot verification failed: " + digest.describe() + "\n" + signature.describe());
+            }
             // Use direct memory API: never silently fall back to a runtime overlay on conflict.
             if (program.getMemory().intersects(cfg.base(), cfg.base().addNoWrap(image.payloadSize() - 1))) {
                 throw new IOException("Payload overlaps existing memory");
@@ -226,7 +246,8 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
             header.setExecute(false);
             header.setComment("wolfBoot manifest; file offsets, not runtime addresses");
             String coverage = WolfBootDigestCoverage.apply(program, header, payload, image, digest, signature);
-            WolfBootMetadata.annotate(program, header.getStart(), image, digest, signature, coverage, settings.monitor());
+            WolfBootMetadata.annotate(program, header.getStart(), image, digest, signature,
+                coverage + (provenance.isEmpty() ? "" : "\n" + provenance), settings.monitor());
             if (cfg.entry() != null) {
                 program.getSymbolTable().addExternalEntryPoint(cfg.entry());
             }
@@ -235,6 +256,7 @@ public final class WolfBootLoader extends AbstractProgramWrapperLoader {
                 image.payloadSize() + " bytes.");
             settings.log().appendMsg(digest.describe() + "\n" + signature.describe() + "\nBoot authorization: NOT CHECKED");
             settings.log().appendMsg(coverage);
+            if (!provenance.isEmpty()) settings.log().appendMsg(provenance);
             if (image.inferredHeader()) settings.log().appendMsg(
                 "Header size inferred under standalone-file assumption; confirm with signer configuration.");
             if (!cfg.executable()) settings.log().appendMsg("Payload imported as non-executable data.");

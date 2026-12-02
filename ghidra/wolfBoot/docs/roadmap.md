@@ -57,9 +57,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 7. Implement explicit offline decryption of ordinary complete encrypted update
    packages (ChaCha20, AES-128-CTR and AES-256-CTR), followed by verification and
    import of a new signed plaintext image. Independent OpenSSL ciphertext
-   vectors and standalone tests pass; genuine upstream encryption output and
-   expanded Ghidra/CI acceptance remain pending. Direct ciphertext import and
-   hardware-specific encrypted partitions are outside this implementation.
+   vectors, Windows/WSL standalone tests, Windows GUI import of recovered plaintext
+   and twelve Windows headless imports pass; genuine upstream encryption output
+   and expanded Linux CI acceptance remain pending.
+   Milestone 7.1 adds native, explicitly selected encrypted import, browsable
+   key files, optional plaintext export, provenance and fail-closed verification.
+   Native Ghidra and CI acceptance remain pending. Automatic ciphertext
+   detection and hardware-specific encrypted partitions are outside scope.
 8. Extend to flash dumps, partition trailers, nested formats, delta reconstruction,
    compression and optional board profiles. Keep all board examples independent.
 

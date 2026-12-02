@@ -245,7 +245,7 @@ and payload mapping. Wrong key and unkeyed imports must not color the signature.
 An additional unsupported SHA-384 import checks that no colors are applied.
 The milestone 7 wrappers additionally decrypt the AES-256 reference, compare
 the signed plaintext with the original fixture and import it with its matching
-public key. The wrappers run twelve imports in total. Require
+public key. The original milestone 7 wrappers run twelve successful imports. Require
 `PASS: encrypted firmware decryption and Ghidra import`.
 Require `PASS: all wolfBoot signature import regressions` as well. See
 [signature verification](signature-verification.md).
@@ -340,7 +340,7 @@ check and GUI acceptance.
 
 ## Encrypted firmware tests
 
-The standalone suite adds 65 checks (199 total, plus the existing deterministic
+The standalone suite includes 71 encryption checks (205 total, plus the existing deterministic
 mutations). These include independent OpenSSL ciphertext hashes, all three
 modes, exact plaintext recovery, upstream signature verification, wrong symmetric
 key/IV and signing key, wrong lengths, truncated or appended ciphertext, corrupted
@@ -349,5 +349,28 @@ CLI failure handling and staging cleanup. The fixed encrypted vectors use public
 test-only material; the standard CI path needs no OpenSSL executable or private
 signing key. See [encrypted firmware inspection](encrypted-firmware.md) for the
 optional genuine upstream sign-tool interoperability procedure and GUI exercise.
-The new headless imports must pass on Windows and Linux before milestone 7
-acceptance.
+The milestone 7 standalone suite and twelve Windows headless imports passed,
+including exact AES-256 recovery and GUI import of the decrypted image. Genuine
+upstream encryption-tool interoperability and updated Linux CI remain pending.
+
+## Native encrypted import tests (milestone 7.1)
+
+The six added standalone source-adapter checks cover the three modes, interrupted
+reads, interrupted verification and short reads without plaintext publication.
+The existing Bash and PowerShell headless wrappers retain twelve successful
+imports and add four native encrypted imports and four expected rejections.
+Each successful native import checks original ciphertext identity, exact
+plaintext FileBytes, manifest/payload mapping, disassembly, digest and signature
+metadata and the complete persistent color map. The AES-256 case additionally
+checks optional exported plaintext byte-for-byte (SHA-256 on Windows); the
+digest-only case has no signing key and requires NOT CHECKED authenticity.
+Wrong symmetric key, wrong signing key, corrupt signature and modified payload
+must produce the specific failure and no successful import or exported file.
+Require `PASS: all native wolfBoot encrypted import regressions`.
+
+For GUI acceptance follow [native encrypted import](encrypted-firmware.md#native-ghidra-import-milestone-71).
+Check that Raw Binary remains the default for ciphertext, the manual encrypted
+format and key Browse buttons are available, and the imported program's
+verification and colors match the plaintext reference. Repeat with an unused
+optional export path and with the generated wrong-key fixture. No private key
+or upstream checkout is needed. Native Ghidra and CI acceptance remain pending.

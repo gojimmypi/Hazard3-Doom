@@ -82,5 +82,12 @@ is inferred from embedded key digests. Other algorithms and wolfBoot
 library-mode comparison remain future work. Never include private signing keys
 or persist symmetric keys. Offline decryption uses the JCA cipher provider and
 a private staged plaintext snapshot; the existing parser and verification code
-validate it before export. Ghidra imports only that signed plaintext, so projects
-contain plaintext, not an encrypted view. See [encrypted firmware](encrypted-firmware.md).
+validate it before export. The native `WolfBootEncryptedLoader` is a lower-priority
+manual fallback than Raw Binary, not a detector. It adapts the original
+`ByteProvider` to the shared bounded decryption source, checks cancellation,
+and invokes the same mapping and verification method as `WolfBootLoader`.
+The program database stores decrypted file bytes; its executable path and
+full-file hashes identify the ciphertext source. The manifest and import log
+explain this distinction. Key paths have no persistent option state and key
+contents are not stored in program metadata. A separate plaintext export is
+optional. See [encrypted firmware](encrypted-firmware.md).

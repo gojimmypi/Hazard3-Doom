@@ -83,3 +83,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   OpenSSL ciphertext vectors, 65 standalone checks and a decrypt/import headless
   regression. Genuine upstream encryption and updated Ghidra CI acceptance
   remain pending.
+
+- Add milestone 7.1 native encrypted Ghidra import for ChaCha20 and AES-CTR.
+  Require explicit cipher, key/IV and header size, use browsable key paths,
+  preserve ciphertext provenance and share verified plaintext mapping. Add
+  optional verified plaintext export, source-adapter checks and native
+  positive and rejection headless imports. Ghidra acceptance pending.

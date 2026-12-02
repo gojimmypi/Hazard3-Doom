@@ -535,6 +535,58 @@ public final class WolfBootParserTest {
                 check(Arrays.equals(encrypted, Files.readAllBytes(input)) &&
                     Arrays.equals(material, Files.readAllBytes(secret)), mode + " input and key unchanged");
             }
+            // A Ghidra ByteProvider adapter uses the same bounded source path.
+            for (var mode : WolfBootDecrypt.Mode.values()) {
+                byte[] encrypted = Files.readAllBytes(fixtures.resolve("riscv32-" + mode + "-encrypted.bin"));
+                byte[] unchanged = encrypted.clone();
+                Path secret = fixtures.resolve(mode + "-test-key.bin");
+                WolfBootParser.Source source = new WolfBootParser.Source() {
+                    @Override public long length() { return encrypted.length; }
+                    @Override public byte[] read(long offset, int length) {
+                        if (length > 65536) throw new AssertionError("Unbounded ciphertext read");
+                        return Arrays.copyOfRange(encrypted, (int) offset, (int) offset + length);
+                    }
+                };
+                var result = WolfBootDecrypt.decrypt(source, mode, secret, 256, publicKey, out);
+                check(result.verification().signature().status() == WolfBootSignatureVerifier.Status.VERIFIED &&
+                    Arrays.equals(Files.readAllBytes(out), plain) && Arrays.equals(encrypted, unchanged),
+                    mode + " random-access adapter exact recovery");
+                Files.delete(out);
+            }
+            // An adapter can abort during ciphertext reads or verification checkpoints.
+            byte[] ciphertext = Files.readAllBytes(fixtures.resolve("riscv32-aes256-encrypted.bin"));
+            Path adapterKey = fixtures.resolve("aes256-test-key.bin");
+            for (boolean duringVerification : new boolean[] { false, true }) {
+                WolfBootParser.Source interrupted = new WolfBootParser.Source() {
+                    private int lengths;
+                    @Override public long length() throws IOException {
+                        if (duringVerification && ++lengths >= 3) throw new IOException("Cancelled source");
+                        return ciphertext.length;
+                    }
+                    @Override public byte[] read(long offset, int length) throws IOException {
+                        if (!duringVerification) throw new IOException("Cancelled source");
+                        return Arrays.copyOfRange(ciphertext, (int) offset, (int) offset + length);
+                    }
+                };
+                try {
+                    WolfBootDecrypt.decrypt(interrupted, WolfBootDecrypt.Mode.AES256, adapterKey, 256, publicKey, out);
+                    throw new AssertionError("Accepted interrupted source");
+                } catch (IOException expected) {
+                    check(expected.getMessage().contains("Cancelled source") && !Files.exists(out),
+                        "interrupted source does not publish plaintext");
+                }
+            }
+            WolfBootParser.Source shortRead = new WolfBootParser.Source() {
+                @Override public long length() { return ciphertext.length; }
+                @Override public byte[] read(long offset, int length) { return new byte[length - 1]; }
+            };
+            try {
+                WolfBootDecrypt.decrypt(shortRead, WolfBootDecrypt.Mode.AES256, adapterKey, 256, publicKey, out);
+                throw new AssertionError("Accepted short ciphertext read");
+            } catch (IOException expected) {
+                check(expected.getMessage().contains("Short encrypted input read") && !Files.exists(out),
+                    "short source read does not publish plaintext");
+            }
             // Exercise multiple streaming chunks and AES with no padding needed.
             // These locally generated round trips test streaming, not independent crypto semantics.
             byte[] large = Arrays.copyOf(plain, 256 + 2 * 65536 + 16);
@@ -683,6 +735,17 @@ public final class WolfBootParserTest {
             writeArchitectureFixture(dir, "arm-cortex", "00bffee7");
             writeArchitectureFixture(dir, "x86-64", "90ebfe");
             writeArchitectureFixture(dir, "powerpc-be", "6000000048000000");
+            Path vectors = Path.of("src/test/fixtures");
+            byte[] encrypted = Files.readAllBytes(vectors.resolve("riscv32-aes256-encrypted.bin"));
+            byte[] key = Files.readAllBytes(vectors.resolve("aes256-test-key.bin"));
+            key[0] ^= 1;
+            Files.write(dir.resolve("aes256-wrong-test-key.bin"), key);
+            byte[] damaged = encrypted.clone();
+            damaged[0x80] ^= 1;
+            Files.write(dir.resolve("aes256-corrupt-signature.bin"), damaged);
+            damaged = encrypted.clone();
+            damaged[0x100] ^= 1;
+            Files.write(dir.resolve("aes256-tampered-payload.bin"), damaged);
         }
         System.out.println("PASS: " + passed + " regression checks (including 1000 mutations)");
         int baseline = passed;

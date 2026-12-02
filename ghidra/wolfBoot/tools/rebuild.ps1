@@ -53,7 +53,8 @@ try {
     Write-Host 'Running clean build, parser regression tests and extension packaging.'
     Write-Host 'Gradle clean removes generated build outputs; installed extensions and projects are not modified.'
     $buildStartedUtc = [DateTime]::UtcNow
-    & .\gradlew.bat --no-daemon clean check buildExtension
+    # The distribution ZIP can survive clean; force packaging for the freshness check.
+    & .\gradlew.bat --no-daemon clean check buildExtension --rerun
     if ($LASTEXITCODE -ne 0) { throw "Gradle build failed (exit $LASTEXITCODE)" }
 
     # Select only an archive produced by this build, not an older distribution.

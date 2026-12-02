@@ -224,6 +224,85 @@ try {
         'RISCV:LE:32:default' 'gcc' '0x10000' '130000006f000000' '4' $upstreamPublic 'VERIFIED' `
         '9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e'
     Write-Host 'PASS: encrypted firmware decryption and Ghidra import'
+    # Import ciphertext directly, exercising the installed native loader.
+    function Invoke-NativeEncryptedImport {
+        param([string]$Name, [string]$Mode, [string]$Authenticity, [string]$ExportPath)
+        $ciphertext = Join-Path $fixtureDir "riscv32-$Mode-encrypted.bin"
+        $fingerprint = 'none'
+        $loaderOptions = @()
+        if ($Authenticity -eq 'VERIFIED') {
+            $loaderOptions += @('-loader-publicKey', $upstreamPublic)
+            $fingerprint = '9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e'
+        }
+        if ($ExportPath) { $loaderOptions += @('-loader-decryptedImage', $ExportPath) }
+        $arguments = @(
+            $run, "wolfboot-$Name", '-import', $ciphertext,
+            '-loader', 'WolfBootEncryptedLoader', '-processor', 'RISCV:LE:32:default', '-cspec', 'gcc',
+            '-loader-headerSize', '256', '-loader-payloadAddress', '0x10000',
+            '-loader-entryAddress', '0x10000', '-loader-executable', 'true',
+            '-loader-decryptMode', $Mode, '-loader-decryptKey', (Join-Path $fixtureDir "$Mode-test-key.bin")
+        ) + $loaderOptions + @(
+            '-noanalysis', '-deleteProject', '-postScript', 'CheckWolfBootArchitecture.java',
+            (Join-Path $fixtureDir 'riscv32-signed.bin'), 'RISCV:LE:32:default', '0x10000',
+            '130000006f000000', '4', $Authenticity, $fingerprint, $Mode, $ciphertext
+        )
+        $pattern = 'CheckWolfBootArchitecture\.java> PASS: wolfBoot native encrypted import ' +
+            [regex]::Escape("$Mode $Authenticity") + '(\s+\(GhidraScript\))?\s*$'
+        Invoke-HeadlessCheck -Name $Name -HeadlessArguments $arguments -Log (Join-Path $run "$Name.log") -PassPattern $pattern
+        if ($ExportPath -and ((Get-FileHash -Algorithm SHA256 -LiteralPath $ExportPath).Hash -ne
+            (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $fixtureDir 'riscv32-signed.bin')).Hash)) {
+            throw 'Native plaintext export differs from original signed fixture.'
+        }
+        Write-Host "PASS: wolfBoot native encrypted import $Mode $Authenticity"
+    }
+    Invoke-NativeEncryptedImport 'native-chacha20' 'chacha20' 'VERIFIED' ''
+    Invoke-NativeEncryptedImport 'native-aes128' 'aes128' 'VERIFIED' ''
+    Invoke-NativeEncryptedImport 'native-aes256' 'aes256' 'VERIFIED' (Join-Path $run 'native-export.bin')
+    Invoke-NativeEncryptedImport 'native-digest-only' 'aes256' 'NOT CHECKED' ''
+
+    function Reject-NativeEncryptedImport {
+        param([string]$Name, [string]$Ciphertext, [string]$Key, [string]$SigningKey, [string]$Reason)
+        $output = Join-Path $run "$Name-export.bin"
+        $log = Join-Path $run "$Name.log"
+        $arguments = @(
+            $run, "wolfboot-$Name", '-import', $Ciphertext,
+            '-loader', 'WolfBootEncryptedLoader', '-processor', 'RISCV:LE:32:default', '-cspec', 'gcc',
+            '-loader-headerSize', '256', '-loader-payloadAddress', '0x10000',
+            '-loader-entryAddress', '0x10000', '-loader-executable', 'true',
+            '-loader-decryptMode', 'aes256', '-loader-decryptKey', $Key,
+            '-loader-publicKey', $SigningKey, '-loader-decryptedImage', $output,
+            '-noanalysis', '-deleteProject'
+        )
+        # A rejected import can exit zero; require the explicit loader failure.
+        $previousPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+            & $analyzer @arguments 2>&1 | ForEach-Object { $_.ToString() } | Set-Content -LiteralPath $log -Encoding UTF8
+            $exitCode = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previousPreference
+        }
+        if (-not (Select-String -LiteralPath $log -SimpleMatch 'REPORT: Import failed for file:' -Quiet) -or
+            -not (Select-String -LiteralPath $log -SimpleMatch $Reason -Quiet) -or
+            (Select-String -LiteralPath $log -Pattern 'REPORT: (Import succeeded|Save succeeded)' -Quiet) -or
+            (Test-Path -LiteralPath $output)) {
+            Get-Content -LiteralPath $log -Tail 30 | ForEach-Object { Write-Host $_ }
+            throw "FAIL: $Name (exit $exitCode). Log: $log"
+        }
+        Write-Host "PASS: wolfBoot native encrypted rejection $Name (log: $log)"
+    }
+    $aesImage = Join-Path $fixtureDir 'riscv32-aes256-encrypted.bin'
+    $aesKey = Join-Path $fixtureDir 'aes256-test-key.bin'
+    Reject-NativeEncryptedImport 'native-wrong-key' $aesImage `
+        (Join-Path $run 'aes256-wrong-test-key.bin') $upstreamPublic 'Decrypted WOLF magic missing'
+    Reject-NativeEncryptedImport 'native-wrong-public' $aesImage `
+        $aesKey (Join-Path $fixtureDir 'ed25519-test-public.bin') 'Authenticity: KEY_MISMATCH'
+    Reject-NativeEncryptedImport 'native-corrupt-signature' (Join-Path $run 'aes256-corrupt-signature.bin') `
+        $aesKey $upstreamPublic 'Authenticity: INVALID_SIGNATURE'
+    Reject-NativeEncryptedImport 'native-tampered-payload' (Join-Path $run 'aes256-tampered-payload.bin') `
+        $aesKey $upstreamPublic 'Integrity: MISMATCH'
+    Write-Host 'PASS: all native wolfBoot encrypted import regressions'
     Write-Host "Logs: $run"
 } finally {
     Pop-Location

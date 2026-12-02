@@ -236,4 +236,61 @@ check_architecture riscv32-decrypted "$decrypted" \
     RISCV:LE:32:default gcc 0x10000 130000006f000000 4 \
     "$fixture_dir/riscv32-signed-public.bin" VERIFIED \
     9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e
-printf 'PASS: encrypted firmware decryption and Ghidra import\nLogs: %s\n' "$run_dir"
+printf 'PASS: encrypted firmware decryption and Ghidra import\n'
+
+# Direct native encrypted import: no CLI-produced plaintext is used as input.
+check_native_encrypted() {
+    local name=$1 mode=$2 key_status=$3 export_path=$4
+    local ciphertext="$fixture_dir/riscv32-$mode-encrypted.bin" fingerprint=none
+    local options=()
+    if [[ "$key_status" == VERIFIED ]]; then
+        options+=(-loader-publicKey "$fixture_dir/riscv32-signed-public.bin")
+        fingerprint=9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e
+    fi
+    if [[ -n "$export_path" ]]; then options+=(-loader-decryptedImage "$export_path"); fi
+    run_headless "$name" "$run_dir/$name.log" \
+        "CheckWolfBootArchitecture\\.java> PASS: wolfBoot native encrypted import $mode $key_status([[:space:]]+\\(GhidraScript\\))?[[:space:]]*$" \
+        "$run_dir" "wolfboot-$name" -import "$ciphertext" \
+        -loader WolfBootEncryptedLoader -processor RISCV:LE:32:default -cspec gcc \
+        -loader-headerSize 256 -loader-payloadAddress 0x10000 \
+        -loader-entryAddress 0x10000 -loader-executable true \
+        -loader-decryptMode "$mode" -loader-decryptKey "$fixture_dir/$mode-test-key.bin" \
+        "${options[@]}" -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java \
+        "$fixture_dir/riscv32-signed.bin" RISCV:LE:32:default 0x10000 130000006f000000 4 \
+        "$key_status" "$fingerprint" "$mode" "$ciphertext"
+    if [[ -n "$export_path" ]]; then cmp -- "$export_path" "$fixture_dir/riscv32-signed.bin"; fi
+    printf 'PASS: wolfBoot native encrypted import %s %s\n' "$mode" "$key_status"
+}
+check_native_encrypted native-chacha20 chacha20 VERIFIED ""
+check_native_encrypted native-aes128 aes128 VERIFIED ""
+check_native_encrypted native-aes256 aes256 VERIFIED "$run_dir/native-export.bin"
+check_native_encrypted native-digest-only aes256 'NOT CHECKED' ""
+
+# Ghidra can return exit zero after rejecting an input. Require the specific
+# failure and import-failed marker, and no saved program or exported plaintext.
+reject_native_encrypted() {
+    local name=$1 ciphertext=$2 key=$3 public_key=$4 reason=$5
+    local output="$run_dir/$name-export.bin" log="$run_dir/$name.log" status=0
+    "$analyzer" "$run_dir" "wolfboot-$name" -import "$ciphertext" \
+        -loader WolfBootEncryptedLoader -processor RISCV:LE:32:default -cspec gcc \
+        -loader-headerSize 256 -loader-payloadAddress 0x10000 -loader-entryAddress 0x10000 \
+        -loader-executable true -loader-decryptMode aes256 -loader-decryptKey "$key" \
+        -loader-publicKey "$public_key" -loader-decryptedImage "$output" \
+        -noanalysis -deleteProject >"$log" 2>&1 || status=$?
+    if ! grep -Fq 'REPORT: Import failed for file:' "$log" || ! grep -Fq "$reason" "$log" ||
+        grep -Eq 'REPORT: (Import succeeded|Save succeeded)' "$log" || [[ -e "$output" ]]; then
+        tail -n 30 "$log" >&2
+        printf 'FAIL: %s (exit %s). Log: %s\n' "$name" "$status" "$log" >&2
+        return 1
+    fi
+    printf 'PASS: wolfBoot native encrypted rejection %s (log: %s)\n' "$name" "$log"
+}
+reject_native_encrypted native-wrong-key "$fixture_dir/riscv32-aes256-encrypted.bin" \
+    "$run_dir/aes256-wrong-test-key.bin" "$fixture_dir/riscv32-signed-public.bin" 'Decrypted WOLF magic missing'
+reject_native_encrypted native-wrong-public "$fixture_dir/riscv32-aes256-encrypted.bin" \
+    "$fixture_dir/aes256-test-key.bin" "$fixture_dir/ed25519-test-public.bin" 'Authenticity: KEY_MISMATCH'
+reject_native_encrypted native-corrupt-signature "$run_dir/aes256-corrupt-signature.bin" \
+    "$fixture_dir/aes256-test-key.bin" "$fixture_dir/riscv32-signed-public.bin" 'Authenticity: INVALID_SIGNATURE'
+reject_native_encrypted native-tampered-payload "$run_dir/aes256-tampered-payload.bin" \
+    "$fixture_dir/aes256-test-key.bin" "$fixture_dir/riscv32-signed-public.bin" 'Integrity: MISMATCH'
+printf 'PASS: all native wolfBoot encrypted import regressions\nLogs: %s\n' "$run_dir"

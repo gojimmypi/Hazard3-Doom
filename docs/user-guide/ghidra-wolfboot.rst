@@ -25,9 +25,11 @@ The extension supports ordinary standalone plaintext wolfBoot images, with
 SHA-256 digest verification and optional Ed25519/SHA-256 signature verification.
 SHA-384, SHA3-384 and other signature algorithms are not yet verified.
 Ordinary ChaCha20 and AES-CTR encrypted update packages can be explicitly
-decrypted and checked using the standalone tool, then imported as signed
-plaintext into Ghidra. An unsupported or mismatching digest does not, by itself, prevent
-forensic inspection. Mapping permissions are independent of verification status.
+decrypted and checked directly in Ghidra using a manually selected encrypted
+loader, or using the standalone tool before plaintext import. An unsupported
+or mismatching digest does not, by itself, prevent forensic inspection of
+plaintext images. Encrypted imports require digest MATCH and any requested
+signature verification. Mapping permissions remain explicitly selected.
 
 Use JDK 21 for the standalone tools and Ghidra 12.1.3 for the extension.
 No physical target, private key or native cryptographic library is required.
@@ -542,7 +544,7 @@ if the check does not succeed and does not create an extraction output.
 Automated regression tests
 --------------------------
 
-The standalone suite has 199 checks, including independent OpenSSL and
+The standalone suite has 205 checks, including independent OpenSSL and
 upstream wolfBoot signature vectors, encrypted-image vectors for all three
 ciphers, negative signature, digest and decryption cases,
 and 1,000 deterministic parser mutations. Ghidra headless tests additionally
@@ -568,7 +570,8 @@ Or from the same directory in native Linux Bash with a Linux Ghidra installation
 
 Require all tests to pass, including the genuine upstream keyed import
 (``riscv32-upstream-verified``), the unsupported digest test and the decrypted
-image import (``riscv32-decrypted``). The wrappers
+image import (``riscv32-decrypted``), four direct encrypted imports and four
+expected encrypted-import rejections. The wrappers
 print a separate log path for each import. The existing GitHub Actions workflow
 runs standalone tests on Windows and Linux, then builds, installs and runs
 headless Ghidra on Linux. Routine CI requires no private key or upstream
@@ -578,7 +581,10 @@ The digest, coverage and signature baseline passed Windows and Linux
 regressions at commit ``b05be1b3d9d6354090acbe83908dbe4fdc228c10``.
 Cryptographic field highlighting passed native Windows GUI/headless and Linux
 CI at commit ``ca0cf9f723abbc5291fc8479e1f8f33413d4942a``. Encrypted firmware support
-adds standalone and headless tests; updated Ghidra acceptance remains pending.
+passed Windows and WSL standalone tests, Windows GUI import of decrypted
+plaintext and twelve Windows headless imports. Native encrypted import
+(milestone 7.1) adds four successful imports and four rejection tests; updated
+Ghidra and Linux CI acceptance remains pending.
 See the extension's ``docs/testing.md`` and
 ``docs/digest-coverage.md`` for further details.
 
@@ -645,8 +651,9 @@ Encrypted firmware inspection
 
 wolfBoot can encrypt an entire signed update package, including the manifest
 and its ``WOLF`` magic. The ciphertext has no reliable identifying header.
-Do not import the ciphertext as executable code. Use the standalone inspector
-to decrypt and verify the signed image, then import the new plaintext file.
+Do not import the ciphertext as executable code. Select the encrypted loader
+explicitly, or use the standalone inspector to decrypt and verify before
+importing the new plaintext file.
 The encryption key and the public signature-verification key are different.
 No private signing key is needed for inspection.
 
@@ -684,8 +691,94 @@ inspector requires exact ciphertext length and padding, successful SHA-256
 integrity checking and, when requested, successful signature verification
 before exporting a new signed plaintext image.
 
-Exercise: decrypt and inspect the AES-256 reference
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Exercise: import encrypted firmware directly in Ghidra
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Install the updated extension and restart Ghidra. This exercise uses the
+repository's public test-only AES-256 encrypted fixture. No command-line
+preprocessing is required.
+
+#. In the Ghidra project window, select **File > Import File**. Browse to
+   ``ghidra/wolfBoot/src/test/fixtures/riscv32-aes256-encrypted.bin`` within
+   the repository checkout. Do not import the symmetric or public key file.
+#. In the **Format** drop-down, manually select **wolfBoot Encrypted Firmware
+   Image**. Raw Binary is normally offered by default because ciphertext has
+   no recognizable format header. The encrypted loader is intentionally a
+   lower-priority fallback, not an automatic detector.
+#. Select language ``RISCV:LE:32:default:gcc``. Open **Options...** and enter
+   the settings below. Relative fixture paths in this table are relative to
+   ``ghidra/wolfBoot``; use **Browse...** to select actual local files. For
+   native Windows, browse to the checkout on the Windows filesystem.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 45 55
+
+      * - Option
+        - Value for the reference fixture
+      * - Header size
+        - ``256`` (explicit; not ``auto``)
+      * - Payload address
+        - ``0x10000``
+      * - Entry address
+        - ``0x10000``
+      * - Map raw payload as executable
+        - Checked
+      * - Encryption algorithm
+        - ``aes256``
+      * - Symmetric key and nonce/IV file
+        - ``src/test/fixtures/aes256-test-key.bin``
+      * - Trusted Ed25519 public key file (optional)
+        - ``src/test/fixtures/riscv32-signed-public.bin``
+      * - Export decrypted image (optional new file)
+        - Leave empty for analysis without a separate output file
+
+#. Click **OK** to confirm the options, then **OK** to import. The Import
+   Results Summary must report the following in **Additional Information**:
+
+   .. code-block:: text
+
+      Integrity: MATCH (SHA-256)
+      Authenticity: VERIFIED (Ed25519/SHA-256)
+      Boot authorization: NOT CHECKED
+      Decryption: COMPLETED (aes256)
+      Ciphertext: 272 bytes; plaintext: 264 bytes
+
+#. Open the imported program and accept analysis if desired. Double-click
+   ``wolfboot_manifest`` in Program Trees to inspect the persistent verification
+   results, and ``wolfboot_payload`` for disassembly. The same blue, lavender
+   and green colors described above apply to the recovered plaintext. The
+   original encrypted file is not changed.
+
+If the signing public key is omitted, authenticity remains NOT CHECKED. A
+wrong symmetric key, wrong signing key when specified, digest mismatch or
+invalid requested signature causes import failure. The loader does not fall
+back to importing ciphertext or unchecked plaintext.
+
+To export a separate signed plaintext image, select an unused filename with
+**Export decrypted image (optional new file)** in the import options. Use an
+existing private directory. Export is optional and does not require a second
+import; the exported file is produced after verified mapping, independently
+of any subsequent project save. The original signed reference is 264 bytes.
+
+For native encrypted imports, Ghidra's executable path and full-file hashes
+identify the original ciphertext; mapped bytes, digest ranges and colors refer
+to the decrypted plaintext. This distinction is recorded in the manifest.
+
+.. warning::
+
+   Ghidra projects contain plaintext even when separate export is disabled.
+   Native import uses a temporary plaintext staging directory under Java's
+   temporary directory. Normal completion, failure and cancellation clean up
+   staging, but a crash may leave a ``wolfboot-import-*`` directory. Ordinary
+   deletion is not secure erasure. Use private temporary, project and output
+   directories with restrictive permissions or ACLs. Do not supply production
+   keys to CI, or share keys or confidential projects. The extension does not
+   intentionally persist key bytes or key paths in program metadata or saved
+   option state; paths may appear in dialogs and diagnostics.
+
+Exercise: decrypt and inspect the AES-256 reference from the CLI
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The repository includes a 272-byte AES-256 ciphertext independently created
 with OpenSSL from the genuine 264-byte wolfBoot-signed fixture. Its symmetric
@@ -728,7 +821,8 @@ results (additional digest and public-key details are also printed):
 In the Ghidra project window, select **File > Import File** and choose
 ``build/fixtures/riscv32-decrypted.bin``. Use the same settings and matching
 ``riscv32-signed-public.bin`` public-key path as the genuine signed-image
-exercise above. Do not select the symmetric key file in Ghidra. The resulting
+exercise above. The plaintext loader needs only the signing public key, not
+the symmetric key. The resulting
 manifest and payload, verification results and colors should match the
 original signed fixture. To try ChaCha20 or AES-128, select the corresponding
 ``riscv32-chacha20-encrypted.bin`` or ``riscv32-aes128-encrypted.bin`` fixture,
@@ -756,6 +850,6 @@ produce nonzero exit status. The extension's ``docs/encrypted-firmware.md``
 contains the pinned upstream source review, additional mode examples, test
 fixture provenance and the separate upstream encryption acceptance procedure.
 
-Direct ciphertext loading, full partition dumps, delta/compression reconstruction,
+Automatic ciphertext recognition, full partition dumps, delta/compression reconstruction,
 embedded executable loaders, other hash and signature algorithms, and
 device-specific boot authorization remain outside the supported scope.
