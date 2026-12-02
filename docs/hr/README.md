@@ -8,8 +8,8 @@ When adding or removing an English `.rst` page, make the corresponding change he
 
 Croatian prose is UTF-8 and should use correct Croatian characters such as `č`, `ć`, `đ`, `š`, and `ž`. Keep code blocks, command names, filenames, addresses, URLs, reStructuredText labels, `:doc:` / `:ref:` targets, image paths, protocol strings, and toctree targets synchronized with the English page unless the referenced resource itself is language-specific.
 
-Local build:
+Local build (Ubuntu/WSL Bash, from the repository root):
 
 ```bash
-READTHEDOCS_LANGUAGE=hr python -m sphinx -W --keep-going -b html docs docs/_build/html-hr
+./scripts/test-readthedocs.sh --language hr --clean
 ```

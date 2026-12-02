@@ -32,7 +32,19 @@ hazard3_commit = "3c0aca063517bb7fdbe869019c984954c7dd5c97"
 hazard3_upstream_repo = "https://github.com/Wren6991/Hazard3"
 hazard3_upstream_commit = "8af992930f71a69b0e06c38734c1094f41a05ca0"
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "_ext"))
+# Read the Docs runs ``python -m sphinx`` from docs/. Docutils may import a
+# bare language name when it has no built-in language module. In that case
+# docs/hr/ becomes a namespace package without the expected language labels.
+# Keep the source directory off the Python import path; only _ext is needed.
+# Also remove empty entries, which follow Sphinx's changes to the working
+# directory. Do not change the translation source paths or published URLs.
+# See https://sourceforge.net/p/docutils/bugs/522/
+_docs_dir = os.path.realpath(os.path.dirname(__file__))
+sys.path[:] = [
+    entry for entry in sys.path
+    if entry and os.path.realpath(entry) != _docs_dir
+]
+sys.path.insert(0, os.path.join(_docs_dir, "_ext"))
 extensions = ["sphinx.ext.extlinks", "glossary_autolink"]
 
 # Explicit :term: markup can still link ambiguous words.

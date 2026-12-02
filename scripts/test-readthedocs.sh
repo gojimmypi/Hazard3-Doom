@@ -51,7 +51,7 @@ Options:
   --linkcheck           Also check external links after the HTML build
   --clean               Remove previous HTML, doctrees, and linkcheck output
   --recreate-venv       Recreate the local documentation virtual environment
-  --require-rtd-python  Require the exact Python version from .readthedocs.yaml
+  --require-rtd-python  Require the Python major/minor from .readthedocs.yaml
   -h, --help            Show this help
 
 Examples:
@@ -67,10 +67,14 @@ Sphinx release while preserving the rest of docs/requirements.txt.
 
 Documentation regression tests run once before the HTML builds, including
 when --language selects a single language. Glossary and translation parity
-checks cover all languages.
+checks cover all languages. Each selected language is built from docs/ with
+python -m sphinx, explicit language selection, and both serial and parallel
+reading/writing, matching the hosted build invocation.
 
-Use --require-rtd-python when exact Read the Docs interpreter/package parity
-is required.
+Use --require-rtd-python when Read the Docs Python major/minor and pinned
+package parity are required. The Python patch version may differ.
+The virtual environment path is printed during execution.
+
 
 Output:
   build/readthedocs/html/<language>/
@@ -191,7 +195,6 @@ fi
 
 readonly VENV_DIR="${BUILD_ROOT}/.venv-python${LOCAL_PYTHON}"
 readonly VENV_PYTHON="${VENV_DIR}/bin/python"
-readonly SPHINX_BUILD="${VENV_DIR}/bin/sphinx-build"
 readonly COMPAT_REQUIREMENTS="${BUILD_ROOT}/requirements-python${LOCAL_PYTHON}.txt"
 readonly REQUIREMENTS_STAMP="${BUILD_ROOT}/.requirements-python${LOCAL_PYTHON}.sha256"
 
@@ -276,7 +279,7 @@ if [[ -f "${REQUIREMENTS_STAMP}" ]]; then
 fi
 
 if [[ "${requirements_hash}" != "${installed_hash}" ]] ||
-    [[ ! -x "${SPHINX_BUILD}" ]]; then
+    ! "${VENV_PYTHON}" -m sphinx --version >/dev/null 2>&1; then
     info "Installing documentation requirements"
     "${VENV_PYTHON}" -m pip install \
         --disable-pip-version-check \
@@ -290,11 +293,14 @@ actual_python="$(
     "${VENV_PYTHON}" -c 'import platform; print(platform.python_version())'
 )"
 actual_sphinx="$("${VENV_PYTHON}" -m sphinx --version)"
+actual_docutils="$("${VENV_PYTHON}" -c 'import docutils; print(docutils.__version__)')"
 
 info "Build mode: ${BUILD_MODE}"
 info "Read the Docs Python: ${RTD_PYTHON}"
 info "Local Python: ${actual_python}"
 info "Sphinx: ${actual_sphinx}"
+info "Docutils: ${actual_docutils}"
+info "Virtual environment Python: ${VENV_PYTHON}"
 
 if [[ "${BUILD_MODE}" == "local compatibility" ]]; then
     warn "This catches normal RST, reference, directive, image, and Sphinx warning failures."
@@ -322,10 +328,14 @@ run_documentation_tests() {
 
     # Use the same interpreter and Sphinx version as the documentation builds.
     # Discover all documentation tests, including future test modules.
-    if ! PYTHONDONTWRITEBYTECODE=1 "${VENV_PYTHON}" -m unittest discover \
-        -s "${DOCS_DIR}/tests" \
-        -p 'test_*.py' \
-        -v; then
+    [[ -f "${DOCS_DIR}/tests/test_language_imports.py" ]] ||
+        die "Missing language import regression tests: ${DOCS_DIR}/tests/test_language_imports.py"
+
+    if ! (
+        cd -- "${DOCS_DIR}"
+        PYTHONDONTWRITEBYTECODE=1 "${VENV_PYTHON}" -m unittest discover \
+            -s tests -p 'test_*.py' -v
+    ); then
         die "Documentation regression tests failed."
     fi
 
@@ -337,27 +347,29 @@ build_language() {
     local output_dir="${BUILD_ROOT}/html/${lang}"
     local doctree_dir="${BUILD_ROOT}/doctrees/${lang}"
 
-    printf '\n=== Read the Docs HTML build: %s ===\n' "${lang}"
+    local jobs
+    for jobs in 1 auto; do
+        printf '\n=== Read the Docs HTML build: %s (-j %s) ===\n' "${lang}" "${jobs}"
 
-    rm -rf -- "${output_dir}" "${doctree_dir}"
-    mkdir -p "${output_dir}" "${doctree_dir}"
+        rm -rf -- "${output_dir}" "${doctree_dir}"
+        mkdir -p "${output_dir}" "${doctree_dir}"
 
-    READTHEDOCS=True \
-    READTHEDOCS_LANGUAGE="${lang}" \
-    READTHEDOCS_VERSION="${READTHEDOCS_VERSION:-latest}" \
-    READTHEDOCS_GIT_IDENTIFIER="${READTHEDOCS_GIT_IDENTIFIER:-${git_identifier}}" \
-    READTHEDOCS_CANONICAL_URL="${READTHEDOCS_CANONICAL_URL:-https://hazard3-doom.readthedocs.io/${lang}/latest/}" \
-        "${SPHINX_BUILD}" \
-        -T \
-        -E \
-        -W \
-        --keep-going \
-        -b html \
-        -d "${doctree_dir}" \
-        "${DOCS_DIR}" \
-        "${output_dir}"
-
-    pass "HTML build: ${lang}"
+        # Match the hosted working directory, Python entry point, explicit
+        # language override and parallel options. Never hide namespace imports
+        # with Python's safe-path option or a different working directory.
+        (
+            cd -- "${DOCS_DIR}"
+            READTHEDOCS=True \
+            READTHEDOCS_LANGUAGE="${lang}" \
+            READTHEDOCS_VERSION="${READTHEDOCS_VERSION:-latest}" \
+            READTHEDOCS_GIT_IDENTIFIER="${READTHEDOCS_GIT_IDENTIFIER:-${git_identifier}}" \
+            READTHEDOCS_CANONICAL_URL="${READTHEDOCS_CANONICAL_URL:-https://hazard3-doom.readthedocs.io/${lang}/latest/}" \
+                "${VENV_PYTHON}" -m sphinx \
+                -T -E -W --keep-going -j "${jobs}" -b html \
+                -d "${doctree_dir}" -D "language=${lang}" . "${output_dir}"
+        )
+        pass "HTML build: ${lang} (-j ${jobs})"
+    done
     info "Open: ${output_dir}/index.html"
 }
 
@@ -371,20 +383,17 @@ linkcheck_language() {
     rm -rf -- "${output_dir}" "${doctree_dir}"
     mkdir -p "${output_dir}" "${doctree_dir}"
 
-    READTHEDOCS=True \
-    READTHEDOCS_LANGUAGE="${lang}" \
-    READTHEDOCS_VERSION="${READTHEDOCS_VERSION:-latest}" \
-    READTHEDOCS_GIT_IDENTIFIER="${READTHEDOCS_GIT_IDENTIFIER:-${git_identifier}}" \
-    READTHEDOCS_CANONICAL_URL="${READTHEDOCS_CANONICAL_URL:-https://hazard3-doom.readthedocs.io/${lang}/latest/}" \
-        "${SPHINX_BUILD}" \
-        -T \
-        -E \
-        -W \
-        --keep-going \
-        -b linkcheck \
-        -d "${doctree_dir}" \
-        "${DOCS_DIR}" \
-        "${output_dir}"
+    (
+        cd -- "${DOCS_DIR}"
+        READTHEDOCS=True \
+        READTHEDOCS_LANGUAGE="${lang}" \
+        READTHEDOCS_VERSION="${READTHEDOCS_VERSION:-latest}" \
+        READTHEDOCS_GIT_IDENTIFIER="${READTHEDOCS_GIT_IDENTIFIER:-${git_identifier}}" \
+        READTHEDOCS_CANONICAL_URL="${READTHEDOCS_CANONICAL_URL:-https://hazard3-doom.readthedocs.io/${lang}/latest/}" \
+            "${VENV_PYTHON}" -m sphinx \
+            -T -E -W --keep-going -j auto -b linkcheck \
+            -d "${doctree_dir}" -D "language=${lang}" . "${output_dir}"
+    )
 
     pass "External link check: ${lang}"
 }

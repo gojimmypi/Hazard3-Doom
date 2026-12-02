@@ -17,14 +17,35 @@ The [SERV bootloader sweep](bootloader-sweep.md) is a separate workflow.
 On Windows, run the documentation build from WSL/Ubuntu. The commands below
 are Bash/Linux commands, not PowerShell or `cmd.exe` commands.
 
+From the repository root, use the same test script as GitHub Actions:
+
 ```bash
-python3 -m venv .venv-docs
-source .venv-docs/bin/activate
-python -m pip install -r docs/requirements.txt
-python -m sphinx -W --keep-going -b html docs docs/_build/html
+./scripts/test-readthedocs.sh --clean
 ```
 
-Open `docs/_build/html/index.html`.
+The script creates its virtual environment under
+`build/readthedocs/.venv-python<major.minor>/` and prints the actual Python
+executable path and dependency versions. It runs the regression tests and
+fresh serial and parallel HTML builds for English, French, and Croatian.
+Open `build/readthedocs/html/en/index.html`.
+
+For hosted Python major/minor and pinned dependency parity, use:
+
+```bash
+./scripts/test-readthedocs.sh --require-rtd-python --clean
+```
+
+Read the Docs uses Python 3.12 as specified in `.readthedocs.yaml`. If that
+interpreter is unavailable, the normal test command can use a supported
+older Python with compatible Sphinx and Docutils versions. The strict
+parity command fails instead of silently falling back.
+
+The hosted build runs `python -m sphinx` from `docs/` with an explicit
+`-D language=<code>` and `-j auto`. Run tests with that working directory and
+entry point: otherwise Python may not expose the same namespace-package
+collision as the hosted build. `conf.py` removes the documentation source
+root from the Python import path while retaining the `_ext/` directory.
+The existing `fr/` and `hr/` translation source paths are unchanged.
 
 
 ## Localization
@@ -40,16 +61,16 @@ Add each new project as a [translation](./images/readthedocs-add-translation.png
 Build the Croatian documentation with:
 
 ```bash
-READTHEDOCS_LANGUAGE=hr python -m sphinx -W --keep-going -b html docs docs/_build/html-hr
+./scripts/test-readthedocs.sh --language hr --clean
 ```
 
 Build the French documentation with:
 
 ```bash
-READTHEDOCS_LANGUAGE=fr python -m sphinx -W --keep-going -b html docs docs/_build/html-fr
+./scripts/test-readthedocs.sh --language fr --clean
 ```
 
-Open `docs/_build/html-hr/index.html` or `docs/_build/html-fr/index.html`.
+Open `build/readthedocs/html/hr/index.html` or `build/readthedocs/html/fr/index.html`.
 
 The repository-root `.readthedocs.yaml` is the build configuration used by Read the Docs. Each translated Read the Docs project should use its matching language and be linked as a translation of the English project. All language projects can use the same repository and branch; `docs/conf.py` selects the translated source tree from `READTHEDOCS_LANGUAGE`.
 
@@ -142,13 +163,10 @@ local documentation environment activated):
 python3 -m unittest discover -s docs/tests -p 'test_glossary*.py' -v
 ```
 
-Run the three language builds separately with fresh output/doctree directories:
+Run the complete regression suite and serial/parallel language builds:
 
 ```bash
-for lang in en fr hr; do
-    READTHEDOCS_LANGUAGE="$lang" python3 -m sphinx -W --keep-going -E -a \
-        -b html -d "docs/_build/doctrees-$lang" docs "docs/_build/html-$lang" || exit 1
-done
+./scripts/test-readthedocs.sh --clean
 ```
 
 Check a nested page, an existing hyperlink, a repeated term, a code example,
