@@ -106,24 +106,35 @@ public class CheckWolfBootImport extends GhidraScript {
     }
 
     private static void checkOptions(WolfBootLoader loader, boolean encrypted) {
-        // These loaders and their superclass do not use provider/spec for defaults.
+        // Null provider/spec exercises generic defaults without image-specific settings.
+        boolean modern = ghidra.framework.Application.getApplicationVersion().matches("12\\.2(?:\\..*)?");
+        String headerDefault = modern && encrypted ? "256" : "auto";
         List<Option> defaults = loader.getDefaultOptions(null, null, null, false, false);
         List<Option> copies = defaults.stream().map(Option::copy).toList();
         OptionsEditorPanel panel = new OptionsEditorPanel(copies, null);
-        checkText(panel, copies, "headerSize", "auto", "256", false);
+        checkText(panel, copies, "headerSize", headerDefault, "512", false);
         checkText(panel, copies, "payloadAddress", "", "0x10000", false);
         checkText(panel, copies, "entryAddress", "", "0x10000", false);
-        checkText(panel, copies, "publicKey", "", "public key.bin", encrypted);
+        checkText(panel, copies, "publicKey", "", "public key.bin", encrypted || modern);
         Option executable = findOption(copies, "executable");
         JCheckBox checkbox = (JCheckBox) namedEditor(panel, executable.getName());
         require(Boolean.FALSE.equals(executable.getValue()), "Executable default changed");
         checkbox.setSelected(true);
         require(Boolean.TRUE.equals(executable.getValue()), "Checkbox did not update option");
         checkArgument(executable, "false", false);
+        if (modern) {
+            Option remember = findOption(copies, "remember");
+            require(Boolean.FALSE.equals(remember.getValue()), "Remember must be opt-in");
+            checkArgument(remember, "true", true);
+            require(copies.stream().noneMatch(o -> "-loader-approveProfilePaths".equals(o.getArg())),
+                "Obsolete companion approval option must not be present");
+            require(hasLayout(panel, "PairLayout") && !hasLayout(panel, "TwoColumnPairLayout"),
+                "Importer must use Ghidra's single-column option layout");
+        }
         if (encrypted) {
             Option mode = findOption(copies, "decryptMode");
             JComboBox<?> selector = (JComboBox<?>) namedEditor(panel, mode.getName());
-            require("".equals(mode.getValue()), "Encryption mode default changed");
+            require((modern ? "auto" : "").equals(mode.getValue()), "Encryption mode default changed");
             selector.setSelectedItem("aes256");
             require("aes256".equals(mode.getValue()), "Encryption selector did not update option");
             checkArgument(mode, "chacha20", "chacha20");
@@ -131,7 +142,7 @@ public class CheckWolfBootImport extends GhidraScript {
             checkText(panel, copies, "decryptedImage", "", "exported image.bin", true);
         }
         // Edits to the copied dialog options must not mutate the originals.
-        require("auto".equals(findOption(defaults, "headerSize").getValue()), "Original option changed");
+        require(headerDefault.equals(findOption(defaults, "headerSize").getValue()), "Original option changed");
         require(Boolean.FALSE.equals(findOption(defaults, "executable").getValue()), "Original checkbox changed");
     }
 
@@ -157,6 +168,17 @@ public class CheckWolfBootImport extends GhidraScript {
     private static Option findOption(List<Option> options, String arg) {
         return options.stream().filter(o -> ("-loader-" + arg).equals(o.getArg())).findFirst()
             .orElseThrow(() -> new IllegalStateException("Missing loader argument: " + arg));
+    }
+
+    private static boolean hasLayout(Component component, String layoutName) {
+        if (component instanceof Container container) {
+            if (container.getLayout() != null &&
+                    layoutName.equals(container.getLayout().getClass().getSimpleName())) return true;
+            for (Component child : container.getComponents()) {
+                if (hasLayout(child, layoutName)) return true;
+            }
+        }
+        return false;
     }
 
     private static Component namedEditor(Component component, String name) {

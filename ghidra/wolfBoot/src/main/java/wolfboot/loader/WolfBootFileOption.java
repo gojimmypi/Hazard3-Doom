@@ -38,28 +38,35 @@ import ghidra.app.util.Option;
 /** Only a path is held in the options dialog; no key contents or SaveState. */
 final class WolfBootFileOption extends WolfBootOption {
     private final boolean output;
+    private final File directory;
 
     WolfBootFileOption(String name, String value, String arg, boolean output) {
+        this(name, value, arg, output, null);
+    }
+
+    WolfBootFileOption(String name, String value, String arg, boolean output, File directory) {
         super(name, value, arg);
         this.output = output;
+        this.directory = directory;
     }
 
     @Override public Option copy() {
-        return new WolfBootFileOption(getName(), (String) getValue(), getArg(), output);
+        return new WolfBootFileOption(getName(), (String) getValue(), getArg(), output, directory);
     }
 
     @Override protected Component createEditor() {
         JPanel panel = new JPanel(new BorderLayout(4, 0));
         JTextField field = new JTextField((String) getValue(), 32);
+        field.setToolTipText(field.getText());
         field.getDocument().addDocumentListener(new DocumentListener() {
-            private void changed() { setValue(field.getText()); }
+            private void changed() { setValue(field.getText()); field.setToolTipText(field.getText()); }
             @Override public void insertUpdate(DocumentEvent event) { changed(); }
             @Override public void removeUpdate(DocumentEvent event) { changed(); }
             @Override public void changedUpdate(DocumentEvent event) { changed(); }
         });
         JButton browse = new JButton("Browse...");
         browse.addActionListener(event -> {
-            JFileChooser chooser = new JFileChooser();
+            JFileChooser chooser = new JFileChooser(directory);
             chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
             if (!field.getText().isBlank()) chooser.setSelectedFile(new File(field.getText()));
             int result = output ? chooser.showSaveDialog(panel) : chooser.showOpenDialog(panel);

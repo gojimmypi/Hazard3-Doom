@@ -80,7 +80,7 @@ never select a private key. Reads are bounded to 45 bytes.
 
 | Authenticity result | Meaning |
 | --- | --- |
-| NOT CHECKED | No key was selected. |
+| NOT CHECKED | No key was selected. The import summary and manifest explicitly report `Signature detail: No public key selected`. |
 | VERIFIED | Firmware digest matches, key hint matches and the signature verifies against the supplied key. |
 | KEY_MISMATCH | SHA-256 of supplied raw key differs from HDR_PUBKEY. |
 | INVALID_SIGNATURE | Ed25519 signature does not verify against the supplied key and checked digest. |

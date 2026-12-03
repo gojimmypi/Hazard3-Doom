@@ -4,6 +4,7 @@
 [![Tiny Tapeout](../../actions/workflows/tt-fpga-ulx.yaml/badge.svg)](../../actions/workflows/tt-fpga-ulx.yaml)
 [![Documentation](../../actions/workflows/docs.yml/badge.svg)](../../actions/workflows/docs.yml)
 [![Deploy Web UI](../../actions/workflows/pages.yml/badge.svg)](../../actions/workflows/pages.yml)
+[![Ghidra wolfBoot regression tests](https://github.com/gojimmypi/Hazard3-Doom/actions/workflows/ghidra-wolfboot.yml/badge.svg)](https://github.com/gojimmypi/Hazard3-Doom/actions/workflows/ghidra-wolfboot.yml)
 
 # Hazard3-Doom for ULX3S and ULX4M
 

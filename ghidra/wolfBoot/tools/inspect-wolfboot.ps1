@@ -39,9 +39,14 @@ Examples:
 Encrypted input (explicit mode, key/IV file, header size, new signed plaintext output):
   IMAGE --header-size 256 --decrypt aes256 --decrypt-key KEY_FILE --decrypted-image NEW_FILE
   Add --verify-signature PUBLIC_KEY to require signature verification before export.
+  --decrypt auto selects only a unique supported raw key/IV size.
+  --ghidra-config FILE reads the same properties as the 12.2 loader.
+  --use-profile-paths explicitly approves file paths in the selected profile.
+  With a profile, mode and header may be omitted; explicit path arguments override.
 
 Additional arguments are passed directly to WolfBootInspect.
-Relative image, key and output paths are resolved from the caller's directory.
+Explicit relative paths are resolved from the caller's directory. Profile paths
+are resolved from the companion file's directory.
 If the parser has not been built, tools/test-parser.ps1 is run first.
 '@
 }

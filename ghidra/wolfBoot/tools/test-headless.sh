@@ -24,16 +24,30 @@
 
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-# Optional directory with additional upstream-signed architecture fixtures.
+# Preserve the optional positional signed-fixture directory; add path overrides.
 show_output=false
-if [[ ${1:-} == --show-output ]]; then
-    show_output=true
-    shift
-fi
-if (( $# > 1 )); then
-    echo "Usage: $0 [--show-output] [signed-fixture-directory]" >&2
-    exit 1
-fi
+install_dir=''
+explicit_java=''
+positional=()
+usage() {
+    printf '%s\n' "Usage: $0 [--show-output] [--ghidra-install-dir DIR] [--java-home DIR] [signed-fixture-directory]" \
+        'Defaults: tools/ghidra-defaults.conf; GHIDRA_INSTALL_DIR and compatible JAVA_HOME override discovery.'
+}
+while (( $# )); do
+    case "$1" in
+        --show-output) show_output=true; shift ;;
+        --ghidra-install-dir|--java-home)
+            if (( $# < 2 )); then usage >&2; exit 1; fi
+            if [[ $1 == --ghidra-install-dir ]]; then install_dir=$2; else explicit_java=$2; fi
+            shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; positional+=("$@"); break ;;
+        -*) usage >&2; exit 1 ;;
+        *) positional+=("$1"); shift ;;
+    esac
+done
+set -- "${positional[@]}"
+if (( $# > 1 )); then usage >&2; exit 1; fi
 signed_dir=""
 if (( $# == 1 )); then
     if [[ ! -d "$1" ]]; then
@@ -52,39 +66,13 @@ if (( $# == 1 )); then
     done
 fi
 
-# Resolve before changing directory so relative paths work too.
-# A Windows installation is not a substitute for a native Linux distribution.
-print_install_guidance() {
-    printf '%s\n' \
-        'Set GHIDRA_INSTALL_DIR to an extracted native Linux Ghidra installation.' \
-        'Example: export GHIDRA_INSTALL_DIR=/path/to/ghidra_12.1.3_PUBLIC' \
-        'If using native Windows Ghidra, run tools/test-headless.ps1 in PowerShell instead.' \
-        'For parser-only testing (no Ghidra required), run bash tools/test-parser.sh.' >&2
-}
-if [[ -z ${GHIDRA_INSTALL_DIR:-} ]]; then
-    echo 'FAIL: GHIDRA_INSTALL_DIR is not set.' >&2
-    print_install_guidance
-    exit 1
-fi
-if [[ ! -d "$GHIDRA_INSTALL_DIR" ]]; then
-    printf 'FAIL: Ghidra installation directory does not exist or is not accessible: %s\n' "$GHIDRA_INSTALL_DIR" >&2
-    print_install_guidance
-    exit 1
-fi
-if ! resolved_install_dir=$(cd -- "$GHIDRA_INSTALL_DIR" && pwd -P); then
-    printf 'FAIL: Cannot resolve Ghidra installation directory: %s\n' "$GHIDRA_INSTALL_DIR" >&2
-    print_install_guidance
-    exit 1
-fi
-GHIDRA_INSTALL_DIR=$resolved_install_dir
+# Resolve paths before changing directory, exactly as the rebuild helper does.
+# shellcheck source=ghidra-environment.sh
+source "$root/tools/ghidra-environment.sh"
+ghidra_resolve_environment "$install_dir" "$explicit_java"
 cd "$root"
 analyzer="$GHIDRA_INSTALL_DIR/support/analyzeHeadless"
-if [[ ! -f "$analyzer" || ! -x "$analyzer" ]]; then
-    printf 'FAIL: Ghidra headless launcher missing or not executable: %s\n' "$analyzer" >&2
-    print_install_guidance
-    exit 1
-fi
-printf 'Ghidra installation: %s\n' "$GHIDRA_INSTALL_DIR"
+printf 'Ghidra installation: %s (%s)\nJAVA_HOME: %s\n' "$GHIDRA_INSTALL_DIR" "$ghidra_version" "$JAVA_HOME"
 
 # CI installs into the distribution. Custom per-user settings directories
 # are supported by Ghidra itself, so do not assume a fixed Linux user path.
@@ -238,11 +226,15 @@ check_architecture riscv32-decrypted "$decrypted" \
     9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e
 printf 'PASS: encrypted firmware decryption and Ghidra import\n'
 
+# Manual and negative tests use an unconfigured copy to preserve their explicit-only semantics.
+manual_aes="$run_dir/manual-aes256.bin"
+cp -- "$fixture_dir/riscv32-aes256-encrypted.bin" "$manual_aes"
 # Direct native encrypted import: no CLI-produced plaintext is used as input.
 check_native_encrypted() {
     local name=$1 mode=$2 key_status=$3 export_path=$4
     local ciphertext="$fixture_dir/riscv32-$mode-encrypted.bin" fingerprint=none
     local options=()
+    if [[ "$mode" == aes256 ]]; then ciphertext=$manual_aes; fi
     if [[ "$key_status" == VERIFIED ]]; then
         options+=(-loader-publicKey "$fixture_dir/riscv32-signed-public.bin")
         fingerprint=9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e
@@ -266,6 +258,91 @@ check_native_encrypted native-aes128 aes128 VERIFIED ""
 check_native_encrypted native-aes256 aes256 VERIFIED "$run_dir/native-export.bin"
 check_native_encrypted native-digest-only aes256 'NOT CHECKED' ""
 
+# Only Ghidra 12.2 enables companion defaults, auto cipher and remembered profiles.
+if [[ $ghidra_version == 12.2 || $ghidra_version == 12.2.* ]]; then
+    check_profile_import() {
+        local name=$1 mode=$2 ciphertext=$3
+        shift 3
+        local -a selection=(-loader WolfBootEncryptedLoader -processor RISCV:LE:32:default -cspec gcc) expected_compiler=()
+        local -a keys=(-loader-decryptKey "$fixture_dir/$mode-test-key.bin" -loader-publicKey "$fixture_dir/riscv32-signed-public.bin")
+        if [[ $name == profile-paths ]]; then keys=(); fi
+        if [[ $name == profile-save || $name == profile-recall || $name == profile-paths ]]; then
+            selection=()
+            expected_compiler=(gcc)
+        fi
+        run_headless "$name" "$run_dir/$name.log" \
+            "CheckWolfBootArchitecture\\.java> PASS: wolfBoot native encrypted import $mode VERIFIED([[:space:]]+\\(GhidraScript\\))?[[:space:]]*$" \
+            "$run_dir" "wolfboot-$name" -import "$ciphertext" \
+            "${selection[@]}" \
+            "${keys[@]}" \
+            "$@" -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java \
+            "$fixture_dir/riscv32-signed.bin" RISCV:LE:32:default 0x10000 130000006f000000 4 \
+            VERIFIED 9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e "$mode" "$ciphertext" "${expected_compiler[@]}"
+    }
+    for mode in chacha20 aes128 aes256; do
+        auto_image="$fixture_dir/riscv32-$mode-encrypted.bin"
+        if [[ $mode == aes256 ]]; then auto_image=$manual_aes; fi
+        check_profile_import "auto-$mode" "$mode" "$auto_image" \
+            -loader-decryptMode auto -loader-payloadAddress 0x10000 -loader-entryAddress 0x10000 -loader-executable true
+    done
+    # Use a unique local copy so testing does not modify a user's saved profile.
+    profile_image="$run_dir/profile-aes256.bin"
+    cp -- "$fixture_dir/riscv32-aes256-encrypted.bin" "$profile_image"
+    cp -- "$fixture_dir/riscv32-aes256-encrypted.bin.ghidra-wolfboot.properties" "$profile_image.ghidra-wolfboot.properties"
+    # Exercise all three companion file paths, including export, on a disposable copy.
+    cp -- "$fixture_dir/aes256-test-key.bin" "$fixture_dir/riscv32-signed-public.bin" "$run_dir/"
+    printf '\nexportDecryptedImage=profile-export.bin\n' >> "$profile_image.ghidra-wolfboot.properties"
+    check_profile_import profile-paths aes256 "$profile_image"
+    cmp -- "$run_dir/profile-export.bin" "$fixture_dir/riscv32-signed.bin"
+    # Retry with an existing export destination; the importer must not replace it.
+    # A distinct sentinel detects even replacement with identical plaintext.
+    printf 'existing export sentinel\n' > "$run_dir/profile-export.bin"
+    cp -- "$run_dir/profile-export.bin" "$run_dir/profile-export-sentinel.bin"
+    rejected_log="$run_dir/profile-existing-export.log"
+    "$analyzer" "$run_dir" wolfboot-profile-existing-export -import "$profile_image" \
+        -noanalysis -deleteProject >"$rejected_log" 2>&1 || true
+    grep -Fq 'Plaintext export requires a new file in an existing directory' "$rejected_log"
+    ! grep -Eq 'REPORT: (Import succeeded|Save succeeded)' "$rejected_log" || exit 1
+    cmp -- "$run_dir/profile-export.bin" "$run_dir/profile-export-sentinel.bin"
+    printf 'PASS: Ghidra 12.2 companion key and export paths (no approval; no overwrite)\n'
+    # Retest remembered settings independently of file paths.
+    sed -i '/^trustedPublicKeyFile=/d; /^symmetricKeyFile=/d; /^exportDecryptedImage=/d' "$profile_image.ghidra-wolfboot.properties"
+    check_profile_import profile-save aes256 "$profile_image" -loader-remember true
+    rm -- "$profile_image.ghidra-wolfboot.properties"
+    check_profile_import profile-recall aes256 "$profile_image" -loader-remember false
+    run_headless 'profile-plaintext' "$run_dir/profile-plaintext.log" \
+        'CheckWolfBootArchitecture\.java> PASS: wolfBoot signature import VERIFIED([[:space:]]+\(GhidraScript\))?[[:space:]]*$' \
+        "$run_dir" wolfboot-profile-plaintext -import "$fixture_dir/riscv32-signed.bin" \
+        -loader-publicKey "$fixture_dir/riscv32-signed-public.bin" \
+        -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java \
+        "$fixture_dir/riscv32-signed.bin" RISCV:LE:32:default 0x10000 130000006f000000 4 \
+        VERIFIED 9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e \
+        -postScript CheckWolfBootArchitecture.java discovery \
+        "$fixture_dir/riscv32-aes256-encrypted.bin" "$profile_image"
+    grep -Fq 'PASS: wolfBoot configured loader discovery, fallback and manual override' "$run_dir/profile-plaintext.log" || {
+        echo 'FAIL: configured loader discovery regression' >&2; exit 1;
+    }
+    printf 'PASS: Ghidra 12.2 auto cipher, companion and remembered import settings\n'
+    grep -Fq 'PASS: wolfBoot companion key defaults survive Options editor' "$run_dir/profile-plaintext.log" || {
+        echo 'FAIL: companion editor key regression' >&2; exit 1;
+    }
+    printf 'PASS: Ghidra 12.2 automatic format and language selection\n'
+    compiled="$fixture_dir/compiled-riscv"
+    compiled_cipher="$compiled/telemetry-aes256-encrypted.bin"
+    run_headless 'compiled-riscv' "$run_dir/compiled-riscv.log" \
+        'CheckWolfBootArchitecture\.java> PASS: wolfBoot compiled RISC-V encrypted firmware([[:space:]]+\(GhidraScript\))?[[:space:]]*$' \
+        "$run_dir" wolfboot-compiled-riscv -import "$compiled_cipher" \
+        -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java compiled \
+        "$compiled/telemetry-signed.bin" "$compiled/telemetry-payload.bin" "$compiled_cipher" "$compiled/telemetry-public.bin" true false
+    run_headless 'compiled-riscv-label-override' "$run_dir/compiled-riscv-label-override.log" \
+        'CheckWolfBootArchitecture\.java> PASS: wolfBoot compiled RISC-V encrypted firmware([[:space:]]+\(GhidraScript\))?[[:space:]]*$' \
+        "$run_dir" wolfboot-compiled-riscv-label-override -import "$compiled_cipher" \
+        -loader-applyLabels false -loader-anchorLabels true \
+        -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java compiled \
+        "$compiled/telemetry-signed.bin" "$compiled/telemetry-payload.bin" "$compiled_cipher" "$compiled/telemetry-public.bin" false true
+    printf 'PASS: wolfBoot compiled RISC-V encrypted firmware\n'
+fi
+
 # Ghidra can return exit zero after rejecting an input. Require the specific
 # failure and import-failed marker, and no saved program or exported plaintext.
 reject_native_encrypted() {
@@ -285,9 +362,9 @@ reject_native_encrypted() {
     fi
     printf 'PASS: wolfBoot native encrypted rejection %s (log: %s)\n' "$name" "$log"
 }
-reject_native_encrypted native-wrong-key "$fixture_dir/riscv32-aes256-encrypted.bin" \
+reject_native_encrypted native-wrong-key "$manual_aes" \
     "$run_dir/aes256-wrong-test-key.bin" "$fixture_dir/riscv32-signed-public.bin" 'Decrypted WOLF magic missing'
-reject_native_encrypted native-wrong-public "$fixture_dir/riscv32-aes256-encrypted.bin" \
+reject_native_encrypted native-wrong-public "$manual_aes" \
     "$fixture_dir/aes256-test-key.bin" "$fixture_dir/ed25519-test-public.bin" 'Authenticity: KEY_MISMATCH'
 reject_native_encrypted native-corrupt-signature "$run_dir/aes256-corrupt-signature.bin" \
     "$fixture_dir/aes256-test-key.bin" "$fixture_dir/riscv32-signed-public.bin" 'Authenticity: INVALID_SIGNATURE'

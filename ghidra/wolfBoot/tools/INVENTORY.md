@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 10
+Files inventoried: 16
 
-Total bytes: 55270
+Total bytes: 98879
 
 ## Verification
 
@@ -27,13 +27,19 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 221 | `2978946f0a745c8cd5f981a666f663500feafe880b89995d1c1ac57fa392660d` | REVIEW | Markdown documentation |
-| `extension-status.ps1` | 6734 | `7f111bad9e771ca0ec282b6a895aa981a87c412f7ef0658675c7d22b577103fe` | REVIEW | File |
+| `README.md` | 2521 | `3def983dc1064545a4c276540617c966f63dc30b0eeecdd30739e69d651aa897` | REVIEW | Markdown documentation |
+| `extension-status.ps1` | 6756 | `189bdc230b3f69079e24d9cd63039da5fae2fcc760b3b0a2eca9dfed7d7eb544` | REVIEW | File |
 | `extract-keystore-public-key.py` | 2939 | `97ffc98c1a974b52ff82b51c51e005ba303e1945b90ddbaf07f7303a34f8c2f7` | REVIEW | File |
-| `inspect-wolfboot.ps1` | 3160 | `a02f2a1f3334910a1a71bb91f64243015cf3d24824d6f4f7c963075b5b91b636` | REVIEW | File |
-| `inspect-wolfboot.sh` | 2125 | `2f815393940252ca716561cf27c117ad401617834b2d8c019d209cb515c3b97a` | REVIEW | Shell script |
-| `rebuild.ps1` | 4506 | `0ae4fb56a2e48d4aa443a2c24054cf9bb352d52b7e55e398782bbc72325c8bb5` | REVIEW | File |
-| `test-headless.ps1` | 17139 | `0b700cf68a1725e4a4e68c412e7ebcf14c04aa557c38c1173afbe18b87e86d6d` | REVIEW | File |
-| `test-headless.sh` | 14985 | `a2d2a5b740b7e45050e9eb49e16d015eea0b2b034f832b01df0f33b198e6162b` | REVIEW | Shell script |
+| `ghidra-defaults.conf` | 729 | `0e12f7307254a23fc702439797d16412cd124b3ab191949ab0fc31535aee387c` | REVIEW | File |
+| `ghidra-environment.ps1` | 7527 | `38c77ee08a47de4d3debc27160c763256a641520dd8a32b9a791662f366fedd3` | REVIEW | File |
+| `ghidra-environment.sh` | 6498 | `724dd174e3528b92c98f3477bd99de0c2d527ded24ddb3c257d1ad9c68ecfa65` | REVIEW | Shell script |
+| `inspect-wolfboot.ps1` | 3508 | `82514ef1534bbaa2ca48784d10aaa0ed13b50ed8b7c3fb22b6508e0f94626fa3` | REVIEW | File |
+| `inspect-wolfboot.sh` | 2473 | `0ea40f87aa707079f8bfbf1453ef6f6c7466a2f3b95d70434dcb2ffd3a6c4e0f` | REVIEW | Shell script |
+| `rebuild.ps1` | 4715 | `e76c61f685ab40b6c1e1e8d75638dc9d0da92327e7596856e6ec144e0b4bd0ec` | REVIEW | File |
+| `rebuild.sh` | 3566 | `e4a00a59d7f7b2127ddd0ea8c7332938811d5a125aa5a16b0acb312939e9940c` | REVIEW | Shell script |
+| `test-gradle-native-access.ps1` | 4319 | `288ccee59e5a178e59f1fffe54cdf5d86cfbf0702bd390a48df728e7d4227ed9` | REVIEW | File |
+| `test-gradle-native-access.sh` | 2710 | `76eb12d31d8d98921f972e35d092b54a0ac948c0be50328dbf68861023478d15` | REVIEW | Shell script |
+| `test-headless.ps1` | 25967 | `3e8f425bfaa868b7a868bf7b18673c47cfab403a0c201eb81de58e4b7df7bc1f` | REVIEW | File |
+| `test-headless.sh` | 21190 | `39cd6bb07036601d31e39d8741dc96c6aeb7f0208ac61e5a693b88f7c85476ce` | REVIEW | Shell script |
 | `test-parser.ps1` | 1938 | `dd04cab8711dee46df51c1493d59a18b05a9b3b9276451fd0bcef108c6db9911` | REVIEW | File |
 | `test-parser.sh` | 1523 | `4c4f69368c6402b28dc49567e4399925cb4e23c85faba7fb64851a982a6bb14e` | REVIEW | Shell script |

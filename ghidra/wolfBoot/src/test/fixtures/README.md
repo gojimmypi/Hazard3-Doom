@@ -157,3 +157,20 @@ for mode, key_size, iv_size, cipher in (
     with Path(f'riscv32-{mode}-encrypted.bin').open('xb') as output:
         output.write(encrypted)
 ```
+
+
+The AES-256 fixture has an adjacent `riscv32-aes256-encrypted.bin.ghidra-wolfboot.properties`
+profile for Ghidra 12.2 (`format=encrypted`, RISC-V language, GCC compiler,
+header 256, payload and entry `0x10000`, executable, `aes256`). The signed
+plaintext fixture has a corresponding `format=plaintext` profile. The AES-256
+profile includes the public test key and symmetric test key/IV paths; review
+these in the importer. Its optional export path is commented out
+so repeat imports do not attempt to overwrite plaintext. See [import configuration](../../../docs/import-configuration.md)
+for the format and the manual/CLI workflow.
+
+
+## Compiled RV32 firmware fixture
+
+See [compiled-riscv/README.md](compiled-riscv/README.md) for the compiled C
+firmware, independent OpenSSL signing/encryption, test-only keys and generation
+commands. This fixture exercises a larger payload with real compiled code.

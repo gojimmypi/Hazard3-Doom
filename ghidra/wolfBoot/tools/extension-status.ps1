@@ -23,7 +23,7 @@
 
 [CmdletBinding()]
 param(
-    [string]$GhidraInstallDir = $env:GHIDRA_INSTALL_DIR,
+    [string]$GhidraInstallDir,
     [string]$ExtensionDir,
     [string]$Archive,
     [switch]$RequireInstalled
@@ -31,13 +31,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-if ([string]::IsNullOrWhiteSpace($GhidraInstallDir)) {
-    throw 'Set GHIDRA_INSTALL_DIR or specify -GhidraInstallDir.'
-}
-if (-not (Test-Path -LiteralPath $GhidraInstallDir -PathType Container)) {
-    throw "Ghidra installation directory not found: $GhidraInstallDir"
-}
-$GhidraInstallDir = (Resolve-Path -LiteralPath $GhidraInstallDir).ProviderPath
+. (Join-Path $PSScriptRoot 'ghidra-environment.ps1')
+$GhidraInstallDir = Resolve-GhidraInstallDir $GhidraInstallDir
 
 function Report-InstallProblem([string]$Message) {
     $guidance = 'Use File > Install Extensions to install/enable the current ZIP, then exit Ghidra completely and restart. For a custom settings directory, pass -ExtensionDir with the actual ghidra-wolfboot directory (Help > Runtime Information > Application Layout > Settings Directory).'
@@ -49,24 +44,24 @@ function Report-InstallProblem([string]$Message) {
 
 # Check only the selected Ghidra release, not arbitrary older installations.
 # Ghidra supports custom settings locations; -ExtensionDir handles those.
+$version = $null
+$release = $null
+$properties = Join-Path $GhidraInstallDir 'Ghidra/application.properties'
+if (Test-Path -LiteralPath $properties -PathType Leaf) {
+    foreach ($line in (Get-Content -LiteralPath $properties)) {
+        if ($line -match '^application\.version\s*=\s*(\S+)\s*$') { $version = $Matches[1] }
+        if ($line -match '^application\.release\.name\s*=\s*(\S+)\s*$') { $release = $Matches[1].ToUpperInvariant() }
+    }
+}
 $candidates = @()
 if ($ExtensionDir) {
     $candidates += $ExtensionDir
 } else {
     $candidates += Join-Path $GhidraInstallDir 'Ghidra/Extensions/ghidra-wolfboot'
-    $properties = Join-Path $GhidraInstallDir 'Ghidra/application.properties'
-    if (Test-Path -LiteralPath $properties -PathType Leaf) {
-        $version = $null
-        $release = $null
-        foreach ($line in (Get-Content -LiteralPath $properties)) {
-            if ($line -match '^application\.version\s*=\s*(\S+)\s*$') { $version = $Matches[1] }
-            if ($line -match '^application\.release\.name\s*=\s*(\S+)\s*$') { $release = $Matches[1].ToUpperInvariant() }
-        }
-        if ($version -and $release) {
-            foreach ($settingsRoot in @($env:APPDATA, $env:XDG_CONFIG_HOME)) {
-                if ($settingsRoot) {
-                    $candidates += Join-Path $settingsRoot "ghidra/ghidra_${version}_${release}/Extensions/ghidra-wolfboot"
-                }
+    if ($version -and $release) {
+        foreach ($settingsRoot in @($env:APPDATA, $env:XDG_CONFIG_HOME)) {
+            if ($settingsRoot) {
+                $candidates += Join-Path $settingsRoot "ghidra/ghidra_${version}_${release}/Extensions/ghidra-wolfboot"
             }
         }
     }
@@ -89,13 +84,18 @@ foreach ($file in $required) {
     }
 }
 
-# Use an explicitly selected archive, or a single local archive if unambiguous.
-# Do not choose a build based solely on its timestamp or version string.
+# Prefer an explicitly selected archive; otherwise choose the latest dated
+# archive for the exact Ghidra version/release. The installed hashes must match.
 if (-not $Archive) {
     $dist = Join-Path $root 'dist'
-    if (Test-Path -LiteralPath $dist -PathType Container) {
-        $archives = @(Get-ChildItem -LiteralPath $dist -File -Filter 'ghidra_*_ghidra-wolfboot.zip')
-        if ($archives.Count -eq 1) { $Archive = $archives[0].FullName }
+    if ($version -and $release -and (Test-Path -LiteralPath $dist -PathType Container)) {
+        $pattern = '^ghidra_' + [regex]::Escape("${version}_${release}_") + '[0-9]{8}_ghidra-wolfboot\.zip$'
+        $archives = @(Get-ChildItem -LiteralPath $dist -File |
+            Where-Object { $_.Name -match $pattern } | Sort-Object Name -Descending)
+        if ($archives.Count -gt 0) {
+            $Archive = $archives[0].FullName
+            Write-Host "Selected latest dated local archive for Ghidra ${version}_${release}: $($archives[0].Name)"
+        }
     }
 }
 if ($Archive) {
@@ -125,7 +125,7 @@ if ($Archive) {
     }
     Write-Host 'PASS: installed loader JAR, manifest, properties and regression scripts match the selected ZIP.'
 } else {
-    Write-Warning 'No unambiguous local extension ZIP. Comparing regression scripts with source only; the installed JAR build is not verified. Specify -Archive (or -ExtensionArchive for test-headless.ps1) to verify the build.'
+    Write-Warning 'No local extension ZIP for the selected Ghidra version/release. Comparing regression scripts with source only; the installed JAR build is not verified. Specify -Archive (or -ExtensionArchive for test-headless.ps1) to verify the build.'
     foreach ($file in ($required | Where-Object { $_ -like 'ghidra_scripts/*' })) {
         $source = Join-Path $root $file
         if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing source script: $source" }

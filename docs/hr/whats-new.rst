@@ -5,11 +5,21 @@ Pratite važne dodatke i izmjene dokumentacije projekta Hazard3-Doom, od
 najnovijih prema najstarijima. Svaka stavka povezuje odgovarajuću stranicu
 odabrane verzije dokumentacije. Ovo je dnevnik dokumentacije, ne izdanja softvera.
 
+2026-12-03
+----------
+
+* **Dodano:** :doc:`user-guide/ghidra-wolfboot-import` - Prateća konfiguracija,
+  automatski odabir algoritma, pamćenje, putovi, oznake procesora, CLI i analiza
+  potpisanog Hazard3 blinky firmwarea.
+* **Ažurirano:** :doc:`user-guide/ghidra-wolfboot` - Zajedničke postavke
+  izgradnje, izvorni pristup Gradlea, provjera arhiva i regresijski testovi.
+* **Ažurirano:** :doc:`walkthroughs/wolfboot-blinky` - Analiza potpisane slike.
+
 2026-12-02
 ----------
 
 * **Ažurirano:** :doc:`user-guide/ghidra-wolfboot` i :doc:`user-guide/ghidra` -
-  Ghidra 12.1.3/JDK 21 i 12.2/JDK 25 potvrđene na Windowsu; zasebne arhive,
+  Ghidra 12.1.3/JDK 21 i 12.2/JDK 25 na Windowsu; zasebne arhive,
   prilagodnici API-ja, kompatibilnost baza programa, izričit odabir JDK-a
   i GitHub Actions matrica za dvije verzije.
 * **Ažurirano:** :doc:`user-guide/ghidra` - Preuzimanje Ghidre, instalacija
@@ -17,9 +27,6 @@ odabrane verzije dokumentacije. Ovo je dnevnik dokumentacije, ne izdanja softver
   rješavanje problema; povezano iz wolfBoot vodiča.
 * **Dodano:** :doc:`glossary` - Pojmovnik, automatske poveznice na prvoj
   pojavi pojma i lokalni prikaz definicija pri prelasku mišem ili fokusiranju.
-* **Ažurirano:** :doc:`user-guide/ghidra-wolfboot` - Potvrđena etapa 7.1
-  (205 samostalnih provjera i 20 izvornih headless slučajeva); interoperabilnost
-  s upstream šifriranjem još treba potvrditi.
 * **Ažurirano:** :doc:`user-guide/ghidra-wolfboot` - Izravni uvoz šifriranog
   firmwarea u Ghidru, izričit odabir algoritma, Browse za datoteke ključeva,
   opcionalni izvoz provjerenog nešifriranog sadržaja, podrijetlo šifriranih

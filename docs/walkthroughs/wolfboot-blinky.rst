@@ -1052,70 +1052,51 @@ actual status, LED pattern, PC, SP and application entry word for each case.
 All nine hardware cases must meet the expected result. The status values
 below are specific to this example, not universal wolfBoot error codes.
 
-.. list-table:: Hardware test checklist and initial validation record
+.. list-table:: Hardware test checklist
    :header-rows: 1
-   :widths: 8 29 15 22 26
+   :widths: 10 38 22 30
 
    * - Step
      - Fixture
      - Expected status
      - Expected LEDs
-     - Reference result
    * - 11
      - ``valid.bin``
      - ``0x0``
      - Walking
-     - PASS, ``0x0``
    * - 12
      - ``wrong-key.bin``
      - ``0x6``
      - Fixed ``0xA5``
-     - PASS, ``0x6``
    * - 13
      - ``payload-corrupt.bin``
      - ``0x5``
      - Fixed ``0xA5``
-     - PASS, ``0x5``
    * - 14
      - ``signature-corrupt.bin``
      - ``0x6``
      - Fixed ``0xA5``
-     - PASS, ``0x6``
    * - 15
      - ``truncated.bin``
      - ``0x3``
      - Fixed ``0xA5``
-     - Not yet tested
    * - 16
      - ``oversized.bin``
      - ``0x3``
      - Fixed ``0xA5``
-     - Not yet tested
    * - 17
      - ``unsigned.bin``
      - ``0x1``
      - Fixed ``0xA5``
-     - Not yet tested
    * - 18
      - ``empty.bin``
      - ``0x1``
      - Fixed ``0xA5``
-     - Not yet tested
    * - 19
      - ``valid.bin`` (repeat)
      - ``0x0``
      - Walking
-     - Not yet tested
 
-Reference validation as of November 30, 2026: both native CTest runs passed
-3/3, the Python staging tests passed 4/4, the toolchain tests passed 9/9,
-the pinned dependencies and native Windows keytools built successfully,
-the unsigned physical blinky ran, both signed images were generated, and
-both RV32 ELFs compiled and passed their layout checks. Steps 11 through 14
-passed on the physical ULX3S-85F with the status values shown above. Steps 15
-through 19 are expected results based on the implementation, not yet observed
-hardware results. The complete fresh-start procedure on this page still needs
-a repeat qualification run.
 
 To save a debugging record, use the GDB terminal output or enable logging
 at the start of a future run (``set logging file build/secure-hardware.log``,
@@ -1201,6 +1182,18 @@ Common issues:
 For background on the physical debug interface and memory system, see
 :doc:`../user-guide/jtag-debugging`, :doc:`../architecture/memory-map` and
 :doc:`../architecture/hazard3/debug`.
+
+Optional static analysis in Ghidra
+----------------------------------
+
+After signing the application, inspect the actual signed firmware with the
+wolfBoot Ghidra extension. Follow :doc:`../user-guide/ghidra-wolfboot-import`
+for public-key extraction, companion configuration, correct
+0x20400000 runtime mapping and signature verification. The exercise uses the
+existing ``keys/trusted/blinky_v1_signed.bin`` rather than the staging buffer.
+No additional signing or hardware connection is required for static analysis.
+Create the companion configuration manually as described in that guide.
+Ghidra signature verification does not replace the hardware tests above.
 
 Source tour
 -----------

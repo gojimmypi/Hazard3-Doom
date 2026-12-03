@@ -32,6 +32,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
+import java.util.List;
+import java.util.function.ToIntFunction;
 import javax.crypto.Cipher;
 import javax.crypto.spec.ChaCha20ParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
@@ -48,26 +50,51 @@ public final class WolfBootDecrypt {
     private static final long MAX_SIGNED_SIZE = 0xffffffffL;
 
     public enum Mode {
-        CHACHA20("chacha20", 32, 12, 1),
-        AES128("aes128", 16, 16, 16),
-        AES256("aes256", 32, 16, 16);
+        CHACHA20("chacha20", 32, 12, 1, "ChaCha20", "ChaCha20", iv -> new ChaCha20ParameterSpec(iv, 0)),
+        AES128("aes128", 16, 16, 16, "AES/CTR/NoPadding", "AES", IvParameterSpec::new),
+        AES256("aes256", 32, 16, 16, "AES/CTR/NoPadding", "AES", IvParameterSpec::new);
 
         private final String name;
         private final int keySize;
         private final int ivSize;
         private final int alignment;
-        Mode(String name, int keySize, int ivSize, int alignment) {
+        private final String transformation;
+        private final String keyAlgorithm;
+        private final java.util.function.Function<byte[], java.security.spec.AlgorithmParameterSpec> parameters;
+        Mode(String name, int keySize, int ivSize, int alignment, String transformation, String keyAlgorithm,
+                java.util.function.Function<byte[], java.security.spec.AlgorithmParameterSpec> parameters) {
             this.name = name;
             this.keySize = keySize;
             this.ivSize = ivSize;
             this.alignment = alignment;
+            this.transformation = transformation;
+            this.keyAlgorithm = keyAlgorithm;
+            this.parameters = parameters;
         }
         public static Mode parse(String name) {
             for (Mode mode : values()) if (mode.name.equals(name)) return mode;
-            throw new IllegalArgumentException("Expected encryption mode chacha20, aes128 or aes256");
+            throw new IllegalArgumentException("Expected encryption mode: " + String.join(", ", ids()));
         }
+        public static List<String> ids() {
+            return Arrays.stream(values()).map(Mode::toString).toList();
+        }
+        public static Mode resolve(String selection, long size) {
+            if (selection.equals("auto")) return uniqueCandidate(List.of(values()), Mode::keyMaterialSize, size);
+            Mode mode = parse(selection);
+            if (size != mode.keyMaterialSize()) throw new IllegalArgumentException("Wrong encryption key/IV file length for " + mode);
+            return mode;
+        }
+        public int alignment() { return alignment; }
         public int keyMaterialSize() { return keySize + ivSize; }
         @Override public String toString() { return name; }
+    }
+
+    /** Shared selection rule, testable with synthetic future registry entries. */
+    public static <T> T uniqueCandidate(List<T> registry, ToIntFunction<T> keySize, long size) {
+        var candidates = registry.stream().filter(m -> keySize.applyAsInt(m) == size).toList();
+        if (candidates.isEmpty()) throw new IllegalArgumentException("No supported encryption mode for key/IV file length " + size);
+        if (candidates.size() != 1) throw new IllegalArgumentException("Ambiguous encryption mode for key/IV file length " + size + ": " + candidates + "; select an explicit algorithm");
+        return candidates.get(0);
     }
 
     public record Result(Mode mode, long ciphertextSize, long plaintextSize,
@@ -176,14 +203,8 @@ public final class WolfBootDecrypt {
         byte[] key = Arrays.copyOfRange(material, 0, mode.keySize);
         byte[] iv = Arrays.copyOfRange(material, mode.keySize, material.length);
         try {
-            if (mode == Mode.CHACHA20) {
-                Cipher cipher = Cipher.getInstance("ChaCha20");
-                cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "ChaCha20"),
-                    new ChaCha20ParameterSpec(iv, 0));
-                return cipher;
-            }
-            Cipher cipher = Cipher.getInstance("AES/CTR/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
+            Cipher cipher = Cipher.getInstance(mode.transformation);
+            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, mode.keyAlgorithm), mode.parameters.apply(iv));
             return cipher;
         } finally {
             Arrays.fill(key, (byte) 0);

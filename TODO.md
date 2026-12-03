@@ -271,3 +271,19 @@ Make the ULX3S a transistor tester. See:
 - https://www.mikrocontroller.net/articles/AVR_Transistortester
 - https://github.com/kubi48/TransistorTester-source
 - https://github.com/madires/Transistortester-Warehouse
+
+
+## wolfBoot and Ghidra
+
+- Generate companion properties from the actual application ELF and signing configuration.
+- Generate and import Hazard3 blinky encrypted with the pinned upstream wolfBoot signing tool.
+- Verify upstream ciphertext interoperability for supported encryption modes.
+- Add ELF symbol-assisted analysis.
+- Qualify encrypted firmware execution on Hazard3 hardware.
+- Run the current Ghidra 12.2 Linux/WSL and 12.1 compatibility regressions and verify the CI matrix.
+- Add a PQ example
+
+## Hazard3 secure blinky
+
+- Run hardware walkthrough steps 15-19 (truncated, oversized, unsigned, empty, and valid repeat).
+- Repeat the complete walkthrough from a fresh checkout.

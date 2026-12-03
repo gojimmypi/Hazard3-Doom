@@ -274,7 +274,15 @@ jobs:
               Format-Table DriveLetter, FileSystem, HealthStatus
           Write-Host "RUNNER_TEMP=$env:RUNNER_TEMP"
           Write-Host "LOCALAPPDATA=$env:LOCALAPPDATA"
+          # WSL2 kernel status is informational; this job explicitly uses WSL1.
+          # GitHub Actions propagates the last native command exit code.
+          $PSNativeCommandUseErrorActionPreference = $false
           wsl.exe --status
+          $wslStatus = $LASTEXITCODE
+          if ($wslStatus -ne 0) {
+              Write-Host "INFO: wsl.exe --status returned $wslStatus. WSL1 availability is verified by the following import and initialization steps."
+          }
+          exit 0
 
       - name: Import Ubuntu under WSL1
         shell: pwsh

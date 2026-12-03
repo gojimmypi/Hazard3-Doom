@@ -46,3 +46,4 @@ Otklanjanje pogrešaka
    jtag-debugging
    ghidra
    ghidra-wolfboot
+   ghidra-wolfboot-import

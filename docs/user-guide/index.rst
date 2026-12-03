@@ -46,3 +46,4 @@ Debugging
    jtag-debugging
    ghidra
    ghidra-wolfboot
+   ghidra-wolfboot-import

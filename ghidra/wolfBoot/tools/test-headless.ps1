@@ -23,23 +23,22 @@
 
 [CmdletBinding()]
 param(
-    [string]$GhidraInstallDir = $env:GHIDRA_INSTALL_DIR,
+    [string]$GhidraInstallDir,
     [string]$SignedFixtureDir,
     [string]$ExtensionDir,
     [string]$ExtensionArchive,
-    [switch]$ShowOutput
+    [switch]$ShowOutput,
+    [string]$JavaHome
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-if ([string]::IsNullOrWhiteSpace($GhidraInstallDir)) {
-    throw 'Set GHIDRA_INSTALL_DIR or specify -GhidraInstallDir.'
-}
-$GhidraInstallDir = (Resolve-Path -LiteralPath $GhidraInstallDir).ProviderPath
+. (Join-Path $PSScriptRoot 'ghidra-environment.ps1')
+$resolved = Resolve-GhidraEnvironment $GhidraInstallDir $JavaHome
+$GhidraInstallDir = $resolved.InstallDir
+$JavaHome = $resolved.JavaHome
+$version = $resolved.Version
 $analyzer = Join-Path $GhidraInstallDir 'support/analyzeHeadless.bat'
-if (-not (Test-Path -LiteralPath $analyzer -PathType Leaf)) {
-    throw "Ghidra headless launcher not found: $analyzer"
-}
 
 if ($SignedFixtureDir) {
     $SignedFixtureDir = (Resolve-Path -LiteralPath $SignedFixtureDir).ProviderPath
@@ -89,8 +88,16 @@ function Invoke-HeadlessCheck {
     }
 }
 
+$previousInstallDir = $env:GHIDRA_INSTALL_DIR
+$previousJavaHome = $env:JAVA_HOME
+$previousPath = $env:Path
 Push-Location -LiteralPath $root
 try {
+    $env:GHIDRA_INSTALL_DIR = $GhidraInstallDir
+    $env:JAVA_HOME = $JavaHome
+    $env:Path = "$(Join-Path $JavaHome 'bin');$previousPath"
+    Write-Host "Ghidra installation: $GhidraInstallDir ($version)"
+    Write-Host "JAVA_HOME: $JavaHome"
     # Compile the parser afresh and generate a separate fixture for this run.
     $run = Join-Path $root ('build/headless/run-{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $run | Out-Null
@@ -224,10 +231,14 @@ try {
         'RISCV:LE:32:default' 'gcc' '0x10000' '130000006f000000' '4' $upstreamPublic 'VERIFIED' `
         '9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e'
     Write-Host 'PASS: encrypted firmware decryption and Ghidra import'
+    # Manual and negative tests use an unconfigured copy.
+    $manualAes = Join-Path $run 'manual-aes256.bin'
+    Copy-Item -LiteralPath (Join-Path $fixtureDir 'riscv32-aes256-encrypted.bin') -Destination $manualAes
     # Import ciphertext directly, exercising the installed native loader.
     function Invoke-NativeEncryptedImport {
         param([string]$Name, [string]$Mode, [string]$Authenticity, [string]$ExportPath)
         $ciphertext = Join-Path $fixtureDir "riscv32-$Mode-encrypted.bin"
+        if ($Mode -eq 'aes256') { $ciphertext = $manualAes }
         $fingerprint = 'none'
         $loaderOptions = @()
         if ($Authenticity -eq 'VERIFIED') {
@@ -259,6 +270,98 @@ try {
     Invoke-NativeEncryptedImport 'native-aes128' 'aes128' 'VERIFIED' ''
     Invoke-NativeEncryptedImport 'native-aes256' 'aes256' 'VERIFIED' (Join-Path $run 'native-export.bin')
     Invoke-NativeEncryptedImport 'native-digest-only' 'aes256' 'NOT CHECKED' ''
+
+    # Only Ghidra 12.2 enables companion defaults, auto cipher and remembered profiles.
+    if ($version -match '^12\.2(\.|$)') {
+        function Invoke-ProfileImport {
+            param([string]$Name, [string]$Mode, [string]$Ciphertext, [string[]]$LoaderOptions = @())
+            $selection = @('-loader', 'WolfBootEncryptedLoader', '-processor', 'RISCV:LE:32:default', '-cspec', 'gcc')
+            $expectedCompiler = @()
+            if ($Name -in @('profile-save', 'profile-recall', 'profile-paths')) {
+                $selection = @()
+                $expectedCompiler = @('gcc')
+            }
+            $keys = @('-loader-decryptKey', (Join-Path $fixtureDir "$Mode-test-key.bin"), '-loader-publicKey', $upstreamPublic)
+            if ($Name -eq 'profile-paths') { $keys = @() }
+            $arguments = @($run, "wolfboot-$Name", '-import', $Ciphertext) + $selection + $keys + $LoaderOptions + @(
+                '-noanalysis', '-deleteProject', '-postScript', 'CheckWolfBootArchitecture.java',
+                (Join-Path $fixtureDir 'riscv32-signed.bin'), 'RISCV:LE:32:default', '0x10000',
+                '130000006f000000', '4', 'VERIFIED',
+                '9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e', $Mode, $Ciphertext
+            ) + $expectedCompiler
+            $pattern = 'CheckWolfBootArchitecture\.java> PASS: wolfBoot native encrypted import ' +
+                [regex]::Escape("$Mode VERIFIED") + '(\s+\(GhidraScript\))?\s*$'
+            Invoke-HeadlessCheck -Name $Name -HeadlessArguments $arguments -Log (Join-Path $run "$Name.log") -PassPattern $pattern
+        }
+        foreach ($mode in @('chacha20', 'aes128', 'aes256')) {
+            $autoImage = Join-Path $fixtureDir "riscv32-$mode-encrypted.bin"
+            if ($mode -eq 'aes256') { $autoImage = $manualAes }
+            Invoke-ProfileImport -Name "auto-$mode" -Mode $mode -Ciphertext $autoImage -LoaderOptions @(
+                '-loader-decryptMode', 'auto', '-loader-payloadAddress', '0x10000', '-loader-entryAddress', '0x10000', '-loader-executable', 'true')
+        }
+        $profileImage = Join-Path $run 'profile-aes256.bin'
+        Copy-Item -LiteralPath (Join-Path $fixtureDir 'riscv32-aes256-encrypted.bin') -Destination $profileImage
+        Copy-Item -LiteralPath (Join-Path $fixtureDir 'riscv32-aes256-encrypted.bin.ghidra-wolfboot.properties') -Destination "$profileImage.ghidra-wolfboot.properties"
+        Copy-Item -LiteralPath (Join-Path $fixtureDir 'aes256-test-key.bin'), $upstreamPublic -Destination $run
+        Add-Content -LiteralPath "$profileImage.ghidra-wolfboot.properties" -Value 'exportDecryptedImage=profile-export.bin' -Encoding ASCII
+        $profileExport = Join-Path $run 'profile-export.bin'
+        Invoke-ProfileImport -Name 'profile-paths' -Mode 'aes256' -Ciphertext $profileImage
+        if ((Get-FileHash -LiteralPath $profileExport).Hash -ne (Get-FileHash -LiteralPath (Join-Path $fixtureDir 'riscv32-signed.bin')).Hash) {
+            throw 'Companion plaintext export differs from original signed fixture.'
+        }
+        # Existing output must not be overwritten, even by identical plaintext.
+        Set-Content -LiteralPath $profileExport -Value 'existing export sentinel' -Encoding ASCII
+        $sentinelHash = (Get-FileHash -LiteralPath $profileExport).Hash
+        $rejectedLog = Join-Path $run 'profile-existing-export.log'
+        $previousPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+            & $analyzer $run wolfboot-profile-existing-export -import $profileImage -noanalysis -deleteProject 2>&1 | ForEach-Object { $_.ToString() } | Set-Content -LiteralPath $rejectedLog -Encoding UTF8
+        } finally { $ErrorActionPreference = $previousPreference }
+        if (-not (Select-String -LiteralPath $rejectedLog -SimpleMatch 'Plaintext export requires a new file in an existing directory' -Quiet) -or
+            (Select-String -LiteralPath $rejectedLog -Pattern 'REPORT: (Import succeeded|Save succeeded)' -Quiet) -or
+            (-not (Test-Path -LiteralPath $profileExport -PathType Leaf)) -or
+            ((Get-FileHash -LiteralPath $profileExport).Hash -ne $sentinelHash)) {
+            throw 'Existing companion export destination was not safely rejected.'
+        }
+        Write-Host 'PASS: Ghidra 12.2 companion key and export paths (no approval; no overwrite)'
+        $profileText = Get-Content -LiteralPath "$profileImage.ghidra-wolfboot.properties" | Where-Object { $_ -notmatch '^(trustedPublicKeyFile|symmetricKeyFile|exportDecryptedImage)=' }
+        $profileText | Set-Content -LiteralPath "$profileImage.ghidra-wolfboot.properties" -Encoding ASCII
+        Invoke-ProfileImport -Name 'profile-save' -Mode 'aes256' -Ciphertext $profileImage -LoaderOptions @('-loader-remember', 'true')
+        Remove-Item -LiteralPath "$profileImage.ghidra-wolfboot.properties"
+        Invoke-ProfileImport -Name 'profile-recall' -Mode 'aes256' -Ciphertext $profileImage -LoaderOptions @('-loader-remember', 'false')
+        $plain = Join-Path $fixtureDir 'riscv32-signed.bin'
+        $arguments = @($run, 'wolfboot-profile-plaintext', '-import', $plain,
+            '-loader-publicKey', $upstreamPublic, '-noanalysis', '-deleteProject',
+            '-postScript', 'CheckWolfBootArchitecture.java', $plain, 'RISCV:LE:32:default', '0x10000',
+            '130000006f000000', '4', 'VERIFIED', '9748f05c6f67c79460fc4f7fce64b1a68d4bae33234dc5f7826d985c2fa09c1e',
+            '-postScript', 'CheckWolfBootArchitecture.java', 'discovery',
+            (Join-Path $fixtureDir 'riscv32-aes256-encrypted.bin'), $profileImage)
+        Invoke-HeadlessCheck -Name 'profile-plaintext' -HeadlessArguments $arguments -Log (Join-Path $run 'profile-plaintext.log') -PassPattern 'CheckWolfBootArchitecture\.java> PASS: wolfBoot signature import VERIFIED(\s+\(GhidraScript\))?\s*$'
+        if (-not (Select-String -LiteralPath (Join-Path $run 'profile-plaintext.log') -SimpleMatch 'PASS: wolfBoot configured loader discovery, fallback and manual override' -Quiet)) {
+            throw 'Configured loader discovery regression failed.'
+        }
+        Write-Host 'PASS: Ghidra 12.2 auto cipher, companion and remembered import settings'
+        if (-not (Select-String -LiteralPath (Join-Path $run 'profile-plaintext.log') -SimpleMatch 'PASS: wolfBoot companion key defaults survive Options editor' -Quiet)) {
+            throw 'Companion editor key regression failed.'
+        }
+        Write-Host 'PASS: Ghidra 12.2 automatic format and language selection'
+        $compiled = Join-Path $fixtureDir 'compiled-riscv'
+        $compiledCipher = Join-Path $compiled 'telemetry-aes256-encrypted.bin'
+        $arguments = @($run, 'wolfboot-compiled-riscv', '-import', $compiledCipher,
+            '-noanalysis', '-deleteProject', '-postScript', 'CheckWolfBootArchitecture.java', 'compiled',
+            (Join-Path $compiled 'telemetry-signed.bin'), (Join-Path $compiled 'telemetry-payload.bin'),
+            $compiledCipher, (Join-Path $compiled 'telemetry-public.bin'), 'true', 'false')
+        Invoke-HeadlessCheck -Name 'compiled-riscv' -HeadlessArguments $arguments -Log (Join-Path $run 'compiled-riscv.log') -PassPattern 'CheckWolfBootArchitecture\.java> PASS: wolfBoot compiled RISC-V encrypted firmware(\s+\(GhidraScript\))?\s*$'
+        $arguments = @($run, 'wolfboot-compiled-riscv-label-override', '-import', $compiledCipher,
+            '-loader-applyLabels', 'false', '-loader-anchorLabels', 'true',
+            '-noanalysis', '-deleteProject', '-postScript', 'CheckWolfBootArchitecture.java', 'compiled',
+            (Join-Path $compiled 'telemetry-signed.bin'), (Join-Path $compiled 'telemetry-payload.bin'),
+            $compiledCipher, (Join-Path $compiled 'telemetry-public.bin'), 'false', 'true')
+        Invoke-HeadlessCheck -Name 'compiled-riscv-label-override' -HeadlessArguments $arguments -Log (Join-Path $run 'compiled-riscv-label-override.log') -PassPattern 'CheckWolfBootArchitecture\.java> PASS: wolfBoot compiled RISC-V encrypted firmware(\s+\(GhidraScript\))?\s*$'
+        Write-Host 'PASS: wolfBoot compiled RISC-V encrypted firmware'
+    }
 
     function Reject-NativeEncryptedImport {
         param([string]$Name, [string]$Ciphertext, [string]$Key, [string]$SigningKey, [string]$Reason)
@@ -292,7 +395,7 @@ try {
         }
         Write-Host "PASS: wolfBoot native encrypted rejection $Name (log: $log)"
     }
-    $aesImage = Join-Path $fixtureDir 'riscv32-aes256-encrypted.bin'
+    $aesImage = $manualAes
     $aesKey = Join-Path $fixtureDir 'aes256-test-key.bin'
     Reject-NativeEncryptedImport 'native-wrong-key' $aesImage `
         (Join-Path $run 'aes256-wrong-test-key.bin') $upstreamPublic 'Decrypted WOLF magic missing'
@@ -306,4 +409,7 @@ try {
     Write-Host "Logs: $run"
 } finally {
     Pop-Location
+    $env:GHIDRA_INSTALL_DIR = $previousInstallDir
+    $env:JAVA_HOME = $previousJavaHome
+    $env:Path = $previousPath
 }

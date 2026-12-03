@@ -32,6 +32,8 @@ import java.util.HexFormat;
 import java.util.Arrays;
 import java.util.Random;
 import wolfboot.io.WolfBootDecrypt;
+import wolfboot.io.WolfBootImportDefaults;
+import java.util.List;
 import javax.crypto.Cipher;
 import javax.crypto.spec.ChaCha20ParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
@@ -674,6 +676,135 @@ public final class WolfBootParserTest {
         return new CliResult(process.waitFor(), output);
     }
 
+    private static void testCompiledFirmware() throws Exception {
+        Path dir = Path.of("src/test/fixtures/compiled-riscv");
+        Path image = dir.resolve("telemetry-aes256-encrypted.bin");
+        Path signed = dir.resolve("telemetry-signed.bin");
+        Path key = dir.resolve("telemetry-public.bin");
+        byte[] expected = Files.readAllBytes(signed);
+        byte[] payload = Files.readAllBytes(dir.resolve("telemetry-payload.bin"));
+        check(payload.length >= 256 && Arrays.equals(payload, Arrays.copyOfRange(expected, 256, expected.length)),
+            "compiled firmware signed payload matches compiler output");
+        var cfg = WolfBootImportDefaults.read(image, true);
+        check(cfg.applyProcessorLabels() && !cfg.anchorProcessorLabels() && cfg.executable(), "compiled firmware profile labels");
+        var result = signature(expected, 256, key);
+        check(result.digest().status() == WolfBootDigestVerifier.Status.MATCH &&
+            result.signature().status() == WolfBootSignatureVerifier.Status.VERIFIED, "independent compiled firmware signature");
+        Path tmp = Files.createTempDirectory("wolfboot-compiled-firmware-");
+        Path output = tmp.resolve("decrypted.bin");
+        try {
+            var decrypted = WolfBootDecrypt.decrypt(image, WolfBootDecrypt.Mode.AES256,
+                dir.resolve("telemetry-aes256-test-key.bin"), 256, key, output);
+            check(Arrays.equals(Files.readAllBytes(output), expected), "compiled firmware exact decrypted image");
+            check(decrypted.verification().signature().status() == WolfBootSignatureVerifier.Status.VERIFIED,
+                "compiled encrypted firmware authenticity");
+        } finally {
+            Files.deleteIfExists(output);
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    private static void testImportDefaults() throws Exception {
+        var plain = WolfBootImportDefaults.standard(false);
+        var enc = WolfBootImportDefaults.standard(true);
+        check(plain.headerSize().equals("auto") && !plain.executable(), "plaintext safe defaults");
+        check(enc.headerSize().equals("256") && enc.encryptionAlgorithm().equals("auto") && !enc.executable(), "encrypted safe defaults");
+        check(!plain.applyProcessorLabels() && plain.anchorProcessorLabels() &&
+            !enc.applyProcessorLabels() && enc.anchorProcessorLabels(), "standard processor label defaults");
+        var labels = WolfBootImportDefaults.parse("applyProcessorLabels=true\nanchorProcessorLabels=false\n", true);
+        check(labels.applyProcessorLabels() && !labels.anchorProcessorLabels(), "explicit processor labels");
+        check(WolfBootImportDefaults.parse(labels.serialize(), true).equals(labels), "remember processor labels");
+        check(labels.withSelection(true, "RISCV:LE:32:default", "gcc").applyProcessorLabels(), "selection preserves labels");
+        for (String invalid : List.of("applyProcessorLabels=yes", "anchorProcessorLabels=1")) {
+            try { WolfBootImportDefaults.parse(invalid, true); throw new AssertionError("Accepted invalid label boolean"); }
+            catch (IOException expected) { check(true, "reject invalid processor label option"); }
+        }
+        check(WolfBootSignatureVerifier.notChecked().describe().contains("Signature detail: No public key selected"),
+            "explain skipped signature verification");
+        var xip = WolfBootImportDefaults.parse("headerSize=0x100\nbootPartitionAddress=0x8000000\nentryAddress=0x8000100\nexecutable=true\n", false);
+        check(xip.payloadAddress().equals("0x8000100") && xip.entryAddress().equals("0x8000100") && xip.executable(), "XIP mapping");
+        check(WolfBootImportDefaults.parse(xip.serialize(), false).equals(xip), "roundtrip XIP as runtime mapping");
+        check(WolfBootImportDefaults.parse("headerSize=131072\n", false).headerSize().equals("131072"), "large plaintext header");
+        for (String bad : List.of("headerSize=0", "headerSize=-1", "headerSize=1048577", "headerSize=auto\nexecutable=true", "headerSize=256\nbootPartitionAddress=ffffffffffffffff", "headerSize=256\nbootPartitionAddress=0\npayloadAddress=1", "bootPartitionAddress=1", "entryAddress=1", "headerSize=256\npayloadAddress=2\nentryAddress=1\nexecutable=true", "executable=yes", "headerSize=256\nheaderSize=512", "trustedPublicKeyFile=/key.bin", "symmetricKeyFile=key.bin", "exportDecryptedImage=out.bin", "unknown=1", "bad line", "payloadAddress=0x10000000000000000", "encryptionAlgorithm=aes256", "# nonascii \u00e9", "#" + "x".repeat(4096))) {
+            try { WolfBootImportDefaults.parse(bad, false); throw new AssertionError("Accepted bad profile: " + bad); }
+            catch (IOException expected) { check(true, "invalid profile rejected"); }
+        }
+        for (String bad : List.of("headerSize=auto", "headerSize=65536", "encryptionAlgorithm=not-supported")) {
+            try { WolfBootImportDefaults.parse(bad, true); throw new AssertionError("Accepted bad encrypted profile"); }
+            catch (IOException expected) { check(true, "invalid encrypted profile rejected"); }
+        }
+        for (var mode : WolfBootDecrypt.Mode.values()) {
+            check(WolfBootDecrypt.Mode.resolve("auto", mode.keyMaterialSize()) == mode, "unique auto candidate " + mode);
+            check(WolfBootDecrypt.Mode.resolve(mode.toString(), mode.keyMaterialSize()) == mode, "explicit mode " + mode);
+        }
+        try { WolfBootDecrypt.Mode.resolve("auto", 33); throw new AssertionError("Unsupported size accepted"); }
+        catch (IllegalArgumentException expected) { check(expected.getMessage().contains("No supported"), "unsupported size rejected"); }
+        try { WolfBootDecrypt.Mode.resolve("aes128", 48); throw new AssertionError("Incorrect explicit key size accepted"); }
+        catch (IllegalArgumentException expected) { check(expected.getMessage().contains("Wrong encryption"), "explicit mismatch rejected"); }
+        record FutureMode(String name, int size) { }
+        for (var candidates : List.of(List.of(new FutureMode("ctr", 48), new FutureMode("cbc", 48)), List.of(new FutureMode("cbc", 48), new FutureMode("ctr", 48)))) {
+            try { WolfBootDecrypt.uniqueCandidate(candidates, FutureMode::size, 48); throw new AssertionError("Ambiguous size accepted"); }
+            catch (IllegalArgumentException expected) { check(expected.getMessage().contains("Ambiguous"), "ambiguity rejected regardless of order"); }
+        }
+        Path fixtures = Path.of("src/test/fixtures").toAbsolutePath();
+        Path input = fixtures.resolve("riscv32-aes256-encrypted.bin");
+        Path profile = WolfBootImportDefaults.companion(input);
+        check(profile.getFileName().toString().equals("riscv32-aes256-encrypted.bin.ghidra-wolfboot.properties"), "companion naming");
+        var cfg = WolfBootImportDefaults.read(input, true);
+        check(cfg.headerSize().equals("256") && cfg.payloadAddress().equals("0x10000") && cfg.entryAddress().equals("0x10000") && cfg.executable() && cfg.encryptionAlgorithm().equals("aes256"), "fixture companion");
+        var rememberedConfig = WolfBootImportDefaults.parse(cfg.serialize(), true);
+        check(rememberedConfig.equals(cfg.withSelection(true, cfg.language(), cfg.compiler())), "remembered settings roundtrip without paths");
+        check(cfg.trustedPublicKeyFile().equals("riscv32-signed-public.bin") && cfg.symmetricKeyFile().equals("aes256-test-key.bin") && cfg.exportDecryptedImage().isEmpty(), "fixture key defaults, optional export");
+        check(!cfg.serialize().contains("KeyFile") && !cfg.serialize().contains("exportDecryptedImage"), "paths never serialized to preferences");
+        check(WolfBootImportDefaults.resolveFilePath(profile, cfg.symmetricKeyFile()).equals(fixtures.resolve("aes256-test-key.bin").toString()), "resolve relative to companion");
+        check(WolfBootImportDefaults.parse("trustedPublicKeyFile=keys/public.bin", false).trustedPublicKeyFile().equals("keys/public.bin"), "plaintext public key default");
+        for (String bad : List.of("symmetricKeyFile=/tmp/key.bin", "symmetricKeyFile=C:/key.bin", "symmetricKeyFile=\\\\server\\key.bin", "exportDecryptedImage=out?.bin", "trustedPublicKeyFile=key.bin\ntrustedPublicKeyFile=other.bin")) {
+            try { WolfBootImportDefaults.parse(bad, true); throw new AssertionError("Accepted invalid path: " + bad); }
+            catch (IOException expected) { check(true, "invalid path rejected"); }
+        }
+        check(cfg.format().equals("encrypted"), "encrypted fixture format");
+        check(cfg.language().equals("RISCV:LE:32:default") && cfg.compiler().equals("gcc"), "fixture language and compiler");
+        var plainProfile = WolfBootImportDefaults.read(fixtures.resolve("riscv32-signed.bin"), false);
+        check(plainProfile.format().equals("plaintext") && plainProfile.language().equals(cfg.language()), "plaintext fixture selection");
+        check(WolfBootImportDefaults.parse(plainProfile.serialize(), false).equals(plainProfile), "plaintext selection roundtrip");
+        check(enc.withSelection(true, "RISCV:LE:32:default", "gcc").equals(WolfBootImportDefaults.parse(enc.withSelection(true, "RISCV:LE:32:default", "gcc").serialize(), true)), "remembered selection roundtrip");
+        check(WolfBootImportDefaults.parse("headerSize=256", true).format().isEmpty(), "legacy format stays optional");
+        for (String bad : List.of("format=raw", "format=plaintext", "language=RISCV:LE:32:default", "compiler=gcc", "language=bad id\ncompiler=gcc", "language=RISCV:LE:32:default\ncompiler=bad id", "format=encrypted\nformat=encrypted")) {
+            try { WolfBootImportDefaults.parse(bad, true); throw new AssertionError("Accepted invalid discovery metadata: " + bad); }
+            catch (IOException expected) { check(true, "invalid discovery metadata rejected"); }
+        }
+        Path temp = Files.createTempDirectory("wolfboot-import-defaults-");
+        try {
+            check(WolfBootImportDefaults.read(temp.resolve("missing.bin"), true).equals(enc), "absent companion uses defaults");
+            Path output = temp.resolve("out.bin");
+            String secret = fixtures.resolve("aes256-test-key.bin").toString();
+            String key = fixtures.resolve("riscv32-signed-public.bin").toString();
+            byte[] expected = Files.readAllBytes(fixtures.resolve("riscv32-signed.bin"));
+            check(cli(input, "--ghidra-config", profile.toString(), "--decrypt-key", secret, "--verify-signature", key, "--decrypted-image", output.toString()) == 0 && Arrays.equals(Files.readAllBytes(output), expected), "CLI profile decryption");
+            Files.delete(output);
+            check(cli(input, "--ghidra-config", profile.toString(), "--decrypt", "auto", "--decrypt-key", secret, "--verify-signature", key, "--decrypted-image", output.toString()) == 0 && Arrays.equals(Files.readAllBytes(output), expected), "CLI explicit auto override");
+            Files.delete(output);
+            check(cli(input, "--ghidra-config", profile.toString(), "--decrypt", "aes128", "--decrypt-key", secret, "--decrypted-image", output.toString()) != 0 && !Files.exists(output), "CLI explicit incompatible mode rejected");
+            check(cli(input, "--ghidra-config", profile.toString(), "--decrypt-key", secret, "--header-size", "512", "--decrypted-image", output.toString()) != 0 && !Files.exists(output), "CLI explicit header override rejected when incorrect");
+            check(cli(input, "--ghidra-config", profile.toString()) != 0 && !Files.exists(output), "CLI profile alone does not decrypt");
+            check(cli(input, "--ghidra-config", profile.toString(), "--use-profile-paths", "--decrypted-image", output.toString()) == 0 && Arrays.equals(Files.readAllBytes(output), expected), "CLI approved companion keys");
+            Files.delete(output);
+            Files.copy(Path.of(secret), temp.resolve("key.bin"));
+            Files.copy(Path.of(key), temp.resolve("public.bin"));
+            Path full = temp.resolve("full.properties");
+            Files.writeString(full, "format=encrypted\nheaderSize=256\nencryptionAlgorithm=aes256\ntrustedPublicKeyFile=public.bin\nsymmetricKeyFile=key.bin\nexportDecryptedImage=out.bin\n");
+            check(cli(input, "--ghidra-config", full.toString()) != 0 && !Files.exists(output), "CLI unapproved export denied");
+            check(cli(input, "--ghidra-config", full.toString(), "--use-profile-paths") == 0 && Arrays.equals(Files.readAllBytes(output), expected), "CLI approved all three paths");
+            check(cli(input, "--ghidra-config", full.toString(), "--use-profile-paths") != 0 && Arrays.equals(Files.readAllBytes(output), expected), "CLI no overwrite");
+            Files.delete(output);
+            check(cli(input, "--ghidra-config", full.toString(), "--use-profile-paths", "--verify-signature", fixtures.resolve("ed25519-test-public.bin").toString()) != 0 && !Files.exists(output), "CLI explicit key overrides profile");
+            check(cli(input, "--use-profile-paths") != 0, "CLI approval requires explicit profile");
+        } finally {
+            try (var files = Files.list(temp)) { for (Path file : files.toList()) Files.deleteIfExists(file); }
+            Files.deleteIfExists(temp);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Fixture f = new Fixture(256).standard(0x0101,3,64);
         var i = parse(f.bytes,0);
@@ -763,5 +894,11 @@ public final class WolfBootParserTest {
         baseline = passed;
         testEncryptedFirmware();
         System.out.println("PASS: " + (passed - baseline) + " encrypted firmware checks");
+        baseline = passed;
+        testImportDefaults();
+        System.out.println("PASS: " + (passed - baseline) + " import configuration and cipher registry checks");
+        baseline = passed;
+        testCompiledFirmware();
+        System.out.println("PASS: " + (passed - baseline) + " compiled firmware checks");
     }
 }

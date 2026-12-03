@@ -22,43 +22,53 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+# Examples:
+#
+# From any working directory:
+#   C:\workspace\Hazard3-Doom\ghidra\wolfBoot\tools\rebuild.ps1
+#
+# Explicitly specify the the installation paths:
+#   .\tools\rebuild.ps1 `
+#       -GhidraInstallDir 'C:\tools\ghidra_12.2_PUBLIC' `
+#       -JavaHome 'C:\Program Files\Microsoft\jdk-25.0.5.103-hotspot'
+#
+
 # Rebuild, test and package the extension. Do not modify installed extensions.
 [CmdletBinding()]
 param(
-    [string]$GhidraInstallDir = $env:GHIDRA_INSTALL_DIR,
-    [string]$ExtensionDir
+    [string]$GhidraInstallDir,
+    [string]$ExtensionDir,
+    [string]$JavaHome
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-if ([string]::IsNullOrWhiteSpace($GhidraInstallDir)) {
-    throw 'Set GHIDRA_INSTALL_DIR or specify -GhidraInstallDir.'
-}
-$GhidraInstallDir = (Resolve-Path -LiteralPath $GhidraInstallDir).ProviderPath
-if (-not (Test-Path -LiteralPath (Join-Path $GhidraInstallDir 'support/buildExtension.gradle') -PathType Leaf)) {
-    throw "Missing Ghidra extension build script in $GhidraInstallDir"
-}
-foreach ($command in @('java', 'javac')) {
-    if (-not (Get-Command $command -CommandType Application -ErrorAction SilentlyContinue)) {
-        throw "Missing $command. Install JDK 21 and add its bin directory to PATH."
-    }
-}
+. (Join-Path $PSScriptRoot 'ghidra-environment.ps1')
+$resolved = Resolve-GhidraEnvironment $GhidraInstallDir $JavaHome
+$GhidraInstallDir = $resolved.InstallDir
+$JavaHome = $resolved.JavaHome
+$version = $resolved.Version
 
 $previousInstallDir = $env:GHIDRA_INSTALL_DIR
+$previousJavaHome = $env:JAVA_HOME
+$previousPath = $env:Path
 Push-Location -LiteralPath $root
 try {
     $env:GHIDRA_INSTALL_DIR = $GhidraInstallDir
+    $env:JAVA_HOME = $JavaHome
+    $env:Path = "$(Join-Path $JavaHome 'bin');$previousPath"
+    Write-Host "JAVA_HOME: $JavaHome"
     Write-Host "Extension source: $root"
     Write-Host "Ghidra installation: $GhidraInstallDir"
     Write-Host 'Running clean build, parser regression tests and extension packaging.'
     Write-Host 'Gradle clean removes generated build outputs; installed extensions and projects are not modified.'
     $buildStartedUtc = [DateTime]::UtcNow
     # The distribution ZIP can survive clean; force packaging for the freshness check.
-    & .\gradlew.bat --no-daemon clean check buildExtension --rerun
-    if ($LASTEXITCODE -ne 0) { throw "Gradle build failed (exit $LASTEXITCODE)" }
+    Invoke-GhidraGradle -JavaMajor $resolved.JavaMajor -Wrapper '.\gradlew.bat' `
+        -GradleArguments @('--no-daemon', 'clean', 'check', 'buildExtension', '--rerun')
 
     # Select only an archive produced by this build, not an older distribution.
-    $archives = @(Get-ChildItem -LiteralPath dist -File -Filter 'ghidra_*_ghidra-wolfboot.zip' |
+    $archives = @(Get-ChildItem -LiteralPath dist -File -Filter "ghidra_${version}_*_ghidra-wolfboot.zip" |
         Where-Object { $_.LastWriteTimeUtc -ge $buildStartedUtc })
     if ($archives.Count -ne 1) {
         throw "Expected one freshly built extension ZIP; found $($archives.Count). Review dist and the Gradle output."
@@ -89,4 +99,6 @@ try {
 } finally {
     Pop-Location
     $env:GHIDRA_INSTALL_DIR = $previousInstallDir
+    $env:JAVA_HOME = $previousJavaHome
+    $env:Path = $previousPath
 }

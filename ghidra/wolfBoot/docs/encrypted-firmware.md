@@ -32,7 +32,9 @@ Firmware Image** loader can decrypt complete ordinary update packages produced
 by the wolfBoot signing tool's `--encrypt` option. Automatic ciphertext
 recognition is not possible: the magic, length and manifest are encrypted,
 and the file does not identify the encryption mode. The encrypted loader is
-listed after Raw Binary and must be selected manually.
+listed after Raw Binary and must be selected manually unless a 12.2 companion
+profile or remembered selection opts into the configured encrypted loader. See
+[import configuration](import-configuration.md).
 
 Use the exact algorithm, binary key/IV file and configured header size from
 packaging the image. The decryption operation requires SHA-256 digest MATCH;
@@ -88,11 +90,16 @@ required.
 
 1. Select **File > Import File** in the project window and browse to
    `src/test/fixtures/riscv32-aes256-encrypted.bin` in the extension directory.
-2. In the Format drop-down, explicitly select **wolfBoot Encrypted Firmware
-   Image**. Raw Binary is normally selected for unrecognized ciphertext.
+2. In Ghidra 12.2, confirm **wolfBoot Encrypted Firmware Image (configured)**
+   is selected for the supplied AES-256 fixture and its companion. Without a
+   configured profile, select **wolfBoot Encrypted Firmware Image** manually;
+   Raw Binary is normally selected for unrecognized ciphertext.
    Do not select the plaintext wolfBoot loader or import the key file itself.
 3. Select language `RISCV:LE:32:default:gcc` and click **Options...**.
-4. Configure the following fields. Use paths on the host running Ghidra,
+4. In Ghidra 12.2 the included [companion file](import-configuration.md)
+   pre-populates the options below, including the two test-key paths. Review
+   them and edit or clear unwanted paths before importing.
+   In 12.1.x enter the options and select the keys manually. Use paths on the host running Ghidra,
    not WSL paths in native Windows. Browse buttons accept local file paths.
 
    | Option | Reference fixture value |
@@ -104,7 +111,7 @@ required.
    | Encryption algorithm | `aes256` |
    | Symmetric key and nonce/IV file | `src/test/fixtures/aes256-test-key.bin` |
    | Trusted Ed25519 public key file (optional) | `src/test/fixtures/riscv32-signed-public.bin` |
-   | Export decrypted image (optional new file) | Empty for normal analysis |
+   | Export decrypted image (optional new file) | Empty for normal analysis; configurable in companion |
 
 5. Confirm the options and import. The import must fail if decryption, SHA-256
    consistency, or a requested signature check fails. A blank signing public-key
@@ -213,9 +220,11 @@ The key/IV file must never be selected as the trusted public-key file.
 The command refuses existing output names, including the input name, and
 returns nonzero on bad input, invalid mode, key/IV length, wrong header,
 malformed padding, parse failure, digest mismatch or a failed requested
-signature check. `--header-size` is mandatory, and `--extract` cannot be
-combined with decryption; use the plaintext output for a subsequent extraction.
-No encryption algorithm is guessed. Wrong symmetric material usually produces
+signature check. An explicit header size is required (either `--header-size`
+or `--ghidra-config`); `--extract` cannot be combined with decryption. Use
+the plaintext output for a subsequent extraction. Ghidra 12.2 and the standalone
+CLI support `auto` only for a unique key/IV size match; ambiguity requires explicit
+selection. See [import configuration](import-configuration.md). Wrong symmetric material usually produces
 invalid magic or manifest; do not treat decryption alone as authentication.
 ChaCha20 and CTR are malleable; always supply an independently trusted public
 key when authenticity is required.

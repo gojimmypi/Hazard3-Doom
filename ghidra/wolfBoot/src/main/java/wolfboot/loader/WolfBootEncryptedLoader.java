@@ -50,10 +50,9 @@ import wolfboot.format.WolfBootParser;
 import wolfboot.io.WolfBootDecrypt;
 
 /** Explicit fallback only: ciphertext has no reliable format magic. */
-public final class WolfBootEncryptedLoader extends WolfBootLoader {
-    private static final String MODE = "Encryption algorithm";
-    private static final String KEY = "Symmetric key and nonce/IV file";
-    private static final String EXPORT = "Export decrypted image (optional new file)";
+public class WolfBootEncryptedLoader extends WolfBootLoader {
+    protected static final String KEY = "Symmetric key and nonce/IV file";
+    protected static final String EXPORT = "Export decrypted image (optional new file)";
 
     @Override public String getName() { return "wolfBoot Encrypted Firmware Image"; }
     @Override public LoaderTier getTier() { return LoaderTier.UNTARGETED_LOADER; }
@@ -65,6 +64,7 @@ public final class WolfBootEncryptedLoader extends WolfBootLoader {
         // Do not claim recognition. Advertise only a manual fallback for plausible sizes.
         long size = provider.length();
         if (size <= 8 || size > 0xffffffffL + 15) return List.of();
+        // Keep the manual fallback non-preferred; configured discovery is separate.
         return languageSpecs();
     }
 
@@ -72,21 +72,29 @@ public final class WolfBootEncryptedLoader extends WolfBootLoader {
     public List<Option> getDefaultOptions(ByteProvider provider, LoadSpec spec,
             DomainObject object, boolean intoProgram, boolean mirrorFsLayout) {
         List<Option> options = super.getDefaultOptions(provider, spec, object, intoProgram, mirrorFsLayout);
-        options.replaceAll(option -> option.getName().equals(PUBLIC_KEY) ?
-            new WolfBootFileOption(PUBLIC_KEY, "", option.getArg(), false) : option);
-        options.add(new ModeOption(""));
-        options.add(new WolfBootFileOption(KEY, "", Loader.COMMAND_LINE_ARG_PREFIX + "-decryptKey", false));
-        options.add(new WolfBootFileOption(EXPORT, "", Loader.COMMAND_LINE_ARG_PREFIX + "-decryptedImage", true));
+        boolean modern = WolfBootOption.modernDefaults();
+        var file = modern ? localFile(provider) : null;
+        var directory = modern && file != null ? file.getParentFile() : null;
+        if (!modern) {
+            options.replaceAll(option -> option.getName().equals(PUBLIC_KEY) ?
+                new WolfBootFileOption(PUBLIC_KEY, "", option.getArg(), false) : option);
+            options.add(new ModeOption(""));
+            options.add(new WolfBootFileOption(KEY, "", Loader.COMMAND_LINE_ARG_PREFIX + "-decryptKey", false, directory));
+            options.add(new WolfBootFileOption(EXPORT, "", Loader.COMMAND_LINE_ARG_PREFIX + "-decryptedImage", true, directory));
+        }
         return options;
     }
 
-    private static final class ModeOption extends WolfBootOption {
+    static final class ModeOption extends WolfBootOption {
         ModeOption(String selected) {
             super(MODE, selected, Loader.COMMAND_LINE_ARG_PREFIX + "-decryptMode");
         }
         @Override public Option copy() { return new ModeOption((String) getValue()); }
         @Override protected Component createEditor() {
-            JComboBox<String> modes = new JComboBox<>(new String[] { "", "chacha20", "aes128", "aes256" });
+            var choices = new java.util.ArrayList<String>();
+            choices.add(WolfBootOption.modernDefaults() ? "auto" : "");
+            choices.addAll(WolfBootDecrypt.Mode.ids());
+            JComboBox<String> modes = new JComboBox<>(choices.toArray(String[]::new));
             modes.setSelectedItem(getValue());
             modes.addActionListener(event -> setValue(modes.getSelectedItem()));
             return modes;
@@ -98,8 +106,10 @@ public final class WolfBootEncryptedLoader extends WolfBootLoader {
 
     private static EncryptionConfig encryptionConfig(ByteProvider provider, List<Option> options)
             throws IOException {
-        var mode = WolfBootDecrypt.Mode.parse(((String) value(options, MODE)).trim());
+        String selection = ((String) value(options, MODE)).trim();
+        WolfBootDecrypt.Mode mode = WolfBootOption.modernDefaults() ? null : WolfBootDecrypt.Mode.parse(selection);
         String header = ((String) value(options, HEADER)).trim();
+        if (WolfBootOption.modernDefaults()) header = nonSecretConfig(options, true).headerSize();
         if (header.equalsIgnoreCase("auto") || header.isEmpty()) {
             throw new IllegalArgumentException("Encrypted import requires an explicit header size");
         }
@@ -111,11 +121,12 @@ public final class WolfBootEncryptedLoader extends WolfBootLoader {
         if (secret == null || !Files.isRegularFile(secret) || !Files.isReadable(secret)) {
             throw new IllegalArgumentException("Select a readable symmetric key/IV file");
         }
+        if (WolfBootOption.modernDefaults()) mode = WolfBootDecrypt.Mode.resolve(selection, Files.size(secret));
         if (Files.size(secret) != mode.keyMaterialSize()) {
             throw new IllegalArgumentException("Wrong encryption key/IV file length for " + mode);
         }
-        if (mode != WolfBootDecrypt.Mode.CHACHA20 && provider.length() % 16 != 0) {
-            throw new IllegalArgumentException("AES ciphertext length must be a multiple of 16");
+        if (provider.length() % mode.alignment() != 0) {
+            throw new IllegalArgumentException("Ciphertext length must be a multiple of " + mode.alignment());
         }
         Path publicKey = optionalPath(options, PUBLIC_KEY);
         if (publicKey != null && (!Files.isRegularFile(publicKey) || !Files.isReadable(publicKey))) {
@@ -204,6 +215,7 @@ public final class WolfBootEncryptedLoader extends WolfBootLoader {
                 exportPlaintext(plaintext, cfg.output(), settings);
                 settings.log().appendMsg("Decrypted signed image exported.");
             }
+            rememberSuccessful(program, settings, true);
         } catch (IOException e) {
             settings.monitor().checkCancelled();
             throw e;

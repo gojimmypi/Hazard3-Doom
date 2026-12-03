@@ -35,6 +35,8 @@ abstract class WolfBootOption extends Option {
         super(name, String.class, value, arg, null, null, false, null);
     }
 
+    static boolean modernDefaults() { return true; }
+
     static Option text(String name, String value, String arg) {
         return Option.newString(name).value(value).commandLineArgument(arg).build();
     }

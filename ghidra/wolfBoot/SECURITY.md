@@ -37,7 +37,9 @@ verification requires an explicitly supplied public key from a trusted source.
 VERIFIED establishes a valid signature for the checked digest against that key;
 it does not establish the key's provenance, device authorization, rollback
 policy, or safety of the code. Never select a key merely because an untrusted
-image advertises its digest. No key is selected by default. Never supply a
+image advertises its digest. No key is selected by generic defaults; Ghidra 12.2
+can pre-populate key paths from a local companion file. Only use companions
+you trust and verify the signing key independently. Never supply a
 private key; a raw 32-byte private seed cannot be distinguished by length alone.
 Boot authorization remains NOT CHECKED. Verification results do not change
 executable mapping permissions. Listing background colors distinguish digest
@@ -61,7 +63,11 @@ or persistent option state. Paths may be visible in dialogs, headless command
 lines or OS/Ghidra diagnostics. The Java cryptographic provider and OS may retain
 copies in memory, swap or crash dumps. Native import temporarily stages decrypted
 bytes under the Java temporary directory, verifies before mapping, and removes
-its staging directory on normal success/failure/cancellation. Export is opt-in.
+its staging directory on normal success/failure/cancellation. Export is unset
+by default but can be configured by a companion file or explicit option.
+Ghidra 12.2 GUI and headless imports use companion paths without a separate
+approval step. Review companion files before importing, particularly export
+destinations. Existing output files are not overwritten.
 Use restricted ACLs for the temporary, project and optional export directories.
 Staging, output, Ghidra projects, backups and crash remnants may contain sensitive plaintext.
 Normal staging cleanup is not secure erasure; interrupted operations may leave

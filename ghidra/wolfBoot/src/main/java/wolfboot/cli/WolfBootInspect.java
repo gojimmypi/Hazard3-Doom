@@ -36,6 +36,7 @@ import wolfboot.format.WolfBootParser;
 import wolfboot.format.WolfBootSignatureVerifier;
 import wolfboot.io.FileSource;
 import wolfboot.io.WolfBootDecrypt;
+import wolfboot.io.WolfBootImportDefaults;
 
 /** Small standalone inspector; no Ghidra runtime or third-party dependencies. */
 public final class WolfBootInspect {
@@ -50,17 +51,24 @@ public final class WolfBootInspect {
     }
     private static void run(String[] args) throws IOException {
         if (args.length == 0) {
-            throw new IllegalArgumentException("Usage: WolfBootInspect IMAGE [--header-size BYTES] [--extract NEW_FILE] [--verify-digest] [--verify-signature PUBLIC_KEY] [--decrypt MODE --decrypt-key KEY_FILE --decrypted-image NEW_FILE]");
+            throw new IllegalArgumentException("Usage: WolfBootInspect IMAGE [--ghidra-config FILE] [--use-profile-paths] [--header-size BYTES] [--extract NEW_FILE] [--verify-digest] [--verify-signature PUBLIC_KEY] [--decrypt MODE --decrypt-key KEY_FILE --decrypted-image NEW_FILE]");
         }
         int header = 0;
         Path out = null;
         Path key = null;
         boolean verify = false;
-        WolfBootDecrypt.Mode mode = null;
+        boolean useProfilePaths = false;
+        String selection = null;
+        Path config = null;
         Path secret = null;
         Path decrypted = null;
         for (int i = 1; i < args.length; i++) {
             String option = args[i];
+            if (option.equals("--use-profile-paths")) {
+                if (useProfilePaths) throw new IllegalArgumentException("Duplicate profile path approval");
+                useProfilePaths = true;
+                continue;
+            }
             if (option.equals("--verify-digest")) {
                 if (verify) throw new IllegalArgumentException("Duplicate verification flag");
                 verify = true;
@@ -78,8 +86,12 @@ public final class WolfBootInspect {
                     key = Path.of(args[++i]);
                 }
                 case "--decrypt" -> {
-                    if (mode != null) throw new IllegalArgumentException("Duplicate encryption mode");
-                    mode = WolfBootDecrypt.Mode.parse(args[++i]);
+                    if (selection != null) throw new IllegalArgumentException("Duplicate encryption mode");
+                    selection = args[++i];
+                }
+                case "--ghidra-config" -> {
+                    if (config != null) throw new IllegalArgumentException("Duplicate Ghidra configuration");
+                    config = Path.of(args[++i]);
                 }
                 case "--decrypt-key" -> {
                     if (secret != null) throw new IllegalArgumentException("Duplicate encryption key file");
@@ -96,11 +108,34 @@ public final class WolfBootInspect {
                 default -> throw new IllegalArgumentException("Unknown option: " + args[i]);
             }
         }
-        if (mode != null || secret != null || decrypted != null) {
-            if (mode == null || secret == null || decrypted == null || header == 0 || out != null) {
+        boolean decrypting = selection != null || secret != null || decrypted != null;
+        if (useProfilePaths && config == null) throw new IllegalArgumentException("--use-profile-paths requires --ghidra-config");
+        if (config != null) {
+            WolfBootImportDefaults defaults;
+            try { defaults = WolfBootImportDefaults.readFile(config, decrypting); }
+            catch (WolfBootImportDefaults.FormatMismatchException e) {
+                if (!useProfilePaths || decrypting) throw e;
+                defaults = WolfBootImportDefaults.readFile(config, true);
+                decrypting = true;
+            }
+            if (useProfilePaths) {
+                if (key == null && !defaults.trustedPublicKeyFile().isEmpty())
+                    key = Path.of(WolfBootImportDefaults.resolveFilePath(config, defaults.trustedPublicKeyFile()));
+                if (secret == null && !defaults.symmetricKeyFile().isEmpty())
+                    secret = Path.of(WolfBootImportDefaults.resolveFilePath(config, defaults.symmetricKeyFile()));
+                if (decrypted == null && !defaults.exportDecryptedImage().isEmpty())
+                    decrypted = Path.of(WolfBootImportDefaults.resolveFilePath(config, defaults.exportDecryptedImage()));
+                decrypting = decrypting || secret != null || decrypted != null;
+            }
+            if (header == 0 && !defaults.headerSize().equals("auto")) header = Integer.parseInt(defaults.headerSize());
+            if (decrypting && selection == null) selection = defaults.encryptionAlgorithm();
+        }
+        if (decrypting) {
+            if (selection == null || secret == null || decrypted == null || header == 0 || out != null) {
                 throw new IllegalArgumentException("Decryption requires --decrypt MODE --decrypt-key KEY_FILE " +
                     "--decrypted-image NEW_FILE and explicit --header-size; --extract is not allowed");
             }
+            var mode = WolfBootDecrypt.Mode.resolve(selection, Files.size(secret));
             var result = WolfBootDecrypt.decrypt(Path.of(args[0]), mode, secret, header, key, decrypted);
             System.out.println("Decryption: COMPLETED (" + result.mode() + ")");
             System.out.printf("Ciphertext: %d bytes; plaintext: %d bytes%n",

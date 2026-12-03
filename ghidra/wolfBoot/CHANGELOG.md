@@ -27,6 +27,35 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 ## 0.1.0-dev (unreleased)
 
+- Ghidra 12.2: companion and remembered processor label defaults, headless
+  label overrides, explicit effective label options in import metadata and
+  full-path tooltips. Explain skipped signature verification and prevent
+  invalid companion paths from silently clearing configured signing keys.
+  Add real-provider option editor regressions and an independently compiled,
+  OpenSSL-signed and encrypted RV32 firmware fixture (292 standalone checks).
+- Windows installation status: select the latest dated archive for the
+  exact Ghidra release, compare hashes, and preserve explicit archive override.
+
+- Local rebuild helpers: shared JDK 24+ Gradle launcher native-access
+  authorization (JEP 472), preserving existing JVM options and restoring the
+  environment after Gradle. No change to JDK 21 or Ghidra runtime settings.
+
+- Ghidra 12.2: optional companion public-key, symmetric key/IV and decrypted
+  export paths, with portable relative paths and no persistence of key paths.
+  Remove the extra approval checkbox and its import gate, restoring Ghidra
+  single-column options. Standalone CLI opt-in and no-overwrite regression tests.
+
+- Ghidra 12.2: companion and remembered format/language/compiler discovery,
+  opt-in configured encrypted loader with priority above Raw Binary, and
+  automatic headless selection regression tests. Keep manual fallback and
+  12.1.x behavior unchanged.
+
+- Ghidra 12.2: numeric encrypted header default, collision-safe auto cipher
+  selection, registry-generated choices, image-directory key browsing, strict
+  `.ghidra-wolfboot.properties` companion profiles, opt-in non-secret remembered
+  settings, and shared standalone CLI configuration. Retain 12.1.x manual
+  importer behavior. Add parser, option editor and version-gated headless tests.
+
 - Adopt GPL-3.0-or-later for project-authored extension files in preparation
   for a possible upstream contribution; retain third-party licensing and add
   wolfSSL product attribution. No functional changes.

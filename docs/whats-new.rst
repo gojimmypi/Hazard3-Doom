@@ -6,11 +6,21 @@ The most recent entries appear first. Each entry links to the relevant page
 in the selected documentation version. This is a documentation activity log,
 not a list of software releases.
 
+2026-12-03
+----------
+
+* **Added:** :doc:`user-guide/ghidra-wolfboot-import` - Companion configuration,
+  automatic cipher selection, remembered settings, file paths, processor labels,
+  explicit CLI alternatives and signed Hazard3 blinky analysis.
+* **Updated:** :doc:`user-guide/ghidra-wolfboot` - Shared rebuild defaults,
+  Gradle native access, archive hash checks and regression instructions.
+* **Updated:** :doc:`walkthroughs/wolfboot-blinky` - Signed-image analysis exercise.
+
 2026-12-02
 ----------
 
 * **Updated:** :doc:`user-guide/ghidra-wolfboot` and :doc:`user-guide/ghidra` -
-  Ghidra 12.1.3/JDK 21 and 12.2/JDK 25 validated on Windows; separate build
+  Ghidra 12.1.3/JDK 21 and 12.2/JDK 25 on Windows; separate build
   archives, API adapters, program database compatibility, explicit JDK
   selection, and the two-version GitHub Actions test matrix.
 * **Updated:** :doc:`user-guide/ghidra` - Ghidra downloads, Windows and
@@ -18,9 +28,6 @@ not a list of software releases.
   and troubleshooting; linked from the wolfBoot guide.
 * **Added:** :doc:`glossary` - Terminology reference and automatic first-
   occurrence glossary links with local hover and keyboard previews.
-* **Updated:** :doc:`user-guide/ghidra-wolfboot` - Records milestone 7.1
-  acceptance (205 standalone checks and 20 native headless cases); upstream
-  ciphertext interoperability remains pending.
 * **Updated:** :doc:`user-guide/ghidra-wolfboot` - Adds direct encrypted
   firmware import in Ghidra, explicit cipher selection, key-file Browse
   controls, optional verified plaintext export, ciphertext provenance,

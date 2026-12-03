@@ -6,11 +6,21 @@ Hazard3-Doom, des plus récents aux plus anciens. Chaque entrée renvoie à la
 page de la version sélectionnée. Ce journal concerne la documentation,
 non les versions du logiciel.
 
+2026-12-03
+----------
+
+* **Ajout :** :doc:`user-guide/ghidra-wolfboot-import` - Configuration des
+  compagnons, choix automatique du chiffrement, mémorisation, chemins,
+  étiquettes, alternatives CLI et analyse de blinky signé.
+* **Mise à jour :** :doc:`user-guide/ghidra-wolfboot` - Valeurs communes de
+  build, accès natif Gradle, comparaison des archives et tests de régression.
+* **Mise à jour :** :doc:`walkthroughs/wolfboot-blinky` - Analyse de l'image signée.
+
 2026-12-02
 ----------
 
 * **Mise à jour :** :doc:`user-guide/ghidra-wolfboot` et :doc:`user-guide/ghidra` -
-  Ghidra 12.1.3/JDK 21 et 12.2/JDK 25 validés sous Windows ; archives
+  Ghidra 12.1.3/JDK 21 et 12.2/JDK 25 sous Windows ; archives
   séparées, adaptateurs API, compatibilité des bases de programmes, choix
   explicite du JDK et matrice GitHub Actions à deux versions.
 * **Mise à jour :** :doc:`user-guide/ghidra` - Téléchargement, installation
@@ -18,9 +28,6 @@ non les versions du logiciel.
   et dépannage ; lien depuis le guide wolfBoot.
 * **Ajout :** :doc:`glossary` - Référence terminologique, liens automatiques
   vers la première occurrence et aperçus locaux au survol et au clavier.
-* **Mise à jour :** :doc:`user-guide/ghidra-wolfboot` - Validation du jalon 7.1
-  (205 tests autonomes et 20 cas headless natifs) ; l'interopérabilité avec le
-  chiffrement amont reste à confirmer.
 * **Mise à jour :** :doc:`user-guide/ghidra-wolfboot` - Importation directe
   du firmware chiffré dans Ghidra, sélection explicite du chiffrement,
   boutons Browse pour les clés, export facultatif du texte clair vérifié,

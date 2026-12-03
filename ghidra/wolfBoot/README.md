@@ -111,8 +111,10 @@ export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
 export PATH="$JAVA_HOME/bin:$PATH"
 java -version
 javac -version
-./gradlew --version
-./gradlew --no-daemon clean check buildExtension
+# JDK 24+: authorize the Gradle launcher only (JEP 472).
+GRADLE_OPTS="${GRADLE_OPTS:+$GRADLE_OPTS }--enable-native-access=ALL-UNNAMED" ./gradlew --version
+GRADLE_OPTS="${GRADLE_OPTS:+$GRADLE_OPTS }--enable-native-access=ALL-UNNAMED" \
+    ./gradlew --no-daemon clean check buildExtension
 ```
 
 Windows PowerShell, from the Hazard3-Doom repository root:
@@ -124,12 +126,21 @@ $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-25.0.5.103-hotspot'
 $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 java -version
 javac -version
-.\gradlew.bat --version
-.\gradlew.bat --no-daemon clean check buildExtension
+# JDK 24+: authorize the Gradle launcher only (JEP 472).
+$previousGradleOpts = $env:GRADLE_OPTS
+try {
+    $env:GRADLE_OPTS = "$previousGradleOpts --enable-native-access=ALL-UNNAMED".Trim()
+    .\gradlew.bat --version
+    if ($LASTEXITCODE -ne 0) { throw 'Gradle version check failed' }
+    .\gradlew.bat --no-daemon clean check buildExtension
+    if ($LASTEXITCODE -ne 0) { throw 'Gradle build failed' }
+} finally {
+    $env:GRADLE_OPTS = $previousGradleOpts
+}
 ```
 
 For 12.1.3, substitute the 12.1.3 Ghidra directory and a JDK 21 home in
-the examples. Use the actual installation paths. On Windows, verify the extension build script
+the examples and omit the native-access option (not needed on JDK 21). Use the actual installation paths. On Windows, verify the extension build script
 with `Test-Path "$env:GHIDRA_INSTALL_DIR\support\buildExtension.gradle"`.
 The wrapper downloads its Gradle distribution on first use if needed. Verify
 that the Git executable mode of `gradlew` is 100755 for Bash use.
@@ -163,29 +174,74 @@ other extensions or existing Ghidra projects.
 
 See the [Ghidra extension instructions](https://github.com/NationalSecurityAgency/ghidra/blob/Ghidra_12.2_build/GhidraDocs/GettingStarted.md#ghidra-extension-notes).
 
-For future Windows rebuilds and updates, use the PowerShell helper from the
-Hazard3-Doom repository root (or invoke it from any working directory):
+For local rebuilds, use the helper for your operating system. From the
+Hazard3-Doom repository root:
+
+Ubuntu / Linux / WSL Bash:
+
+```bash
+bash ghidra/wolfBoot/tools/rebuild.sh
+```
+
+Windows PowerShell:
 
 ```powershell
-$env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.2_PUBLIC'
 .\ghidra\wolfBoot\tools\rebuild.ps1
 ```
 
-Alternatively, supply `-GhidraInstallDir` with the actual installation path.
-The helper runs the clean Gradle build and existing regression tests, generates
-and inspects the synthetic fixture, extracts its payload, compares the original
-and extracted payloads by SHA-256 and size, and prints the new installation ZIP
-and its checksum. It stops on failure and does not install, uninstall, restart
-Ghidra or modify saved projects. If Windows blocks the reviewed script under a
-policy that permits locally unblocked scripts, use `Unblock-File` on that script
-(and `tools/test-parser.ps1` if needed), not a system-wide policy change.
+The rebuild and headless helpers read the same [common defaults file](tools/ghidra-defaults.conf).
+It defaults to Ghidra 12.2 (`/opt/ghidra_12.2_PUBLIC` on Linux,
+`C:\tools\ghidra_12.2_PUBLIC` on Windows). Edit the version or platform
+installation roots in that file to change both scripts. Explicit path
+arguments override `GHIDRA_INSTALL_DIR`; the actual installed Ghidra version
+selects the matching local JDK (25 for 12.2, 21 for 12.1). Without an explicit
+JDK, a mismatched `JAVA_HOME` is skipped if a matching JDK is discovered.
+No JDK is downloaded or installed, and the PowerShell helpers restore the
+calling session environment on completion.
+
+The rebuild helpers also read `gradle.nativeaccess.minimumjdk` and
+`gradle.nativeaccess.modules` from that file. On JDK 24 or later, they append
+`--enable-native-access=ALL-UNNAMED` to `GRADLE_OPTS` for the Gradle launcher
+only. This explicitly authorizes Gradle's existing native-platform JNI calls
+under [JEP 472](https://openjdk.org/jeps/472); it is not a warning filter.
+Existing options are preserved and the temporary setting is removed after
+Gradle exits, including on failure. It does not change Ghidra runtime settings
+or the standalone Java tools. Set `gradle.nativeaccess.modules=none` to opt out.
+No native-access option is added on JDK 21. Direct wrapper invocations (including
+CI jobs that do not use rebuild) need their own scoped launcher option as in the
+manual build examples above.
+Override the paths explicitly if necessary:
+
+```bash
+bash ghidra/wolfBoot/tools/rebuild.sh \
+    --ghidra-install-dir /opt/ghidra_12.2_PUBLIC \
+    --java-home /usr/lib/jvm/java-25-openjdk-amd64
+```
+
+```powershell
+.\ghidra\wolfBoot\tools\rebuild.ps1 `
+    -GhidraInstallDir 'C:\tools\ghidra_12.2_PUBLIC' `
+    -JavaHome 'C:\Program Files\Microsoft\jdk-25.0.5.103-hotspot'
+```
+
+Use the actual installation paths. The Linux helper requires a native Linux
+Ghidra distribution and JDK; use PowerShell for the Windows installation.
+The helpers can be invoked from any working directory. They run the clean
+Gradle build and existing regression tests, generate and inspect the synthetic
+fixture, extract its payload, compare the original and extracted payloads, and
+print the new installation ZIP and its SHA-256 checksum. The PowerShell helper
+also checks installed extension status without modifying it. Neither helper
+installs, uninstalls or restarts Ghidra or modifies saved projects. If Windows
+blocks the reviewed script under a policy that permits locally unblocked
+scripts, use `Unblock-File` on that script (and `tools/test-parser.ps1` if
+needed), not a system-wide policy change.
 
 Install the newly reported ZIP via **File > Install Extensions** and restart
 Ghidra. Import the newly generated `build/fixtures/synthetic-wolfboot.bin` as a
 new program (use a new project or name rather than reopening a previous import).
-Repeat the [Ghidra smoke test](docs/testing.md#ghidra-smoke-test). On Linux/WSL,
-use the build and fixture commands in this README and the testing notes instead.
-The rebuild helper does not establish GUI or headless import success by itself.
+Repeat the [Ghidra smoke test](docs/testing.md#ghidra-smoke-test) and run the
+headless tests separately. The rebuild helpers do not establish GUI or
+headless import success by themselves.
 
 ## Import a firmware image
 
@@ -211,6 +267,16 @@ The rebuild helper does not establish GUI or headless import success by itself.
    that the key is trusted or that the target will boot the image.
 6. Use the ordinary Ghidra analysis workflow. For targets with vector tables or
    special instruction modes, apply the appropriate processor-specific analysis.
+
+### Import defaults and companion files (Ghidra 12.2)
+
+Ghidra 12.2 can pre-populate the initial Import Format and Language fields
+and the Options dialog using a local companion file, including optional key and
+plaintext export paths. Review the companion and its file paths before use.
+The same configuration is read by the 12.2 headless importer and, explicitly,
+by the standalone inspector. See [import configuration](docs/import-configuration.md)
+for the complete format, precedence, remembering settings, and examples.
+Ghidra 12.1.x retains its existing importer options and manual workflow.
 
 Default import is data-only, at address zero if no address is supplied. Automatic
 header inference assumes the file contains exactly one header and one payload;
@@ -332,3 +398,13 @@ currently an official wolfSSL product.
 Ghidra and the Gradle Wrapper retain their respective third-party licenses.
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No upstream wolfBoot or
 Ghidra source files or binaries are bundled.
+
+
+### Compiled firmware regression
+
+The 408-byte RV32IM telemetry example adds real compiled startup and C
+functions to the deterministic eight-byte vectors. The independently signed
+and AES-256-CTR encrypted fixture is tested by the standalone suite and
+Ghidra 12.2 headless suite. See [compiled firmware acceptance](docs/testing.md#compiled-and-application-firmware-acceptance)
+for fixture and real-application testing, and [import configuration](docs/import-configuration.md)
+for processor label defaults and explicit command-line overrides.

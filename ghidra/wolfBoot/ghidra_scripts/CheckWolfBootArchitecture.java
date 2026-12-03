@@ -42,10 +42,18 @@ public class CheckWolfBootArchitecture extends GhidraScript {
 
     @Override public void run() throws Exception {
         String[] args = getScriptArgs();
-        require(args.length == 5 || args.length == 7 || args.length == 9,
+        if (args.length == 7 && args[0].equals("compiled")) {
+            checkCompiled(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]), Path.of(args[4]), args[5], args[6]);
+            return;
+        }
+        if (args.length == 3 && args[0].equals("discovery")) {
+            checkDiscovery(Path.of(args[1]), Path.of(args[2]));
+            return;
+        }
+        require(args.length == 5 || args.length == 7 || args.length == 9 || args.length == 10,
             "Expected fixture, language, base, payload hex, first instruction length, optional authenticity and fingerprint, optional cipher and ciphertext");
         boolean signatureTest = args.length >= 7;
-        boolean encryptedTest = args.length == 9;
+        boolean encryptedTest = args.length >= 9;
         byte[] fixture = Files.readAllBytes(Path.of(args[0]));
         String language = args[1];
         long base = Long.decode(args[2]);
@@ -110,9 +118,12 @@ public class CheckWolfBootArchitecture extends GhidraScript {
         if (encryptedTest) {
             byte[] ciphertext = Files.readAllBytes(Path.of(args[8]));
             String ciphertextHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(ciphertext));
-            require("wolfBoot Encrypted Firmware Image".equals(currentProgram.getExecutableFormat()) &&
+            String format = currentProgram.getExecutableFormat();
+            String expectedFormat = args.length == 10 ? "wolfBoot Encrypted Firmware Image (configured)" : "wolfBoot Encrypted Firmware Image";
+            require(expectedFormat.equals(format) &&
                 ciphertextHash.equalsIgnoreCase(currentProgram.getExecutableSHA256()),
                 "Encrypted source provenance mismatch");
+            if (args.length == 10) require(args[9].equals(currentProgram.getCompilerSpec().getCompilerSpecID().toString()), "Unexpected discovered compiler");
             require(plate.contains("Decryption: COMPLETED (" + args[7] + ")") &&
                 plate.contains("Ciphertext: " + ciphertext.length + " bytes; plaintext: " + fixture.length + " bytes") &&
                 plate.contains("Digest ranges and mapped file bytes refer to decrypted plaintext"),
@@ -179,4 +190,151 @@ public class CheckWolfBootArchitecture extends GhidraScript {
         if (signatureTest) println("PASS: wolfBoot signature import " + args[5]);
         println("PASS: wolfBoot architecture import " + language);
     }
+
+    // Use the same ordered LoaderMap that drives the initial GUI dialog.
+    // The one-argument LoaderService overload exists on both supported releases.
+    @SuppressWarnings("removal")
+    private void checkDiscovery(Path encryptedFixture, Path clearedImage) throws Exception {
+        require(currentProgram.getCompilerSpec().getCompilerSpecID().toString().equals("gcc"),
+            "Unexpected discovered plaintext compiler");
+        require(currentProgram.getExecutableFormat().equals("wolfBoot Firmware Image"),
+            "Unexpected discovered plaintext format");
+        checkCompanionEditors(encryptedFixture);
+        Path directory = Files.createTempDirectory(clearedImage.getParent(), "discovery-");
+        Path image = directory.resolve("ciphertext.bin");
+        Path profile = image.resolveSibling(image.getFileName() + ".ghidra-wolfboot.properties");
+        String valid = "format=encrypted\nlanguage=RISCV:LE:32:default\ncompiler=gcc\n";
+        try {
+            Files.copy(encryptedFixture, image);
+            checkDiscoveryMap(image, false, false);
+            checkDiscoveryMap(clearedImage, false, false); // remember=false removed discovery index
+            for (String invalid : java.util.List.of(
+                    "headerSize=256\n", valid.replace("encrypted", "plaintext"),
+                    valid.replace("encrypted", "invalid"), valid.replace("RISCV:LE:32:default", "invalid"),
+                    valid.replace("compiler=gcc", "compiler=invalid"), valid + "unknown=1\n")) {
+                Files.writeString(profile, invalid);
+                checkDiscoveryMap(image, false, false);
+            }
+            Files.writeString(profile, valid + "applyProcessorLabels=true\nanchorProcessorLabels=false\n");
+            checkDiscoveryMap(image, true, true);
+            try (var provider = new ghidra.app.util.bin.FileByteProvider(image.toFile(), null, java.nio.file.AccessMode.READ)) {
+                var map = ghidra.app.util.opinion.LoaderService.getAllSupportedLoadSpecs(provider);
+                var loader = map.firstKey();
+                var spec = map.get(loader).stream().filter(ghidra.app.util.opinion.LoadSpec::isPreferred).findFirst().orElseThrow();
+                var options = loader.getDefaultOptions(provider, spec, null, false, false);
+                var apply = options.stream().filter(o -> o.getName().equals("Apply Processor Defined Labels")).findFirst().orElseThrow();
+                var anchor = options.stream().filter(o -> o.getName().equals("Anchor Processor Defined Labels")).findFirst().orElseThrow();
+                require(Boolean.TRUE.equals(apply.getValue()) && Boolean.FALSE.equals(anchor.getValue()), "Companion label options not applied");
+                require("-loader-applyLabels".equals(apply.getArg()) && "-loader-anchorLabels".equals(anchor.getArg()) &&
+                    apply.copy().parseAndSetValueByType("false", null) && anchor.copy().parseAndSetValueByType("true", null),
+                    "Processor label CLI override rejected");
+            }
+            Files.writeString(profile, "format=encrypted\n");
+            checkDiscoveryMap(image, true, false);
+            Files.writeString(profile, valid);
+            byte[] fakeElf = new byte[272];
+            fakeElf[0] = 0x7f; fakeElf[1] = 'E'; fakeElf[2] = 'L'; fakeElf[3] = 'F';
+            Files.write(image, fakeElf);
+            checkDiscoveryMap(image, false, false);
+        } finally {
+            Files.deleteIfExists(profile);
+            Files.deleteIfExists(image);
+            Files.deleteIfExists(directory);
+        }
+        println("PASS: wolfBoot configured loader discovery, fallback and manual override");
+    }
+
+    private void checkCompiled(Path signed, Path raw, Path encrypted, Path publicKey, String apply, String anchor) throws Exception {
+        byte[] fixture = Files.readAllBytes(signed);
+        byte[] expected = Files.readAllBytes(raw);
+        require(fixture.length == 256 + expected.length && expected.length >= 256,
+            "Unexpected compiled image size");
+        require(Arrays.equals(Arrays.copyOfRange(fixture, 256, fixture.length), expected), "Fixture payload mismatch");
+        var memory = currentProgram.getMemory();
+        var payload = memory.getBlock("wolfboot_payload");
+        var manifest = memory.getBlock("wolfboot_manifest");
+        require(payload != null && manifest != null && payload.getSize() == expected.length &&
+            manifest.getSize() == 256 && payload.isExecute() && !manifest.isExecute() &&
+            payload.getStart().getOffset() == 0x10000, "Compiled mapping mismatch");
+        require(currentProgram.getLanguageID().toString().equals("RISCV:LE:32:default") &&
+            currentProgram.getCompilerSpec().getCompilerSpecID().toString().equals("gcc") &&
+            currentProgram.getExecutableFormat().equals("wolfBoot Encrypted Firmware Image (configured)"), "Compiled loader selection mismatch");
+        byte[] actual = new byte[expected.length];
+        require(memory.getBytes(payload.getStart(), actual) == actual.length && Arrays.equals(actual, expected),
+            "Compiled payload bytes mismatch");
+        String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(publicKey)));
+        String ciphertextHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(encrypted)));
+        require(ciphertextHash.equalsIgnoreCase(currentProgram.getExecutableSHA256()), "Compiled ciphertext provenance mismatch");
+        String plate = currentProgram.getListing().getComment(CommentType.PLATE, manifest.getStart());
+        require(plate != null && plate.contains("Authenticity: VERIFIED (Ed25519/SHA-256)") &&
+            plate.contains("Integrity: MATCH (SHA-256)") && plate.contains("Decryption: COMPLETED (aes256)") &&
+            plate.contains("Supplied public key SHA-256: " + fingerprint) &&
+            plate.contains("Boot authorization: NOT CHECKED"), "Compiled verification mismatch");
+        require(plate.contains("Processor label options: apply=" + apply + "; anchor=" + anchor), "Compiled processor label options mismatch");
+        var colors = currentProgram.getIntRangeMap(PropertyBasedBackgroundColorModel.COLOR_PROPERTY_NAME);
+        require(colors != null && colors.getAddressSet(0xffc9d8f5).contains(payload.getStart(), payload.getEnd()),
+            "Compiled payload coverage mismatch");
+        require(currentProgram.getSymbolTable().isExternalEntryPoint(payload.getStart()), "Missing compiled entry");
+        require(disassemble(payload.getStart()) && currentProgram.getListing().getInstructionAt(payload.getStart()) != null,
+            "Compiled startup disassembly failed");
+        println("PASS: wolfBoot compiled RISC-V encrypted firmware");
+    }
+
+    @SuppressWarnings("removal")
+    private void checkCompanionEditors(Path image) throws Exception {
+        // Use the same fully qualified local provider as ImporterUtilities.showImportSingleFileDialog.
+        var fs = ghidra.formats.gfilesystem.FileSystemService.getInstance();
+        try (var provider = fs.getByteProvider(fs.getLocalFSRL(image.toFile()), true, monitor)) {
+            var map = ghidra.app.util.opinion.LoaderService.getAllSupportedLoadSpecs(provider);
+            var loader = map.firstKey();
+            var spec = map.get(loader).stream().filter(ghidra.app.util.opinion.LoadSpec::isPreferred).findFirst().orElseThrow();
+            var defaults = loader.getDefaultOptions(provider, spec, null, false, false);
+            var copies = defaults.stream().map(ghidra.app.util.Option::copy).toList();
+            var publicKey = copies.stream().filter(o -> "-loader-publicKey".equals(o.getArg())).findFirst().orElseThrow();
+            var secret = copies.stream().filter(o -> "-loader-decryptKey".equals(o.getArg())).findFirst().orElseThrow();
+            String expectedKey = image.toAbsolutePath().getParent().resolve("riscv32-signed-public.bin").toString();
+            String expectedSecret = image.toAbsolutePath().getParent().resolve("aes256-test-key.bin").toString();
+            require(expectedKey.equals(publicKey.getValue()) && expectedSecret.equals(secret.getValue()), "Missing default key paths");
+            Runnable editorTest = () -> {
+                new ghidra.app.util.OptionsEditorPanel(copies, null);
+                require(expectedKey.equals(publicKey.getValue()) && expectedSecret.equals(secret.getValue()),
+                    "Opening the options editor changed companion key values");
+            };
+            if (javax.swing.SwingUtilities.isEventDispatchThread()) editorTest.run();
+            else javax.swing.SwingUtilities.invokeAndWait(editorTest);
+            require(loader.validateOptions(provider, spec, copies, null) == null, "Companion editor options failed validation");
+            require(expectedKey.equals(publicKey.copy().getValue()) && expectedSecret.equals(secret.copy().getValue()),
+                "Copying edited options lost key paths");
+        }
+        println("PASS: wolfBoot companion key defaults survive Options editor");
+    }
+
+    @SuppressWarnings("removal")
+    private void checkDiscoveryMap(Path image, boolean configured, boolean preferred) throws Exception {
+        try (var provider = new ghidra.app.util.bin.FileByteProvider(image.toFile(), null,
+                java.nio.file.AccessMode.READ)) {
+            var map = ghidra.app.util.opinion.LoaderService.getAllSupportedLoadSpecs(provider);
+            var candidates = map.keySet().stream().filter(l ->
+                l.getName().equals("wolfBoot Encrypted Firmware Image (configured)")).toList();
+            require(candidates.size() == (configured ? 1 : 0), "Unexpected configured loader: " + image);
+            require(map.keySet().stream().anyMatch(l -> l.getName().equals("Raw Binary")), "Raw Binary unavailable");
+            require(map.keySet().stream().anyMatch(l -> l.getName().equals("wolfBoot Encrypted Firmware Image")),
+                "Manual encrypted loader unavailable");
+            if (configured) {
+                var loader = candidates.get(0);
+                require(map.firstKey().equals(loader), "Configured format is not first in the importer");
+                var specs = map.get(loader);
+                var preferredSpecs = specs.stream().filter(ghidra.app.util.opinion.LoadSpec::isPreferred).toList();
+                require(preferredSpecs.size() == (preferred ? 1 : 0), "Unexpected preferred language count");
+                require(specs.stream().anyMatch(spec -> spec.getLanguageCompilerSpec().languageID.toString().equals("ARM:LE:32:Cortex")),
+                    "Manual language override unavailable");
+                if (preferred) {
+                    var pair = preferredSpecs.get(0).getLanguageCompilerSpec();
+                    require(pair.languageID.toString().equals("RISCV:LE:32:default") &&
+                        pair.getCompilerSpecID().toString().equals("gcc"), "Incorrect preferred language/compiler");
+                }
+            }
+        }
+    }
+
 }

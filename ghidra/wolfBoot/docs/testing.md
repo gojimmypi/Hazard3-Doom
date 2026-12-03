@@ -53,24 +53,56 @@ java -cp build/parser-classes wolfboot.cli.WolfBootInspect build/fixtures/synthe
 Compare `extracted.bin` with `synthetic-payload.bin` using `cmp` (Bash) or
 `Get-FileHash` (PowerShell).
 
-## Clean rebuild and update (Windows)
+## Clean rebuild and update (Windows and Linux/WSL)
 
-From the Hazard3-Doom repository root:
+From the Hazard3-Doom repository root, run the appropriate helper:
+
+Ubuntu / Linux / WSL Bash:
+
+```bash
+bash ghidra/wolfBoot/tools/rebuild.sh
+```
+
+Windows PowerShell:
 
 ```powershell
-$env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
 .\ghidra\wolfBoot\tools\rebuild.ps1
 ```
 
-The helper performs the clean Gradle build, standalone tests, synthetic fixture
-inspection and extraction, and compares the original and extracted payloads.
-It reports the freshly built extension ZIP and SHA-256 checksum, and checks
-whether the selected Ghidra installation contains matching extension files.
-A missing or stale extension produces a warning, not a build failure. Follow the
-[uninstall and update procedure](../README.md#uninstall-and-update) to remove
-and reinstall the extension. Repeat the smoke test using a fresh import, not
-an existing Ghidra program. The helper does not run the Ghidra smoke test or
-headless analysis automatically. Installation remains an explicit operation.
+The rebuild and headless helpers share `tools/ghidra-defaults.conf`.
+It defines the default Ghidra version (12.2), Windows/Linux installation
+roots, release name and JDK version mapping. Change this one file to adjust
+both scripts. Explicit path arguments override the environment and defaults.
+See the [build and installation instructions](../README.md#uninstall-and-update).
+An explicitly selected 12.1 installation uses JDK 21 instead.
+
+### Gradle native access (JDK 24+)
+
+The rebuild helpers use the common native-access defaults to authorize the
+Gradle launcher for its existing JNI operations (`GRADLE_OPTS`,
+`--enable-native-access=ALL-UNNAMED`). This addresses the JDK 24+ warning
+from Gradle's native-platform library described in [JEP 472](https://openjdk.org/jeps/472).
+The setting is scoped to the build invocation and restored on completion or
+failure; no option is added for JDK 21. Existing user options remain intact.
+Confirm that the rebuild prints `Gradle native access: ALL-UNNAMED` on JDK 25,
+that the reported launcher warning no longer appears, and that packaging and
+all regression checks still succeed. Other JVM warnings remain visible.
+CI steps invoking the Gradle wrapper directly must set the launcher option
+for the JDK 25 build step only; see the direct build examples in the README.
+Do not set global `JAVA_TOOL_OPTIONS` or change the Ghidra runtime launcher.
+
+
+
+The helpers perform the clean Gradle build, standalone tests, synthetic fixture
+inspection and extraction, and compare the original and extracted payloads.
+They report the freshly built extension ZIP and SHA-256 checksum. The Windows
+helper also checks whether the selected Ghidra installation contains matching
+extension files. A missing or stale extension produces a warning, not a build
+failure. Follow the [uninstall and update procedure](../README.md#uninstall-and-update)
+to remove and reinstall the extension. Repeat the smoke test using a fresh
+import, not an existing Ghidra program. The helpers do not run the Ghidra smoke
+test or headless analysis automatically. Installation remains an explicit
+operation.
 
 To check the installation without rebuilding or modifying any files, run from
 the extension source directory:
@@ -81,9 +113,13 @@ the extension source directory:
 ```
 
 Substitute the actual ZIP name. The helper checks the manifest, properties,
-loader JAR and packaged regression scripts. If there is exactly one local
-extension ZIP, it uses that archive by default. Otherwise, select the archive
-explicitly; without one, only required files and script contents are checked.
+loader JAR and packaged regression scripts. If no archive is specified, it
+selects the latest dated local archive for the exact installation version and
+release, ignoring older versions. The selection is printed and the installed
+files must match it by SHA-256; a date does not establish provenance or a
+match to the current source. To test an older build, select its archive
+explicitly. If there is no matching version/release archive, only required
+files and script contents are checked.
 If Ghidra uses a custom settings directory, find it in Help > Runtime
 Information > Application Layout > Settings Directory, and pass the full
 `Extensions/ghidra-wolfboot` path using `-ExtensionDir`. This option locates
@@ -107,13 +143,19 @@ checks the exact payload and manifest layout; it does not check signatures.
 ### Linux / WSL Bash
 
 Build and install the extension before running this test. From the extension
-source directory, set `GHIDRA_INSTALL_DIR` to a native Linux Ghidra installation
-containing the current extension, then run:
+source directory, run with the common defaults:
 
 ```bash
-export GHIDRA_INSTALL_DIR=/opt/ghidra_12.1.3_PUBLIC
 bash tools/test-headless.sh
 ```
+
+To test an explicitly selected installation instead:
+
+```bash
+bash tools/test-headless.sh --ghidra-install-dir /opt/ghidra_12.1.3_PUBLIC
+```
+
+Use `--java-home` if automatic native JDK discovery needs an override.
 
 The script compiles the standalone parser, generates a fresh synthetic fixture,
 and imports it into a temporary Ghidra project using the installed
@@ -133,20 +175,28 @@ installed. No Linux Ghidra installation is required. From the extension
 source directory:
 
 ```powershell
-$env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
 .\tools\test-headless.ps1
+```
+
+To select a different installation, use:
+
+```powershell
+.\tools\test-headless.ps1 -GhidraInstallDir 'C:\tools\ghidra_12.1.3_PUBLIC'
 ```
 
 If a downloaded script is blocked by the execution policy, review it and
 unblock the individual file where permitted:
 
 ```powershell
+Unblock-File .\tools\ghidra-environment.ps1
 Unblock-File .\tools\test-parser.ps1
 Unblock-File .\tools\test-headless.ps1
 Unblock-File .\tools\extension-status.ps1
 ```
 
 The Windows helper follows the same regression procedure as the Linux script.
+Use `-JavaHome` for an explicit JDK override if needed. The script restores
+its temporary environment changes on exit, including after failures.
 It can also be invoked from the repository root as
 `.\ghidra\wolfBoot\tools\test-headless.ps1`. It does not rebuild or install
 an extension; use the rebuild and update procedure first to test a new build.
@@ -340,7 +390,7 @@ check and GUI acceptance.
 
 ## Encrypted firmware tests
 
-The standalone suite includes 71 encryption checks (205 total, plus the existing deterministic
+The standalone suite includes 71 encryption checks (205 before the import defaults update, plus the existing deterministic
 mutations). These include independent OpenSSL ciphertext hashes, all three
 modes, exact plaintext recovery, upstream signature verification, wrong symmetric
 key/IV and signing key, wrong lengths, truncated or appended ciphertext, corrupted
@@ -369,7 +419,8 @@ must produce the specific failure and no successful import or exported file.
 Require `PASS: all native wolfBoot encrypted import regressions`.
 
 For GUI acceptance follow [native encrypted import](encrypted-firmware.md#native-ghidra-import-milestone-71).
-Check that Raw Binary remains the default for ciphertext, the manual encrypted
+Check that Raw Binary remains the default for ciphertext without a configured
+profile, the manual encrypted
 format and key Browse buttons are available, and the imported program's
 verification and colors match the plaintext reference. Repeat with an unused
 optional export path and with the generated wrong-key fixture. No private key
@@ -414,3 +465,141 @@ version, run the headless suite and explicitly require the option editor
 PASS marker. The workflow uploads per-version archives and headless logs,
 including diagnostic logs on failure. Execution of this new matrix remains
 unverified.
+
+
+## Ghidra 12.2 import configuration regression
+
+The standalone harness includes 82 import configuration and cipher registry checks
+and five compiled firmware checks (292 total). It covers generic defaults, XIP calculation, large plaintext headers,
+strict profile validation, persistence-format round trips, unsupported and
+ambiguous cipher sizes (including reversed candidate order), exact fixture
+recovery through the CLI profile and explicit overrides, relative file paths,
+standalone CLI path opt-in, exclusion from remembered preferences and no-overwrite export. No Ghidra runtime or
+external signing tool is required. Run `bash tools/test-parser.sh` (WSL/Linux)
+or `.\tools\test-parser.ps1` (Windows PowerShell).
+
+The existing option editor smoke test checks version-specific defaults, the
+public-key Browse control, the opt-in Remember checkbox, the single-column
+12.2 layout without an approval checkbox, and headless argument parsing. The headless wrappers add three auto-cipher imports and two separate
+process imports of a unique copied AES-256 fixture (save with companion, remove
+companion, recall and clear the saved profile) on 12.2 only. Save and recall now
+omit explicit loader, processor and compiler arguments. A signed plaintext
+import also omits all three. The discovery script checks the ordered loader map,
+missing/invalid profiles, unknown language/compiler, ELF magic, cleared remembered
+selection, format-only profiles and alternate language availability. All prior explicit
+imports and rejection tests remain. New 12.2 cases use all three companion
+paths without an extra approval option on a disposable fixture, compare the export
+with the original signed image, and reject an existing output without overwriting it. Require the markers:
+
+```text
+PASS: Ghidra 12.2 auto cipher, companion and remembered import settings
+PASS: Ghidra 12.2 automatic format and language selection
+PASS: Ghidra 12.2 companion key and export paths (no approval; no overwrite)
+PASS: wolfBoot compiled RISC-V encrypted firmware
+```
+
+The profile discovery test also opens the Ghidra Options editor with the same
+local filesystem provider used by the GUI importer and requires that both
+companion key values survive option copies and editor construction. The
+compiled firmware is imported twice, first with its companion label settings
+and then with explicit headless overrides. See [compiled and application
+firmware acceptance](#compiled-and-application-firmware-acceptance).
+
+Run with native Ghidra 12.2 and JDK 25 after building and installing the new
+extension. For GUI acceptance follow [import configuration](import-configuration.md).
+Confirm the 12.1.3 build continues to use its original manual defaults and that
+its existing headless tests pass. The standalone checks passed in the development
+container; the new native 12.2 and compatibility tests are pending execution.
+
+
+## Compiled and application firmware acceptance
+
+The independently generated RV32IM telemetry fixture in
+`src/test/fixtures/compiled-riscv/` contains a startup stub, multiple compiled
+C functions, loops and initialized state. The 408-byte raw payload is linked
+at `0x10000`; its 664-byte signed image and 672-byte AES-256-CTR encrypted image
+are included with test-only public key and symmetric key/IV. The independent
+OpenSSL-generated signature is valid for the binary SHA-256 digest. This is
+not a wolfBoot signer interoperability fixture or a board-validated image.
+It complements, rather than replaces, the upstream-signed eight-byte vector.
+The checked-in binaries do not require Clang or OpenSSL to run the regression
+suite. To regenerate new independent test vectors (with fresh test keys):
+
+```bash
+python3 src/test/fixtures/compiled-riscv/generate.py build/compiled-riscv-new
+```
+
+The generator requires Clang with an RV32 target, `ld.lld` and OpenSSL 3. The
+private signing key is temporary and is not stored in the fixture. Use a new
+output directory. The checked-in public and symmetric keys are exclusively
+for tests, not deployed systems. See the fixture README for provenance.
+
+After rebuilding, installing and restarting Ghidra 12.2, run the standard
+headless suite, which imports the compiled image without explicit loader,
+processor, mapping or key arguments. It checks exact payload bytes, header
+size, runtime base and entry, ciphertext provenance, cryptographic statuses,
+coverage and startup disassembly. The second import checks both explicit
+processor-label overrides. For a GUI acceptance test import
+`src/test/fixtures/compiled-riscv/telemetry-aes256-encrypted.bin`, accept its
+companion defaults, open the CodeBrowser and analyze. Compare the startup,
+call graph and decompiled functions with `telemetry.c`. The fixture is for
+static analysis, not execution on a particular board.
+
+### Real application (Hazard3 blinky or another target)
+
+Use the actual raw application binary and ELF from your firmware build, not
+the synthetic fixture or bootloader ELF. Obtain the signed/encrypted image
+from the project's wolfBoot signing workflow, using development/test keys.
+Determine the payload load address, entry address, configured image header
+size, cipher and architecture from that exact build and linker/ELF metadata.
+For example, `readelf -h -l application.elf` reports entry and load segments;
+confirm the address associated with the first byte of the raw binary. Do not
+assume the test fixture's `0x10000` or the bootloader's own entry address.
+
+Create the adjacent `.ghidra-wolfboot.properties` with those actual values
+and the corresponding public key and symmetric key/IV paths. See
+[import configuration](import-configuration.md). Validate using the CLI,
+then compare decrypted payload to the original raw application. These names
+are placeholders for your real build files. Run from the extension directory.
+
+WSL Bash:
+
+```bash
+bash tools/test-parser.sh
+mkdir -p build/application-acceptance
+bash tools/inspect-wolfboot.sh /path/to/application-encrypted.bin \
+    --ghidra-config /path/to/application-encrypted.bin.ghidra-wolfboot.properties \
+    --use-profile-paths --decrypted-image build/application-acceptance/signed.bin
+bash tools/inspect-wolfboot.sh build/application-acceptance/signed.bin \
+    --header-size 256 --verify-signature /path/to/application-public.bin \
+    --extract build/application-acceptance/payload.bin
+cmp /path/to/application.bin build/application-acceptance/payload.bin
+```
+
+Windows PowerShell:
+
+```powershell
+.\tools\test-parser.ps1
+New-Item -ItemType Directory -Force build/application-acceptance | Out-Null
+.\tools\inspect-wolfboot.ps1 C:/path/to/application-encrypted.bin `
+    --ghidra-config C:/path/to/application-encrypted.bin.ghidra-wolfboot.properties `
+    --use-profile-paths --decrypted-image build/application-acceptance/signed.bin
+.\tools\inspect-wolfboot.ps1 build/application-acceptance/signed.bin `
+    --header-size 256 --verify-signature C:/path/to/application-public.bin `
+    --extract build/application-acceptance/payload.bin
+$original = (Get-FileHash C:/path/to/application.bin -Algorithm SHA256).Hash
+$extracted = (Get-FileHash build/application-acceptance/payload.bin -Algorithm SHA256).Hash
+if ($original -ne $extracted) { throw 'Application payload mismatch' }
+```
+
+Replace `256` with the actual header size. Use new output paths on every run;
+existing files are never overwritten. Require decryption COMPLETED, integrity
+MATCH, authenticity VERIFIED, and identical extracted payload. Then import
+the encrypted image in Ghidra without opening Options; repeat with Options
+opened and accepted without edits. Both import summaries and both manifest
+annotations must show VERIFIED and the same expected public-key fingerprint.
+Review mapped addresses and entry point against the ELF, then run analysis.
+For an intentional digest-only import, clear the public-key field: the
+summary must explicitly explain `Signature detail: No public key selected`.
+Boot authorization remains NOT CHECKED. Hardware execution is a separate
+acceptance test using the actual bootloader and device trust configuration.

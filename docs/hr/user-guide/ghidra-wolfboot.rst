@@ -10,6 +10,8 @@ RISC-V alatni lanac, wolfBoot repozitorij ni potpisni ključ.
 Za H3IMG datoteke vidi :doc:`ghidra`. Za potpisivanje i autentificirano
 izvršavanje na hardveru vidi :doc:`../walkthroughs/wolfboot-blinky`.
 
+Za automatski uvoz u Ghidri 12.2, prateća svojstva, oznake procesora i vježbu analize potpisanog blinky firmwarea vidi :doc:`ghidra-wolfboot-import`.
+
 .. important::
 
    Učitavač automatski provjerava podržane SHA-256 sažetke firmwarea.
@@ -25,8 +27,8 @@ Proširenje podržava uobičajene samostalne nešifrirane wolfBoot slike,
 provjeru SHA-256 sažetka i opcionalnu provjeru Ed25519/SHA-256 potpisa.
 SHA-384, SHA3-384 i drugi algoritmi potpisa još se ne provjeravaju.
 Uobičajeni paketi ažuriranja šifrirani s ChaCha20 ili AES-CTR mogu se
-izričito dešifrirati i provjeriti izravno u Ghidri ručnim odabirom
-šifriranog učitavača ili samostalnim alatom prije uvoza nešifrirane slike.
+dešifrirati i provjeriti u Ghidri ručnim učitavačem ili konfiguriranim
+učitavačem 12.2, ili samostalnim alatom prije uvoza nešifrirane slike.
 Nepodržan sažetak ili nepodudaranje samo po sebi ne sprječava forenzički
 pregled nešifriranih slika. Šifrirani uvoz zahtijeva MATCH i uspješnu
 zatraženu provjeru potpisa. Dopuštenja mapiranja ostaju izričito odabrana.
@@ -72,16 +74,28 @@ razlike od zajedničkog parsera i kriptografskog koda. Izgradite zaseban
 instalacijski ZIP za svaku verziju. Priloženi Gradle Wrapper po potrebi
 preuzima Gradle 9.1.0; zasebna instalacija Gradlea nije potrebna.
 
-Odaberite odgovarajući JDK u ljusci za izgradnju, ne samo u Ghidrinom GUI-u.
-Primjeri zadano koriste 12.1.3; za 12.2 zamijenite dva retka odabira verzije
-komentiranim alternativama. Putove JDK-a i Ghidre zamijenite stvarnim
-instalacijskim direktorijima. Promjene okruženja vrijede samo u trenutačnoj
-ljusci.
+Zajedničke postavke u ``tools/ghidra-defaults.conf`` odabiru Ghidru 12.2 i JDK 25. Lokalne skripte pronalaze instalacije; izričiti putovi imaju prednost pred varijablama okruženja i zadanim vrijednostima. Izravne Gradle naredbe ispod prikazuju ručnu izgradnju za 12.1.3; za 12.2 koristite komentirane zamjene.
 
 Izvorni kod proširenja i detaljne upute nalaze se u
 `ghidra/wolfBoot <https://github.com/ulx3s/Hazard3-Doom/tree/main/ghidra/wolfBoot>`_.
 Njegov ``README.md`` povezuje arhitekturu, format slike, regresijske testove
 i plan razvoja. Uobičajena Hazard3-Doom izgradnja ne zahtijeva te alate.
+
+Preporučena lokalna izgradnja (iz korijena repozitorija):
+
+**Windows PowerShell**
+
+.. code-block:: powershell
+
+   .\ghidra\wolfBoot\tools\rebuild.ps1
+
+**Ubuntu / Linux / WSL Bash**
+
+.. code-block:: bash
+
+   bash ghidra/wolfBoot/tools/rebuild.sh
+
+Alternativna ručna izgradnja s izričitim putovima verzije/JDK-a:
 
 **Windows PowerShell**, iz korijena repozitorija Hazard3-Doom:
 
@@ -171,23 +185,19 @@ proširenja ili postojeće Ghidra projekte:
 Vidi upstream `upute za Ghidra 12.1.3 proširenja
 <https://github.com/NationalSecurityAgency/ghidra/blob/Ghidra_12.1.3_build/GhidraDocs/GettingStarted.md#ghidra-extension-notes>`_.
 
-Za kasnija Windows ažuriranja pokrenite pomoćnu skriptu za ponovnu
-izgradnju iz korijena repozitorija Hazard3-Doom:
+Za lokalnu izgradnju i ažuriranje pokrenite odgovarajuću skriptu iz korijena repozitorija. Obje čitaju zajedničke postavke, izvršavaju čistu Gradle izgradnju, testove, pregled i usporedbu sintetičkih korisnih podataka te ispisuju ZIP i SHA-256. Ne instaliraju proširenje ni ne pokreću Ghidru. Za JDK 24 i noviji samo Gradle pokretač dobiva izvorni pristup (``ALL-UNNAMED`` dopušta module classpatha); JDK 21 i Ghidra ostaju nepromijenjeni. Ako Windows blokira pregledanu preuzetu skriptu, upotrijebite ``Unblock-File`` samo za pouzdane skripte ako pravila dopuštaju.
 
-Prije pokretanja pomoćne skripte za izgradnju ili headless testova
-odaberite verziju i JDK kao u prethodnim uputama za izgradnju.
+**Windows PowerShell**
 
 .. code-block:: powershell
 
    .\ghidra\wolfBoot\tools\rebuild.ps1
 
-Skripta koristi direktorij vlastitog izvornog koda, izvršava čistu Gradle
-izgradnju i regresijske testove, generira sintetički uzorak, pregledava ga,
-izdvaja i uspoređuje korisne podatke te ispisuje put do ZIP-a i SHA-256.
-Ne mijenja instalirana proširenja ni ne pokreće ponovno Ghidru. Ako Windows
-blokira pojedinačnu pregledanu skriptu i lokalna pravila dopuštaju, odblokirajte
-samo tu skriptu (i test parsera ako treba). Za Linux/WSL koristite ručne
-naredbe izgradnje i testnih uzoraka iz ovog vodiča.
+**Ubuntu / Linux / WSL Bash**
+
+.. code-block:: bash
+
+   bash ghidra/wolfBoot/tools/rebuild.sh
 
 Instalirajte novi navedeni ZIP kroz upravitelj proširenja i ponovno pokrenite
 Ghidru. Ako je skripta uspjela, uzorak već postoji; nastavite vježbom uvoza
@@ -201,17 +211,11 @@ PowerShellu:
 
 .. code-block:: powershell
 
-   $archive = 'dist\ghidra_12.1.3_PUBLIC_20261202_ghidra-wolfboot.zip'
+   $archive = 'dist\ghidra_12.2_PUBLIC_20261203_ghidra-wolfboot.zip'
    .\tools\extension-status.ps1 -RequireInstalled -Archive $archive
    .\tools\test-headless.ps1 -ExtensionArchive $archive
 
-Za 12.2 odaberite odgovarajuću arhivu za 12.2.
-
-Zamijenite primjer naziva arhive nazivom trenutne izgradnje. Ako postoji više
-arhiva, alat statusa ne može jednoznačno odabrati; izričit naziv izbjegava
-upozorenje. Provjera identiteta datoteka nadopunjuje, ali ne zamjenjuje
-headless testove uvoza. Ako učitavač nije ponuđen za poznati uzorak,
-provjerite instalaciju i ponovno pokrenite Ghidru.
+Zamijenite naziv primjerom stvarne izgradnje. Windows alat statusa zadano bira najnoviju datiranu arhivu za točnu verziju i izdanje Ghidre te uspoređuje instalirane datoteke po SHA-256. Izričita arhiva ima prednost. Provjera identiteta nadopunjuje, ali ne zamjenjuje headless testove. Ako učitavač nedostaje, provjerite instalaciju i ponovno pokrenite Ghidru.
 
 Generiranje sintetičke slike
 ----------------------------
@@ -247,6 +251,8 @@ Očekivani izlaz:
    PASS: 43 signature verification checks
    PASS: 9 upstream signature interoperability checks
    PASS: 71 encrypted firmware checks
+   PASS: 82 import configuration and cipher registry checks
+   PASS: 5 compiled firmware checks
 
 Uzorak sadrži manifest od 256 bajtova i RISC-V korisne podatke od 8 bajtova.
 Odgovarajući sirovi sadržaj je ``build/fixtures/synthetic-payload.bin``.
@@ -413,6 +419,8 @@ i potpis. Ne uspoređujte ga s wolfBoot sažetkom firmwarea.
 Uvoz potpisane slike s javnim ključem
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+U 12.2 prateća datoteka može popuniti vrijednosti; provjerite oba dijaloga. Ručni koraci u nastavku rade i bez prateće datoteke.
+
 1. U prozoru projekta odaberite **File > Import File**. Odaberite
    ``src/test/fixtures/riscv32-signed.bin`` (firmware, ne javni ključ).
    Format mora biti **wolfBoot Firmware Image**.
@@ -494,8 +502,7 @@ Tumačenje boja u Listingu
 
 Listing koristi trajne boje pozadine za razlikovanje ulaznih raspona
 sažetka od provjerenih kriptografskih vrijednosti. Sljedeća legenda opisuje
-isticanje polja. Ghidra prihvatni testovi prošli su kako je opisano u
-odjeljku automatiziranih testova.
+isticanje polja.
 
 .. list-table:: Kriptografske boje pri uvozu
    :header-rows: 1
@@ -597,7 +604,7 @@ od nule ako ne uspije i ne stvara izdvojenu datoteku.
 Automatizirani regresijski testovi
 ----------------------------------
 
-Samostalna zbirka ima 205 provjera, uključujući neovisne OpenSSL i upstream
+Samostalna zbirka ima 292 provjere, uključujući neovisne OpenSSL i upstream
 wolfBoot potpisne vektore, šifrirane vektore za sva tri algoritma, negativne
 slučajeve potpisa, sažetka i dešifriranja te 1.000 determinističkih mutacija
 parsera. Ghidra headless testovi dodatno obuhvaćaju osnovni test, četiri
@@ -605,11 +612,14 @@ arhitekture (uključujući 64-bitnu adresu iznad 4 GiB i big-endian korisne
 podatke), pet uvoza s ključem, jedan nepodržani SHA-384 i jedan dešifrirani
 AES-256 uvoz. Provjeravaju točne skupove boja, ne samo statusne poruke.
 
+Ghidra 12.2 testovi obuhvaćaju prateće postavke, automatski odabir algoritma
+i formata/jezika, pamćenje, putove i izvoz, oznake te prevedeni firmware.
+Vidi :doc:`ghidra-wolfboot-import`.
+
 Nakon instalacije trenutne arhive i ponovnog pokretanja Ghidre izvršite iz
 ``ghidra/wolfBoot`` u izvornom Windows PowerShellu:
 
-Prije pokretanja pomoćne skripte za izgradnju ili headless testova
-odaberite verziju i JDK kao u prethodnim uputama za izgradnju.
+Skripte koriste zajedničke zadane vrijednosti; izričiti odabiri i dalje vrijede.
 
 .. code-block:: powershell
 
@@ -642,35 +652,14 @@ Gradleom 9.1.0. Svaki provjerava kontrolni zbroj preuzete Ghidre, izgrađuje
 i instalira vlastitu arhivu, pokreće headless testove i izričito zahtijeva
 poruku testa uređivača opcija. Neuspjeh jednog zadatka ne otkazuje drugi.
 Arhive proširenja i headless dnevnici za svaku verziju objavljuju se kao
-artefakti (dijagnostički dnevnici i pri neuspjehu). Nova matrica još nije
-potvrđena izvođenjem na GitHub Actions. Rutinski CI ne zahtijeva privatni
-ključ ni upstream okruženje za potpisivanje.
+artefakti (dijagnostički dnevnici i pri neuspjehu). Rutinski CI ne zahtijeva
+privatni ključ ni upstream okruženje za potpisivanje.
 
-Dana 2026-12-02 obje verzije prošle su čistu izvornu Windows izgradnju
-(37 sekundi za 12.1.3 i 43 sekunde za 12.2), provjeru instaliranog JAR-a
-prema arhivi, svih 205 samostalnih provjera uključujući 1.000 mutacija
-parsera i cijeli headless skup. Novi AES-256 GUI uvozi potvrdili su sažetak
-i Ed25519 potpis, obnovili 8 bajtova RISC-V korisnih podataka i dekompilirali
-beskonačnu petlju u obje verzije. Poruka testa uređivača opcija izričito je
-zabilježena za 12.2; osnovni test za 12.1.3 prošao je. Ghidra 12.1.3 odbila
-je otvoriti program stvoren u 12.2, ali novi uvoz izvornog firmwarea uspio
-je. To nije pogreška wolfBoot učitavača. Testovi potvrđuju dvije konkretne
-verzije, ne svaku zakrpu ni izvršavanje na stvarnom hardveru.
-
-Osnovni testovi sažetka, obuhvata i potpisa prošli su na Windowsu i Linuxu
-na commitu ``b05be1b3d9d6354090acbe83908dbe4fdc228c10``. Isticanje
-kriptografskih polja prošlo je izvorni Windows GUI/headless i Linux CI na
-commitu ``ca0cf9f723abbc5291fc8479e1f8f33413d4942a``. Šifrirani firmware
-prošao je samostalne Windows i WSL testove, Windows GUI uvoz dešifriranih
-podataka i dvanaest Windows headless uvoza. Izravni šifrirani uvoz (etapa 7.1)
-dodaje četiri uspješna uvoza i četiri odbijanja. Ghidra i Linux CI prihvatni
-testovi prošli su na commitu ``a597f1196bb3de028149c36adf91ba109eb7679b``
-(2026-12-02): 205 samostalnih provjera, 20 izvornih Windows headless slučajeva,
-tri CI zadatka, četiri ponovne izgradnje i tri izgradnje dokumentacije.
-Potvrđeni su izravni šifrirani uvoz/izvoz, provjera, boje i disasembliranje.
-Šifrirani uzorci proizvedeni su neovisno OpenSSL-om; interoperabilnost sa
-šifriranim slikama iz fiksirane upstream wolfBoot verzije još treba potvrditi.
-Ovi testovi ne potvrđuju izvršavanje šifriranog firmwarea na Hazard3 hardveru.
+Baza programa stvorena u Ghidri 12.2 možda se neće otvoriti u 12.1.3.
+Za stariju verziju ponovno uvezite izvorni firmware u novi program.
+Šifrirani uzorci koriste podatke neovisno šifrirane OpenSSL-om. Statička
+analiza i provjera potpisa ne utvrđuju dopuštenje pokretanja uređaja ni
+izvršavanje na hardveru.
 Vidi ``docs/testing.md`` i ``docs/digest-coverage.md`` proširenja.
 
 Pregled drugih wolfBoot slika
@@ -784,14 +773,13 @@ predobrada u naredbenom retku.
 #. U prozoru projekta odaberite **File > Import File**. Pronađite
    ``ghidra/wolfBoot/src/test/fixtures/riscv32-aes256-encrypted.bin`` u
    repozitoriju. Ne uvozite simetrični ni javni ključ.
-#. U izborniku **Format** ručno odaberite **wolfBoot Encrypted Firmware
-   Image**. Raw Binary obično je zadani format jer šifrirani podaci nemaju
-   prepoznatljivo zaglavlje. Šifrirani učitavač namjerno je rezervni izbor
-   nižeg prioriteta, a ne automatski detektor.
-#. Odaberite ``RISCV:LE:32:default:gcc``. Otvorite **Options...** i unesite
-   postavke u nastavku. Relativni putovi uzoraka u tablici odnose se na
-   ``ghidra/wolfBoot``; koristite **Browse...** za odabir lokalnih datoteka.
-   U izvornom Windowsu odaberite datoteke na Windows datotečnom sustavu.
+#. U Ghidri 12.2 prateća datoteka odabire **wolfBoot Encrypted Firmware Image
+   (configured)** i ``RISCV:LE:32:default:gcc``. U 12.1.x ili bez prateće
+   datoteke ručno odaberite **wolfBoot Encrypted Firmware Image** i jezik.
+   Raw Binary ostaje rezervni izbor za šifrirane podatke.
+#. Otvorite **Options...** i provjerite postavke. Za ručni uvoz putovi su
+   relativni prema ``ghidra/wolfBoot``; koristite **Browse...** za lokalne
+   datoteke operacijskog sustava koji pokreće Ghidru.
 
    .. list-table::
       :header-rows: 1

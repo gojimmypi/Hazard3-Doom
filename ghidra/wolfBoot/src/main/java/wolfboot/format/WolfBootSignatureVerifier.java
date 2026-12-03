@@ -52,7 +52,7 @@ public final class WolfBootSignatureVerifier {
 
     public record Result(Status status, String keyDigest, String reason) {
         public String describe() {
-            if (status == Status.NOT_CHECKED) return "Authenticity: NOT CHECKED";
+            if (status == Status.NOT_CHECKED) return "Authenticity: NOT CHECKED\nSignature detail: " + reason;
             return "Authenticity: " + status + (status == Status.UNSUPPORTED || status == Status.ERROR ?
                 "" : " (Ed25519/SHA-256)") +
                 "\nSignature detail: " + reason + (keyDigest.isEmpty() ? "" :

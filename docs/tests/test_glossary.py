@@ -53,8 +53,12 @@ class SourceTests(unittest.TestCase):
 
         for lang in ("fr", "hr"):
             self.assertEqual(terms(DOCS / "glossary.rst"), terms(DOCS / lang / "glossary.rst"))
-            self.assertEqual(commands(DOCS / "user-guide/ghidra-wolfboot.rst"),
-                             commands(DOCS / lang / "user-guide/ghidra-wolfboot.rst"))
+            for page in ("ghidra-wolfboot.rst", "ghidra-wolfboot-import.rst"):
+                self.assertEqual(commands(DOCS / "user-guide" / page),
+                                 commands(DOCS / lang / "user-guide" / page))
+            for directory in (DOCS, DOCS / lang):
+                self.assertIn("ghidra-wolfboot-import", (directory / "user-guide/index.rst").read_text(encoding="utf-8"))
+                self.assertIn(":doc:`user-guide/ghidra-wolfboot-import`", (directory / "whats-new.rst").read_text(encoding="utf-8"))
 
 
 class Links(HTMLParser):
