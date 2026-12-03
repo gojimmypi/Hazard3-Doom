@@ -41,6 +41,9 @@ male RISC-V korisne podatke.
 Izgradnja i instalacija
 -----------------------
 
+Za preuzimanje Ghidre, instalaciju JDK-a, prvo pokretanje i rješavanje
+problema vidi :doc:`ghidra`. Dovršite taj postupak prije nastavka.
+
 Instalirajte `Ghidru 12.1.3 <https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.1.3_build>`_
 s JDK 21. Priloženi Gradle Wrapper po potrebi preuzima Gradle 9.1.0 pri
 prvoj uporabi. Ghidra 12.2 koristi drugačiji API opcija učitavača i još

@@ -9,6 +9,9 @@ non les versions du logiciel.
 2026-12-02
 ----------
 
+* **Mise à jour :** :doc:`user-guide/ghidra` - Téléchargement, installation
+  Windows et Linux/WSL, choix du JDK 21 ou 25, installations parallèles
+  et dépannage ; lien depuis le guide wolfBoot.
 * **Ajout :** :doc:`glossary` - Référence terminologique, liens automatiques
   vers la première occurrence et aperçus locaux au survol et au clavier.
 * **Mise à jour :** :doc:`user-guide/ghidra-wolfboot` - Validation du jalon 7.1

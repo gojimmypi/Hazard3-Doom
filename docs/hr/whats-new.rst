@@ -8,6 +8,9 @@ odabrane verzije dokumentacije. Ovo je dnevnik dokumentacije, ne izdanja softver
 2026-12-02
 ----------
 
+* **Ažurirano:** :doc:`user-guide/ghidra` - Preuzimanje Ghidre, instalacija
+  u Windowsu i Linuxu/WSL-u, odabir JDK-a 21 i 25, paralelne instalacije i
+  rješavanje problema; povezano iz wolfBoot vodiča.
 * **Dodano:** :doc:`glossary` - Pojmovnik, automatske poveznice na prvoj
   pojavi pojma i lokalni prikaz definicija pri prelasku mišem ili fokusiranju.
 * **Ažurirano:** :doc:`user-guide/ghidra-wolfboot` - Potvrđena etapa 7.1

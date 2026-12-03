@@ -43,6 +43,10 @@ contiennent la même petite charge utile RISC-V.
 Compilation et installation
 ---------------------------
 
+Pour le téléchargement de Ghidra, l'installation du JDK, le premier
+démarrage et le dépannage, voir :doc:`ghidra`. Terminez cette procédure
+avant de continuer.
+
 Installez `Ghidra 12.1.3 <https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.1.3_build>`_
 avec JDK 21. Le Gradle Wrapper fourni télécharge Gradle 9.1.0 au premier usage
 si nécessaire. Ghidra 12.2 utilise une autre API d'options de chargeur et n'a

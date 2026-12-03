@@ -9,6 +9,134 @@ analyse statique ; il n'exécute ni le FPGA, ni le moniteur, ni Doom.
 Le chargeur de firmware wolfBoot, indépendant de l'architecture, est décrit
 dans :doc:`ghidra-wolfboot`. Il ne nécessite pas l'extension H3IMG.
 
+Installation de Ghidra
+----------------------
+
+Installez et démarrez Ghidra avant de compiler ou d'installer l'une des
+extensions.
+
+* `Dépôt officiel de Ghidra <https://github.com/NationalSecurityAgency/ghidra>`_
+* `Téléchargement des versions de Ghidra <https://github.com/NationalSecurityAgency/ghidra/releases>`_
+* `Guide d'installation et de dépannage <https://github.com/NationalSecurityAgency/ghidra/blob/master/GhidraDocs/GettingStarted.md>`_
+* `Téléchargement du JDK Eclipse Temurin <https://adoptium.net/temurin/releases/>`_
+
+Choisissez la version de Ghidra prise en charge par l'extension, puis
+installez le Java Development Kit (JDK) 64 bits correspondant, et non
+uniquement un Java Runtime Environment (JRE) :
+
+* Ghidra 12.1.3 : JDK 21 ; validé pour l'extension wolfBoot.
+* Ghidra 12.2 : JDK 25 ou ultérieur ; la compatibilité de l'extension
+  wolfBoot reste à valider. Installer JDK 25 ne résout pas les différences
+  d'API de l'extension.
+
+Les deux versions du JDK et de Ghidra peuvent coexister. N'écrasez pas
+une installation Ghidra existante. Téléchargez le ZIP précompilé dans la
+section **Assets** de la version (``ghidra_<version>_<release>_<date>.zip``),
+non les archives **Source code**.
+
+Installation sous Windows
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1. Téléchargez l'installateur Windows 64 bits du JDK choisi (par exemple
+   le MSI Temurin). Installez-le et notez le répertoire racine réel du JDK.
+   Le `guide Temurin pour Windows <https://adoptium.net/installation/windows>`_
+   décrit les options PATH et JAVA_HOME de l'installateur.
+2. Extrayez le ZIP Ghidra, par exemple dans ``C:\tools\ghidra_12.2_PUBLIC``.
+   Le répertoire doit contenir ``ghidraRun.bat`` et ``support/launch.properties``.
+3. Ouvrez une nouvelle invite de commandes Windows (CMD) et vérifiez Java :
+
+   .. code-block:: bat
+
+      where java
+      where javac
+      java -version
+      javac -version
+      echo %JAVA_HOME%
+
+   Les deux commandes de version doivent indiquer le JDK choisi. Un ancien
+   JDK dans PATH ou JAVA_HOME peut rester sélectionné après l'installation.
+   Ghidra examine JAVA_HOME avant PATH.
+4. Si nécessaire, localisez le JDK et sélectionnez-le explicitement dans CMD :
+
+   .. code-block:: bat
+
+      dir /ad /b "C:\Program Files\Eclipse Adoptium"
+      dir /ad /b "C:\Program Files\Java"
+      set "JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-25"
+      set "PATH=%JAVA_HOME%\bin;%PATH%"
+      "%JAVA_HOME%\bin\java.exe" -version
+      "%JAVA_HOME%\bin\javac.exe" -version
+
+   Remplacez le chemin d'exemple par le répertoire réel (dont le nom inclut
+   généralement la version et le numéro de build). Pour 12.1.3, choisissez
+   JDK 21. Ces paramètres ne concernent que cette session CMD.
+5. Démarrez Ghidra dans la même session CMD :
+
+   .. code-block:: bat
+
+      cd /d C:\tools\ghidra_12.2_PUBLIC
+      ghidraRun.bat
+
+   Pour 12.1.3, utilisez ``C:\tools\ghidra_12.1.3_PUBLIC``. La fenêtre de
+   projet Ghidra doit s'ouvrir avant l'installation d'une extension.
+
+Installation sous Linux et WSL
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Téléchargez un JDK Linux 64 bits de la version choisie auprès du fournisseur,
+installez-le ou extrayez son archive, puis extrayez le ZIP précompilé Ghidra
+vers un répertoire distinct. Cet exemple Bash suppose les archives déjà
+extraites dans ``$HOME/tools/jdk-25`` et ``$HOME/tools/ghidra_12.2_PUBLIC``.
+Adaptez les deux chemins aux répertoires réels.
+
+.. code-block:: bash
+
+   export JAVA_HOME="$HOME/tools/jdk-25"
+   export PATH="$JAVA_HOME/bin:$PATH"
+   "$JAVA_HOME/bin/java" -version
+   "$JAVA_HOME/bin/javac" -version
+   cd "$HOME/tools/ghidra_12.2_PUBLIC"
+   ./ghidraRun
+
+Pour 12.1.3, utilisez JDK 21 et le répertoire Ghidra correspondant. L'interface
+Linux exige une session graphique (pour WSL, par exemple WSLg sous WSL 2
+ou un serveur X configuré). Si seule la version Windows native est installée,
+lancez Ghidra sous Windows, non via un lanceur Linux. Un build ou une analyse
+headless Linux sous WSL exige un JDK Linux et une installation Ghidra Linux,
+mais pas de session graphique.
+
+Sélection de Java et dépannage
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Si le lanceur indique ``JDK 25+ (64-bit) could not be found`` ou demande
+le répertoire racine du JDK, installer un autre JDK ne change pas forcément
+le Java sélectionné. À l'invite, saisissez le chemin complet du répertoire
+racine du JDK (parent de ``bin``), sans guillemets, au lieu d'appuyer sur
+Entrée pour ouvrir le dialogue. Si ``Opening selection dialog...`` semble
+bloqué, appuyez sur Ctrl+C, confirmez l'arrêt si nécessaire, puis relancez
+avec les paramètres JAVA_HOME et PATH ci-dessus. Ce message seul ne permet
+pas de déterminer pourquoi le dialogue n'apparaît pas.
+
+Pour sélectionner un JDK propre à chaque installation Ghidra, modifiez
+``support/launch.properties`` de cette installation et définissez la
+propriété existante ``JAVA_HOME_OVERRIDE``, par exemple sous Windows :
+
+.. code-block:: properties
+
+   JAVA_HOME_OVERRIDE=C:/Program Files/Eclipse Adoptium/jdk-25
+
+Utilisez le chemin réel du JDK, sans guillemets ni ``/bin`` final. Sous Linux,
+utilisez le chemin Linux absolu. Un JDK compatible doit exister à cet
+emplacement ; sinon Ghidra revient à la détection automatique. Java doit
+rester accessible via JAVA_HOME ou PATH pour démarrer le lanceur. Cette
+option concerne Ghidra, non Gradle ni les outils autonomes. Sélectionnez
+également le JDK requis dans le terminal de compilation des extensions.
+
+Si Ghidra quitte toujours sans afficher d'erreur, lancez-le au premier plan :
+dans ``ghidraRun.bat`` (Windows) ou ``ghidraRun`` (Linux), changez le mode
+``bg`` en ``fg`` au niveau de l'appel du script de lancement, relancez dans
+le terminal et examinez l'erreur signalée.
+
 Sources et prérequis
 --------------------
 

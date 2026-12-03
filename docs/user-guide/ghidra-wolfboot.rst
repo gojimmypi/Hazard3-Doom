@@ -40,6 +40,9 @@ OpenSSL. Both contain the same small RISC-V payload.
 Build and install
 -----------------
 
+For Ghidra downloads, JDK installation, initial launch and troubleshooting,
+see :doc:`ghidra`. Complete that procedure before continuing.
+
 Install `Ghidra 12.1.3 <https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.1.3_build>`_
 with JDK 21. The included Gradle Wrapper downloads Gradle 9.1.0 on first use
 if necessary. Ghidra 12.2 uses a different loader option API and is not yet

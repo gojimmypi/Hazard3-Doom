@@ -9,6 +9,9 @@ not a list of software releases.
 2026-12-02
 ----------
 
+* **Updated:** :doc:`user-guide/ghidra` - Ghidra downloads, Windows and
+  Linux/WSL installation, JDK 21 and 25 selection, side-by-side installations
+  and troubleshooting; linked from the wolfBoot guide.
 * **Added:** :doc:`glossary` - Terminology reference and automatic first-
   occurrence glossary links with local hover and keyboard previews.
 * **Updated:** :doc:`user-guide/ghidra-wolfboot` - Records milestone 7.1
