@@ -9,6 +9,10 @@ non les versions du logiciel.
 2026-12-02
 ----------
 
+* **Mise à jour :** :doc:`user-guide/ghidra-wolfboot` et :doc:`user-guide/ghidra` -
+  Ghidra 12.1.3/JDK 21 et 12.2/JDK 25 validés sous Windows ; archives
+  séparées, adaptateurs API, compatibilité des bases de programmes, choix
+  explicite du JDK et matrice GitHub Actions à deux versions.
 * **Mise à jour :** :doc:`user-guide/ghidra` - Téléchargement, installation
   Windows et Linux/WSL, choix du JDK 21 ou 25, installations parallèles
   et dépannage ; lien depuis le guide wolfBoot.

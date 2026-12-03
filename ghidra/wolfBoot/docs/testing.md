@@ -373,4 +373,44 @@ Check that Raw Binary remains the default for ciphertext, the manual encrypted
 format and key Browse buttons are available, and the imported program's
 verification and colors match the plaintext reference. Repeat with an unused
 optional export path and with the generated wrong-key fixture. No private key
-or upstream checkout is needed. Native Ghidra and CI acceptance remain pending.
+or upstream checkout is needed. Native Ghidra acceptance passed on both tested versions; the earlier Linux
+CI baseline passed. The new two-version matrix is pending execution.
+
+
+## Ghidra 12.2 loader option API regression
+
+Build against Ghidra 12.2 using JDK 25 and the Gradle 9.1.0 wrapper. Build
+against 12.1.3 with JDK 21 for the existing compatibility baseline. Install the
+ZIP built for the selected distribution before running the existing headless
+helper. The synthetic smoke test now constructs the real `OptionsEditorPanel`
+for both loaders on the Swing event dispatch thread, using copied default
+options. It checks editable text, checkbox and encryption selector values,
+Browse controls, copy isolation and command-line argument conversion. The
+existing smoke-test PASS marker is printed only after this check succeeds.
+Look for `PASS: wolfBoot plaintext and encrypted import option editors and arguments`.
+
+For GUI acceptance in 12.2, import `src/test/fixtures/ed25519-openssl-signed.bin`,
+select `wolfBoot Firmware Image`, and click Options. Confirm the header size,
+payload address, entry address, executable checkbox and public key field appear.
+Cancel or import with the documented signed fixture settings. Repeat with an
+encrypted fixture, manually select `wolfBoot Encrypted Firmware Image`, and
+confirm the encryption algorithm selector and all three Browse buttons work.
+Use only the public test keys in `src/test/fixtures` for this exercise. Run the
+full existing headless suite after installation. Runtime validation on both versions passed on Windows on 2026-12-02:
+clean builds (37 seconds for 12.1.3 and 43 seconds for 12.2), installed
+JAR/archive checks, all 205 standalone checks including 1,000 mutations,
+the complete headless suite, and fresh AES-256 GUI import and analysis.
+The option editor marker was explicitly observed in the 12.2 smoke log;
+the 12.1.3 smoke test also passed. Ghidra 12.1.3 rejected a program database
+created in 12.2 but successfully imported the original firmware. Keep
+separate projects for each version and back up projects before upgrading.
+Reimporting the firmware does not retain earlier analysis or annotations.
+
+The updated `.github/workflows/ghidra-wolfboot.yml` is configured to test
+standalone parsing on Windows and Linux with JDK 21 and two separate Linux
+extension jobs (12.1.3/JDK 21 and 12.2/JDK 25, Gradle 9.1.0 for both).
+The jobs verify the download checksum, build and install the selected
+version, run the headless suite and explicitly require the option editor
+PASS marker. The workflow uploads per-version archives and headless logs,
+including diagnostic logs on failure. Execution of this new matrix remains
+unverified.

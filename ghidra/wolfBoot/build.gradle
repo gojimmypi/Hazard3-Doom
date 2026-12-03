@@ -34,6 +34,20 @@ if (!extensionScript.isFile()) {
 }
 apply from: extensionScript.canonicalPath
 
+// Ghidra 12.2 changed both the editor and command-line parsing APIs.
+// Compile exactly one adapter against the selected distribution.
+def optionApi
+if (ghidra_version == '12.1' || ghidra_version.startsWith('12.1.')) {
+    optionApi = 'src/ghidra12_1/java'
+} else if (ghidra_version == '12.2' || ghidra_version.startsWith('12.2.')) {
+    optionApi = 'src/ghidra12_2/java'
+} else {
+    throw new GradleException("Unsupported Ghidra version: ${ghidra_version}; use 12.1.x or 12.2.x")
+}
+sourceSets.main.java.srcDir(optionApi)
+// Include the selected adapter in the official extension source archive.
+tasks.named('zipSource') { include "${optionApi}/**" }
+
 tasks.register('parserTest', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath

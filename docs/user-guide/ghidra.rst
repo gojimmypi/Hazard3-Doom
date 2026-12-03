@@ -24,8 +24,21 @@ corresponding 64-bit Java Development Kit (JDK), not just a Java Runtime
 Environment (JRE):
 
 * Ghidra 12.1.3: JDK 21; validated for the wolfBoot extension.
-* Ghidra 12.2: JDK 25 or later; wolfBoot extension compatibility is not yet
-  validated. Installing JDK 25 does not resolve extension API differences.
+* Ghidra 12.2: JDK 25; validated for the wolfBoot extension.
+
+The wolfBoot extension selects a version-specific loader option API adapter
+when built. Its installation ZIP must match the selected Ghidra version.
+This validation does not apply to the independent Hazard3H3IMG extension;
+check its own README for supported versions.
+
+.. warning::
+
+   Ghidra program databases are not the original firmware files. A program
+   imported or upgraded in 12.2 may not open in 12.1.3 (``File was created
+   with a newer version of Ghidra``). Keep separate projects for each version,
+   back up existing projects before upgrading, and reimport the original
+   firmware in the older version. Reimporting does not retain prior analysis
+   or annotations.
 
 Both JDK versions and both Ghidra versions can coexist. Do not overwrite an
 existing Ghidra installation. Download the prebuilt release ZIP from the

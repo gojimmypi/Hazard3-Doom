@@ -80,12 +80,12 @@ public final class WolfBootEncryptedLoader extends WolfBootLoader {
         return options;
     }
 
-    private static final class ModeOption extends Option {
+    private static final class ModeOption extends WolfBootOption {
         ModeOption(String selected) {
-            super(MODE, selected, String.class, Loader.COMMAND_LINE_ARG_PREFIX + "-decryptMode");
+            super(MODE, selected, Loader.COMMAND_LINE_ARG_PREFIX + "-decryptMode");
         }
         @Override public Option copy() { return new ModeOption((String) getValue()); }
-        @Override public Component getCustomEditorComponent() {
+        @Override protected Component createEditor() {
             JComboBox<String> modes = new JComboBox<>(new String[] { "", "chacha20", "aes128", "aes256" });
             modes.setSelectedItem(getValue());
             modes.addActionListener(event -> setValue(modes.getSelectedItem()));

@@ -24,7 +24,8 @@ A prebuilt ULX3S-12F monitor ELF is included in `bin/`. For firmware loading, pr
 | `fpga_ulx5m_gs_usb_probe.bit` | ULX5M-GS V005 SRAM-only PicoRV32 USB enumeration probe. Uses development VID:PID `1d50:614b`; USB DFU downloads/uploads and flash access are disabled. Not a persistent bootloader or Doom image. |
 | `fujprog-v48-win64.exe` | Windows FPGA programming utility commonly used with ULX3S boards. Source: https://github.com/kost/fujprog |
 | `gdb/` | Bundled RISC-V GDB executable and its runtime files. GDB connects to OpenOCD and loads a board-specific monitor ELF from the corresponding `build/<board>/monitor/` directory. |
-| `ghidra-wolfboot.zip` | Installable ghidra-wolfBoot extension for Ghidra 12.1.3. Imports and inspects wolfBoot firmware manifests and payloads; supports SHA-256 digest verification, optional Ed25519 signature verification with a supplied public key, and explicitly configured encrypted-image decryption. See [Ghidra extension](#ghidra-extension). |
+| `ghidra-v12.1.3-wolfboot.zip` | Installable ghidra-wolfBoot extension for Ghidra 12.1.3 (JDK 21). Imports and inspects wolfBoot firmware manifests and payloads; supports SHA-256 digest verification, optional Ed25519 signature verification with a supplied public key, and explicitly configured encrypted-image decryption. See [Ghidra extension](#ghidra-extension). |
+| `ghidra-v12.2-wolfboot.zip` | Installable ghidra-wolfBoot extension for Ghidra 12.2 (JDK 25). Imports and inspects wolfBoot firmware manifests and payloads; supports SHA-256 digest verification, optional Ed25519 signature verification with a supplied public key, and explicitly configured encrypted-image decryption. See [Ghidra extension](#ghidra-extension). |
 | `hazard3-boot-monitor-ulx3s-12f.elf` | Prebuilt 32-bit RISC-V ELF for the ULX3S-12F boot monitor. Provides firmware and symbols for inspection and debugging; use for loading only with a matching FPGA build. |
 | `hazard3-doom-ulx3s-12F.h3img` | Prebuilt Hazard3-Doom application image in the project-specific H3IMG format for ULX3S-12F. |
 | `hazard3-doom-ulx3s-85F.h3img` | Prebuilt Hazard3-Doom application image in the project-specific H3IMG format for ULX3S-85F. |
@@ -62,7 +63,7 @@ The native Linux `openFPGALoader` executable is not included in the current inve
 - FPGA configuration: use the prebuilt `.bit` file appropriate for the target board.
 - USB DFU operations and DFU image preparation: `dfu-util.exe`, `dfu-util-static.exe`, `dfu-prefix.exe`, and `dfu-suffix.exe`.
 - Firmware loading and debugging: `openocd.exe`, `gdb/`, and the board-specific monitor ELF produced under `build/<board>/monitor/`.
-- Firmware inspection: inspect the board-specific monitor `.elf` and `.map` files in the corresponding build directory, or the bundled ULX3S-12F ELF. Use `ghidra-wolfboot.zip` for wolfBoot firmware container inspection.
+- Firmware inspection: inspect the board-specific monitor `.elf` and `.map` files in the corresponding build directory, or the bundled ULX3S-12F ELF. Use `ghidra-v12.1.3-wolfboot.zip` for wolfBoot firmware container inspection.
 - Doom application image: use the board-specific `.h3img` file.
 - ULX5M-GS bootloader and secondary application: `ulx5m_gs_bootloader.bit` and `ulx5m_gs_blinky.bit`, using the board-specific installation and DFU procedures.
 - Serial console: `putty.exe`.
@@ -118,10 +119,10 @@ scripts/gdb/load-ulx4m-ld-85f-monitor.gdb
 
 ## Ghidra extension
 
-`ghidra-wolfboot.zip` is the prebuilt installation archive, not the Ghidra application itself and not a firmware image. It targets Ghidra 12.1.3 and requires a compatible Ghidra installation with JDK 21. No FPGA board, RISC-V toolchain, or Gradle build is needed to install the prebuilt extension.
+`ghidra-v12.1.3-wolfboot.zip` is the prebuilt installation archive, not the Ghidra application itself and not a firmware image. It targets Ghidra 12.1.3 and requires a compatible Ghidra installation with JDK 21. No FPGA board, RISC-V toolchain, or Gradle build is needed to install the prebuilt extension.
 
 1. Open the Ghidra project window.
-2. Select **File > Install Extensions** and use the add control to select `bin/ghidra-wolfboot.zip`.
+2. Select **File > Install Extensions** and use the add control to select `bin/ghidra-v12.1.3-wolfboot.zip`.
 3. Enable `ghidra-wolfboot` and restart Ghidra.
 4. Import a standalone wolfBoot image using the **wolfBoot Firmware Image** loader. Select the target processor and specify the actual header size and payload address when mapping executable firmware.
 

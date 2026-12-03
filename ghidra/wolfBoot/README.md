@@ -32,7 +32,7 @@ repository. It remains independently buildable and has no Hazard3-Doom runtime
 or hardware dependencies. The [repository Ghidra guide](../../docs/user-guide/ghidra-wolfboot.rst)
 includes a complete synthetic-image import exercise.
 
-**Development status:** targeting Ghidra 12.1.3 and wolfBoot v2.10.0.
+**Development status:** targeting Ghidra 12.1.x and 12.2.x and wolfBoot v2.10.0. Both Ghidra 12.1.3 (JDK 21) and 12.2 (JDK 25) passed native Windows builds, installed archive checks, all 205 standalone checks, the complete headless suite and fresh AES-256 GUI import and analysis on 2026-12-02.
 SHA-256 digest verification passed Windows and Linux standalone and Ghidra
 regressions, including four processor architectures and a genuine signed fixture.
 Digest coverage passed native Windows GUI/headless and Linux CI at commit
@@ -46,9 +46,10 @@ checks and ten headless imports passed on Windows and Linux at commit
 passed native Windows GUI/headless and Linux CI at `ca0cf9f723abbc5291fc8479e1f8f33413d4942a`.
 Offline encrypted-image decryption passed Windows and WSL standalone tests,
 Windows GUI import of recovered plaintext, and twelve Windows headless imports.
-Native encrypted import is implemented; its Ghidra acceptance, Linux CI and
-genuine upstream encryption-tool interoperability remain pending. This is not a release or boot
-authorization tool.
+Native encrypted import passed native Windows Ghidra tests on both versions.
+The earlier Linux CI baseline passed; execution of the new two-version CI
+matrix and genuine upstream encryption-tool interoperability remain pending.
+This is not a release or boot authorization tool.
 
 ## Features
 
@@ -81,11 +82,23 @@ Ghidra import, or imported directly using the manual encrypted loader.
 
 ## Build and install
 
-Install the Ghidra 12.1.3 distribution and JDK 21. The included Gradle Wrapper
-uses Gradle 9.1.0; a separate Gradle installation is not required. A compatible
-local Gradle installation (at least 8.5) is also supported by the target Ghidra
-release. Ghidra 12.2 changed the loader option API;
-compatibility with that release is deferred. Verify the downloaded packages
+Download Ghidra from the [official Ghidra releases](https://github.com/NationalSecurityAgency/ghidra/releases)
+and follow the [installation instructions](https://github.com/NationalSecurityAgency/ghidra/blob/Ghidra_12.2_build/GhidraDocs/GettingStarted.md).
+Use the JDK appropriate for the selected distribution:
+
+| Ghidra | JDK | Minimum Gradle |
+| --- | --- | --- |
+| 12.1.3 | 21 (64-bit) | 8.5 |
+| 12.2 | 25 (64-bit) | 9.1 |
+
+The included Gradle 9.1.0 Wrapper supports both; no separate Gradle installation
+is required. Set `JAVA_HOME` and `PATH` to the matching JDK before building.
+The build selects the loader option adapter using the installed Ghidra version.
+Build a separate installation ZIP for each version; do not reuse a 12.1.3 ZIP
+in 12.2 or vice versa. Keep separate Ghidra projects: program databases
+created or upgraded in 12.2 may not open in 12.1.3. Back up projects before
+upgrading; reimport the original firmware in the older version (prior analysis
+and annotations are not retained). Verify the downloaded packages
 using their upstream release checksums. This source archive is not an installable
 Ghidra extension; the following commands produce the installation ZIP.
 
@@ -93,8 +106,11 @@ Ubuntu / Linux / WSL Bash, from the Hazard3-Doom repository root:
 
 ```bash
 cd ghidra/wolfBoot
-export GHIDRA_INSTALL_DIR=/opt/ghidra_12.1.3_PUBLIC
+export GHIDRA_INSTALL_DIR=/opt/ghidra_12.2_PUBLIC
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+export PATH="$JAVA_HOME/bin:$PATH"
 java -version
+javac -version
 ./gradlew --version
 ./gradlew --no-daemon clean check buildExtension
 ```
@@ -103,13 +119,17 @@ Windows PowerShell, from the Hazard3-Doom repository root:
 
 ```powershell
 Set-Location .\ghidra\wolfBoot
-$env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
+$env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.2_PUBLIC'
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-25.0.5.103-hotspot'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
 java -version
+javac -version
 .\gradlew.bat --version
 .\gradlew.bat --no-daemon clean check buildExtension
 ```
 
-Use the actual installation path. On Windows, verify the extension build script
+For 12.1.3, substitute the 12.1.3 Ghidra directory and a JDK 21 home in
+the examples. Use the actual installation paths. On Windows, verify the extension build script
 with `Test-Path "$env:GHIDRA_INSTALL_DIR\support\buildExtension.gradle"`.
 The wrapper downloads its Gradle distribution on first use if needed. Verify
 that the Git executable mode of `gradlew` is 100755 for Bash use.
@@ -141,13 +161,13 @@ other extensions or existing Ghidra projects.
    directory, other extension folders or Ghidra project files. Restart and
    repeat the absence check if necessary.
 
-See the [Ghidra 12.1.3 extension instructions](https://github.com/NationalSecurityAgency/ghidra/blob/Ghidra_12.1.3_build/GhidraDocs/GettingStarted.md#ghidra-extension-notes).
+See the [Ghidra extension instructions](https://github.com/NationalSecurityAgency/ghidra/blob/Ghidra_12.2_build/GhidraDocs/GettingStarted.md#ghidra-extension-notes).
 
 For future Windows rebuilds and updates, use the PowerShell helper from the
 Hazard3-Doom repository root (or invoke it from any working directory):
 
 ```powershell
-$env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
+$env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.2_PUBLIC'
 .\ghidra\wolfBoot\tools\rebuild.ps1
 ```
 

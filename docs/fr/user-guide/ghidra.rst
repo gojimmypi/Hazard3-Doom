@@ -25,9 +25,22 @@ installez le Java Development Kit (JDK) 64 bits correspondant, et non
 uniquement un Java Runtime Environment (JRE) :
 
 * Ghidra 12.1.3 : JDK 21 ; validé pour l'extension wolfBoot.
-* Ghidra 12.2 : JDK 25 ou ultérieur ; la compatibilité de l'extension
-  wolfBoot reste à valider. Installer JDK 25 ne résout pas les différences
-  d'API de l'extension.
+* Ghidra 12.2 : JDK 25 ; validé pour l'extension wolfBoot.
+
+La compilation de wolfBoot sélectionne un adaptateur d'API des options du
+chargeur propre à la version. Le ZIP d'installation doit correspondre à la
+version de Ghidra. Cette validation ne concerne pas l'extension indépendante
+Hazard3H3IMG ; consultez son README pour les versions prises en charge.
+
+.. warning::
+
+   Les bases de données de programmes Ghidra ne sont pas les fichiers de
+   firmware originaux. Un programme importé ou mis à niveau dans 12.2 peut
+   ne pas s'ouvrir dans 12.1.3 (``File was created with a newer version of
+   Ghidra``). Utilisez des projets séparés pour chaque version, sauvegardez
+   les projets avant une mise à niveau et réimportez le firmware original
+   dans l'ancienne version. La réimportation ne conserve ni les analyses
+   précédentes ni les annotations.
 
 Les deux versions du JDK et de Ghidra peuvent coexister. N'écrasez pas
 une installation Ghidra existante. Téléchargez le ZIP précompilé dans la

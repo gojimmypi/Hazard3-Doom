@@ -25,7 +25,20 @@
 
 // Verify the synthetic fixture import; not a cryptographic verification script.
 // @category wolfBoot
+import java.awt.Component;
+import java.awt.Container;
+import java.util.List;
+import java.util.Objects;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import ghidra.app.script.GhidraScript;
+import ghidra.app.util.Option;
+import ghidra.app.util.OptionsEditorPanel;
+import wolfboot.loader.WolfBootLoader;
+import wolfboot.loader.WolfBootEncryptedLoader;
 import ghidra.app.util.viewer.listingpanel.PropertyBasedBackgroundColorModel;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.listing.CommentType;
@@ -77,6 +90,98 @@ public class CheckWolfBootImport extends GhidraScript {
                 !plate.contains("Digest coverage colors: amber (MISMATCH)")) {
             throw new IllegalStateException("Unexpected synthetic digest coverage colors");
         }
+        checkOptions();
         println("PASS: wolfBoot synthetic fixture layout and payload");
+    }
+
+    // Exercise the same editor panel as Import > Options, including copied options.
+    private void checkOptions() throws Exception {
+        Runnable test = () -> {
+            checkOptions(new WolfBootLoader(), false);
+            checkOptions(new WolfBootEncryptedLoader(), true);
+        };
+        if (SwingUtilities.isEventDispatchThread()) test.run();
+        else SwingUtilities.invokeAndWait(test);
+        println("PASS: wolfBoot plaintext and encrypted import option editors and arguments");
+    }
+
+    private static void checkOptions(WolfBootLoader loader, boolean encrypted) {
+        // These loaders and their superclass do not use provider/spec for defaults.
+        List<Option> defaults = loader.getDefaultOptions(null, null, null, false, false);
+        List<Option> copies = defaults.stream().map(Option::copy).toList();
+        OptionsEditorPanel panel = new OptionsEditorPanel(copies, null);
+        checkText(panel, copies, "headerSize", "auto", "256", false);
+        checkText(panel, copies, "payloadAddress", "", "0x10000", false);
+        checkText(panel, copies, "entryAddress", "", "0x10000", false);
+        checkText(panel, copies, "publicKey", "", "public key.bin", encrypted);
+        Option executable = findOption(copies, "executable");
+        JCheckBox checkbox = (JCheckBox) namedEditor(panel, executable.getName());
+        require(Boolean.FALSE.equals(executable.getValue()), "Executable default changed");
+        checkbox.setSelected(true);
+        require(Boolean.TRUE.equals(executable.getValue()), "Checkbox did not update option");
+        checkArgument(executable, "false", false);
+        if (encrypted) {
+            Option mode = findOption(copies, "decryptMode");
+            JComboBox<?> selector = (JComboBox<?>) namedEditor(panel, mode.getName());
+            require("".equals(mode.getValue()), "Encryption mode default changed");
+            selector.setSelectedItem("aes256");
+            require("aes256".equals(mode.getValue()), "Encryption selector did not update option");
+            checkArgument(mode, "chacha20", "chacha20");
+            checkText(panel, copies, "decryptKey", "", "symmetric key.bin", true);
+            checkText(panel, copies, "decryptedImage", "", "exported image.bin", true);
+        }
+        // Edits to the copied dialog options must not mutate the originals.
+        require("auto".equals(findOption(defaults, "headerSize").getValue()), "Original option changed");
+        require(Boolean.FALSE.equals(findOption(defaults, "executable").getValue()), "Original checkbox changed");
+    }
+
+    private static void checkText(OptionsEditorPanel panel, List<Option> options,
+            String arg, String initial, String edited, boolean browse) {
+        Option option = findOption(options, arg);
+        Component editor = namedEditor(panel, option.getName());
+        JTextField field = findChild(editor, JTextField.class);
+        require(field != null && initial.equals(field.getText()), "Incorrect text field: " + arg);
+        require((findChild(editor, JButton.class) != null) == browse, "Incorrect Browse control: " + arg);
+        field.setText(edited);
+        require(edited.equals(option.getValue()), "Text did not update option: " + arg);
+        require(option.getStateKey() == null, "Option must not persist in project settings: " + arg);
+        checkArgument(option, edited + "-cli", edited + "-cli");
+    }
+
+    private static void checkArgument(Option option, String argument, Object expected) {
+        Option copy = option.copy();
+        require(copy.parseAndSetValueByType(argument, null) && Objects.equals(expected, copy.getValue()),
+            "Headless argument failed: " + option.getArg());
+    }
+
+    private static Option findOption(List<Option> options, String arg) {
+        return options.stream().filter(o -> ("-loader-" + arg).equals(o.getArg())).findFirst()
+            .orElseThrow(() -> new IllegalStateException("Missing loader argument: " + arg));
+    }
+
+    private static Component namedEditor(Component component, String name) {
+        if (name.equals(component.getName())) return component;
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                Component result = namedEditor(child, name);
+                if (result != null) return result;
+            }
+        }
+        return null;
+    }
+
+    private static <T extends Component> T findChild(Component component, Class<T> type) {
+        if (type.isInstance(component)) return type.cast(component);
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                T result = findChild(child, type);
+                if (result != null) return result;
+            }
+        }
+        return null;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
     }
 }

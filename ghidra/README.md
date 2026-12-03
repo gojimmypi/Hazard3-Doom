@@ -4,13 +4,43 @@ This directory contains two independent Ghidra extensions:
 
 - [Hazard3H3IMG](Hazard3H3IMG/README.md): imports Hazard3-Doom H3IMG images and
   provides a project-specific MMIO analyzer.
-- [wolfBoot](wolfBoot/README.md): imports standalone plaintext wolfBoot firmware
-  images and annotates their manifests. The loader is architecture-neutral and
+- [wolfBoot](wolfBoot/README.md): imports standalone plaintext and explicitly selected
+  encrypted wolfBoot firmware images, verifies supported digests and signatures,
+  and annotates their manifests. The loader is architecture-neutral and
   does not depend on Hazard3H3IMG, the FPGA design, or Doom. See the
   [wolfBoot Ghidra guide](../docs/user-guide/ghidra-wolfboot.rst).
 
 Build and install each extension separately using its own README and supported
 Ghidra version. Neither extension is required for normal Hazard3-Doom builds.
+
+## Ghidra and Java compatibility
+
+The wolfBoot extension has been validated on Windows with both combinations:
+
+| Ghidra | JDK (64-bit) | Minimum Gradle | Included Wrapper |
+|---|---|---|---|
+| 12.1.3 | 21 | 8.5 | 9.1.0 |
+| 12.2 | 25 | 9.1 | 9.1.0 |
+
+The same source tree selects a version-specific loader option API adapter.
+Build and install a separate extension ZIP for each Ghidra version. Select
+`GHIDRA_INSTALL_DIR`, `JAVA_HOME`, and `PATH` for the matching installation
+before building. See the [Ghidra installation guide](../docs/user-guide/ghidra.rst)
+and the [wolfBoot build and test guide](../docs/user-guide/ghidra-wolfboot.rst).
+The standalone wolfBoot tools require JDK 21 or later, without Ghidra.
+The separate Hazard3H3IMG extension has its own version requirements; the
+wolfBoot validation does not establish Hazard3H3IMG compatibility with 12.2.
+
+Ghidra program databases are not firmware binaries. A program created or
+upgraded in 12.2 may not open in 12.1.3. Keep separate projects and back up
+existing projects before upgrading. To use the older version, reimport the
+original firmware; prior analysis and annotations are not retained.
+
+Both wolfBoot versions passed clean builds, installed archive checks, the
+205 standalone checks (including 1,000 mutations), the complete native
+Windows headless suite, and fresh AES-256 GUI import and analysis on
+2026-12-02. The GitHub Actions workflow is configured to test both versions
+on Linux independently; execution of the new matrix is still to be confirmed.
 
 ## H3IMG format overview
 

@@ -51,7 +51,7 @@ import wolfboot.format.WolfBootImage;
 import wolfboot.format.WolfBootParser;
 import wolfboot.format.WolfBootSignatureVerifier;
 
-/** Ghidra 12.1.3 adapter. No board-specific defaults and no cryptographic trust claims. */
+/** Ghidra loader adapter. No board-specific defaults and no cryptographic trust claims. */
 public class WolfBootLoader extends AbstractProgramWrapperLoader {
     protected static final String HEADER = "Header size (bytes; auto for inspection)";
     protected static final String BASE = "Payload address (hex)";
@@ -98,15 +98,15 @@ public class WolfBootLoader extends AbstractProgramWrapperLoader {
             DomainObject object, boolean intoProgram, boolean mirrorFsLayout) {
         List<Option> options = new ArrayList<>(super.getDefaultOptions(provider, spec,
             object, intoProgram, mirrorFsLayout));
-        options.add(new Option(HEADER, "auto", String.class,
+        options.add(WolfBootOption.text(HEADER, "auto",
             Loader.COMMAND_LINE_ARG_PREFIX + "-headerSize"));
-        options.add(new Option(BASE, "", String.class,
+        options.add(WolfBootOption.text(BASE, "",
             Loader.COMMAND_LINE_ARG_PREFIX + "-payloadAddress"));
-        options.add(new Option(ENTRY, "", String.class,
+        options.add(WolfBootOption.text(ENTRY, "",
             Loader.COMMAND_LINE_ARG_PREFIX + "-entryAddress"));
-        options.add(new Option(EXEC, false, Boolean.class,
+        options.add(WolfBootOption.bool(EXEC, false,
             Loader.COMMAND_LINE_ARG_PREFIX + "-executable"));
-        options.add(new Option(PUBLIC_KEY, "", String.class,
+        options.add(WolfBootOption.text(PUBLIC_KEY, "",
             Loader.COMMAND_LINE_ARG_PREFIX + "-publicKey"));
         return options;
     }

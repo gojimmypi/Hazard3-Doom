@@ -25,8 +25,21 @@ odgovarajući 64-bitni Java Development Kit (JDK), a ne samo Java Runtime
 Environment (JRE):
 
 * Ghidra 12.1.3: JDK 21; potvrđeno za wolfBoot proširenje.
-* Ghidra 12.2: JDK 25 ili noviji; kompatibilnost wolfBoot proširenja još
-  nije potvrđena. Instalacija JDK-a 25 ne rješava razlike u API-ju proširenja.
+* Ghidra 12.2: JDK 25; potvrđeno za wolfBoot proširenje.
+
+Pri izgradnji wolfBoot proširenja odabire se prilagodnik API-ja opcija
+učitavača za odgovarajuću verziju. Instalacijski ZIP mora odgovarati verziji
+Ghidre. Ova potvrda ne odnosi se na neovisno proširenje Hazard3H3IMG;
+provjerite podržane verzije u njegovu README-u.
+
+.. warning::
+
+   Ghidrine baze podataka programa nisu izvorne datoteke firmwarea. Program
+   uvezen ili nadograđen u 12.2 možda se neće otvoriti u 12.1.3 (``File was
+   created with a newer version of Ghidra``). Koristite zasebne projekte za
+   svaku verziju, izradite sigurnosne kopije prije nadogradnje i ponovno
+   uvezite izvorni firmware u starijoj verziji. Ponovni uvoz ne zadržava
+   prethodnu analizu ni bilješke.
 
 Obje verzije JDK-a i Ghidre mogu biti instalirane istodobno. Nemojte
 prepisati postojeću instalaciju Ghidre. Preuzmite unaprijed izgrađeni ZIP

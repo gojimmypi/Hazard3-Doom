@@ -36,11 +36,11 @@ import javax.swing.event.DocumentListener;
 import ghidra.app.util.Option;
 
 /** Only a path is held in the options dialog; no key contents or SaveState. */
-final class WolfBootFileOption extends Option {
+final class WolfBootFileOption extends WolfBootOption {
     private final boolean output;
 
     WolfBootFileOption(String name, String value, String arg, boolean output) {
-        super(name, value, String.class, arg);
+        super(name, value, arg);
         this.output = output;
     }
 
@@ -48,7 +48,7 @@ final class WolfBootFileOption extends Option {
         return new WolfBootFileOption(getName(), (String) getValue(), getArg(), output);
     }
 
-    @Override public Component getCustomEditorComponent() {
+    @Override protected Component createEditor() {
         JPanel panel = new JPanel(new BorderLayout(4, 0));
         JTextField field = new JTextField((String) getValue(), 32);
         field.getDocument().addDocumentListener(new DocumentListener() {

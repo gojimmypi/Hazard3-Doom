@@ -8,6 +8,10 @@ odabrane verzije dokumentacije. Ovo je dnevnik dokumentacije, ne izdanja softver
 2026-12-02
 ----------
 
+* **Ažurirano:** :doc:`user-guide/ghidra-wolfboot` i :doc:`user-guide/ghidra` -
+  Ghidra 12.1.3/JDK 21 i 12.2/JDK 25 potvrđene na Windowsu; zasebne arhive,
+  prilagodnici API-ja, kompatibilnost baza programa, izričit odabir JDK-a
+  i GitHub Actions matrica za dvije verzije.
 * **Ažurirano:** :doc:`user-guide/ghidra` - Preuzimanje Ghidre, instalacija
   u Windowsu i Linuxu/WSL-u, odabir JDK-a 21 i 25, paralelne instalacije i
   rješavanje problema; povezano iz wolfBoot vodiča.

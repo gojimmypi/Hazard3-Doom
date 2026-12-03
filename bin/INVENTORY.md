@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 40
+Files inventoried: 41
 
-Total bytes: 65280922
+Total bytes: 65478458
 
 ## Verification
 
@@ -27,7 +27,7 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 13843 | `192ff9f336215b939fc2032fb6506d66d1c58c78736b3a3bf64a713654884beb` | REVIEW | Markdown documentation |
+| `README.md` | 14248 | `ea4004bec37a311b2707d38d162dc6d907f34fb722a53db6019a2a47aa63265c` | REVIEW | Markdown documentation |
 | `dfu-prefix.exe` | 178765 | `96f1d24e00d1772e2c2721e100d86da4f7489af82fef1481819705bd0636d42e` | REVIEW | Windows executable |
 | `dfu-suffix.exe` | 179276 | `22946fa4cea2fd1396d5716af43b40e89e0096245135ae8080a09309880e4f0c` | REVIEW | Windows executable |
 | `dfu-util-static.exe` | 799602 | `1f4687d0f11f0eede72d582fb5174537d5820de515862a8041ac9506b4a6fa1e` | REVIEW | Windows executable |
@@ -50,7 +50,8 @@ should be identified before a public release.
 | `gdb/libstdc++-6.dll` | 2331374 | `4aaf37ca1d39eba1da2a100f769e6348dd166f7485038401f9c6f056c9469d04` | xPack GNU RISC-V Embedded GCC/GDB runtime | Windows DLL |
 | `gdb/libzstd.dll` | 1172128 | `8146fc49b033d69051d8a4625a794737e20fe6cdc37dea825c13528946d02aaf` | xPack GNU RISC-V Embedded GCC/GDB runtime | Windows DLL |
 | `gdb/riscv-none-elf-gdb.exe` | 8753822 | `2a7082b0401e55b21d175e1239c64044a8956513414b141ae928c5933fbffeb4` | xPack GNU RISC-V Embedded GCC/GDB runtime | Windows executable |
-| `ghidra-wolfboot.zip` | 192984 | `827f1add49ee2e1a30dacfd77b444ddf23b5a0d9db5a44cd51b4e644e713a71a` | wolfBoot Ghidra extension, 20261201, for Ghidra 12.1.3 or later | Ghidra zip install |
+| `ghidra-v12.1.3-wolfboot.zip` | 192984 | `827f1add49ee2e1a30dacfd77b444ddf23b5a0d9db5a44cd51b4e644e713a71a` | Ghidra v12.1.3 wolfBoot Extension | zip (install) |
+| `ghidra-v12.2-wolfboot.zip` | 197131 | `511f58ea8705b9d7b2804359f5180084b9ceaff966a272b20410130a72510704` | Ghidra v12.2 wolfBoot Extension | zip (install) |
 | `hazard3-boot-monitor-ulx3s-12f.elf` | 317652 | `a4bcdf28a17d054255477ee771b8895fa684545c5db1e913d0f161c9bbbb630f` | Hazard3-Doom project output | ELF image |
 | `hazard3-doom-ulx3s-12F.h3img` | 591008 | `e6f56e479ee47948ea5787034fadf37e54f0db640ca772733ad8e3d3cf56baa2` | Hazard3-Doom project output | Hazard3-Doom image |
 | `hazard3-doom-ulx3s-85F.h3img` | 591008 | `d89a94f250619d6b6cc7c7d8eee4945479f832722d83f79d6ddd98e247567de8` | Hazard3-Doom project output | Hazard3-Doom image |

@@ -33,7 +33,8 @@ forensique du texte clair. L'importation chiffrée exige MATCH pour l'intégrit�
 et la réussite de toute vérification de signature demandée. Les permissions
 de mappage restent explicitement choisies.
 
-Utilisez JDK 21 pour les outils autonomes et Ghidra 12.1.3 pour l'extension.
+Utilisez JDK 21 ou ultérieur pour les outils autonomes. L'extension prend
+en charge Ghidra 12.1.x et 12.2.x ; les versions 12.1.3 et 12.2 ont été testées.
 Aucune cible physique, clé privée ou bibliothèque cryptographique native
 n'est nécessaire. Le dépôt contient deux fixtures signées avec uniquement
 leurs clés publiques : l'une produite par l'outil de signature wolfBoot
@@ -47,10 +48,40 @@ Pour le téléchargement de Ghidra, l'installation du JDK, le premier
 démarrage et le dépannage, voir :doc:`ghidra`. Terminez cette procédure
 avant de continuer.
 
-Installez `Ghidra 12.1.3 <https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.1.3_build>`_
-avec JDK 21. Le Gradle Wrapper fourni télécharge Gradle 9.1.0 au premier usage
-si nécessaire. Ghidra 12.2 utilise une autre API d'options de chargeur et n'a
-pas encore été validé. Utilisez une extension compilée pour votre version.
+Choisissez l'une des combinaisons testées :
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 20 20 20
+
+   * - Version de Ghidra
+     - JDK (64 bits)
+     - Gradle minimal
+     - Wrapper
+   * - `12.1.3 <https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.1.3_build>`_
+     - 21
+     - 8.5
+     - 9.1.0
+   * - `12.2 <https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.2_build>`_
+     - 25
+     - 9.1
+     - 9.1.0
+
+Le même code source se compile pour les deux versions. Gradle sélectionne
+exactement un adaptateur d'options du chargeur (``src/ghidra12_1/java`` ou
+``src/ghidra12_2/java``) selon la version de Ghidra ciblée. Ghidra 12.2 a
+modifié les API d'édition et d'arguments en ligne de commande ; les
+adaptateurs isolent ces différences du parseur et du code cryptographique
+communs. Construisez un ZIP d'installation distinct pour chaque version.
+Le Gradle Wrapper fourni télécharge Gradle 9.1.0 au besoin ; aucune
+installation séparée de Gradle n'est nécessaire.
+
+Sélectionnez le JDK correspondant dans le terminal de compilation, pas
+seulement dans l'interface Ghidra. Les exemples utilisent 12.1.3 par défaut ;
+pour compiler pour 12.2, remplacez les deux lignes de sélection par les
+alternatives commentées. Adaptez les chemins du JDK et de Ghidra aux
+répertoires réels. Les modifications d'environnement ne concernent que la
+session courante.
 
 Le code et les instructions détaillées se trouvent dans
 `ghidra/wolfBoot <https://github.com/ulx3s/Hazard3-Doom/tree/main/ghidra/wolfBoot>`_.
@@ -63,8 +94,14 @@ feuille de route. Le build normal de Hazard3-Doom ne nécessite pas ces outils.
 
    Set-Location .\ghidra\wolfBoot
    $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
+   $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot'
+   # Ghidra 12.2:
+   # $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.2_PUBLIC'
+   # $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-25.0.5.103-hotspot'
+   $env:Path = "$env:JAVA_HOME\bin;$env:Path"
    Test-Path "$env:GHIDRA_INSTALL_DIR\support\buildExtension.gradle"
    java -version
+   javac -version
    .\gradlew.bat --version
    .\gradlew.bat --no-daemon clean check buildExtension
 
@@ -74,8 +111,14 @@ feuille de route. Le build normal de Hazard3-Doom ne nécessite pas ces outils.
 
    cd ghidra/wolfBoot
    export GHIDRA_INSTALL_DIR=/opt/ghidra_12.1.3_PUBLIC
+   export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+   # Ghidra 12.2:
+   # export GHIDRA_INSTALL_DIR=/opt/ghidra_12.2_PUBLIC
+   # export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+   export PATH="$JAVA_HOME/bin:$PATH"
    test -f "$GHIDRA_INSTALL_DIR/support/buildExtension.gradle"
    java -version
+   javac -version
    ./gradlew --version
    ./gradlew --no-daemon clean check buildExtension
 
@@ -86,6 +129,23 @@ de l'extension. Sous WSL avec uniquement Ghidra Windows natif, utilisez le
 build PowerShell ci-dessus, et non un lanceur headless Linux pointant vers
 Windows. Les tests Bash autonomes fonctionnent sous WSL sans Ghidra. Pour le
 build Linux complet sous WSL, installez une distribution Ghidra Linux native.
+
+Les répertoires de Ghidra et du JDK doivent exister ; les chemins des
+exemples ne sont pas des commandes d'installation. Vérifiez ``java -version``,
+``javac -version`` et les JVM du lanceur et du daemon dans la sortie de
+version du Wrapper. Si le script de compilation manque, recherchez le
+répertoire Ghidra extrait plutôt que de modifier le code source. Les
+avertissements d'accès natif de Gradle sous JDK 25 ne constituent pas en
+eux-mêmes des échecs de compilation.
+
+Exemples d'archives générées (la date dépend de la compilation) :
+
+* ``dist/ghidra_12.1.3_PUBLIC_20261202_ghidra-wolfboot.zip``
+* ``dist/ghidra_12.2_PUBLIC_20261202_ghidra-wolfboot.zip``
+
+N'installez pas l'archive d'une version dans l'autre. Utilisez un projet
+Ghidra distinct pour chaque version. Voir :doc:`ghidra` pour la limite de
+compatibilité des bases de données de programmes.
 
 Démarrez Ghidra (``ghidraRun.bat`` sous Windows, ``ghidraRun`` sous Linux).
 Dans la fenêtre de projet, choisissez **File > Install Extensions**, cliquez
@@ -120,9 +180,11 @@ Voir les `instructions amont pour les extensions Ghidra 12.1.3
 Pour les mises à jour Windows ultérieures, exécutez le script de reconstruction
 depuis la racine du dépôt Hazard3-Doom :
 
+Avant le script de reconstruction ou les tests headless, sélectionnez la
+version et le JDK comme dans les instructions de compilation ci-dessus.
+
 .. code-block:: powershell
 
-   $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
    .\ghidra\wolfBoot\tools\rebuild.ps1
 
 Le script utilise son propre répertoire source, réalise un build Gradle
@@ -145,9 +207,11 @@ Windows natif :
 
 .. code-block:: powershell
 
-   $archive = 'dist\ghidra_12.1.3_PUBLIC_20261201_ghidra-wolfboot.zip'
+   $archive = 'dist\ghidra_12.1.3_PUBLIC_20261202_ghidra-wolfboot.zip'
    .\tools\extension-status.ps1 -RequireInstalled -Archive $archive
    .\tools\test-headless.ps1 -ExtensionArchive $archive
+
+Pour 12.2, choisissez l'archive 12.2 correspondante.
 
 Remplacez le nom d'archive d'exemple par celui du build actuel. En présence
 de plusieurs archives, l'outil de statut ne peut pas choisir sans ambiguïté ;
@@ -560,25 +624,58 @@ couleurs de fond, et pas seulement les messages d'état.
 Après installation du ZIP actuel et redémarrage de Ghidra, exécutez depuis
 ``ghidra/wolfBoot`` dans PowerShell Windows natif :
 
+Avant le script de reconstruction ou les tests headless, sélectionnez la
+version et le JDK comme dans les instructions de compilation ci-dessus.
+
 .. code-block:: powershell
 
-   $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
    .\tools\test-headless.ps1
 
 Ou depuis le même répertoire dans Bash Linux natif avec Ghidra Linux installé :
 
 .. code-block:: bash
 
-   export GHIDRA_INSTALL_DIR=/opt/ghidra_12.1.3_PUBLIC
    bash tools/test-headless.sh
 
 Tous les tests doivent réussir, dont l'import amont avec clé
 (``riscv32-upstream-verified``), le digest non pris en charge, l'import déchiffré
 (``riscv32-decrypted``), quatre imports chiffrés directs et quatre rejets
-attendus. Les scripts affichent un journal par import. GitHub Actions exécute
-les tests autonomes sous Windows et Linux, puis construit, installe et teste
-Ghidra headless sous Linux. La CI habituelle ne requiert aucune clé privée ni
-environnement de signature amont.
+attendus. Les scripts affichent un journal par import.
+
+Le test de base exerce le véritable panneau d'options des deux chargeurs,
+notamment les champs de texte, les cases à cocher, les boutons Browse,
+le choix du chiffrement, la copie des options et la conversion des arguments
+en ligne de commande. Exigez ce message dans le journal ``headless.log``
+du test de base synthétique :
+
+.. code-block:: text
+
+   PASS: wolfBoot plaintext and encrypted import option editors and arguments
+
+Le workflow ``.github/workflows/ghidra-wolfboot.yml`` est configuré pour
+exécuter les tests autonomes du parseur sous Windows et Linux avec JDK 21,
+et deux tâches Linux indépendantes : Ghidra 12.1.3/JDK 21 et Ghidra 12.2/JDK
+25, toutes deux avec Gradle 9.1.0. Chaque tâche vérifie la somme de contrôle
+du téléchargement Ghidra, construit et installe sa propre archive, exécute
+la suite headless et exige explicitement le marqueur du test des options.
+Un échec ne provoque pas l'annulation de l'autre tâche. Les archives et
+journaux headless propres à chaque version sont publiés comme artefacts
+(journaux de diagnostic également en cas d'échec). La nouvelle matrice
+reste à confirmer par une exécution GitHub Actions. La CI habituelle ne
+requiert aucune clé privée ni environnement de signature amont.
+
+Le 2026-12-02, les deux versions ont réussi les compilations propres sous
+Windows natif (37 secondes pour 12.1.3 et 43 secondes pour 12.2), la
+comparaison du JAR installé avec son archive, les 205 contrôles autonomes
+incluant 1 000 mutations du parseur et toute la suite headless. De nouveaux
+imports GUI AES-256 ont vérifié l'empreinte et la signature Ed25519,
+récupéré les 8 octets RISC-V et décompilé la boucle infinie dans les deux
+versions. Le marqueur du test des options a été explicitement observé dans
+12.2 ; le test de base de 12.1.3 a réussi. Ghidra 12.1.3 a refusé d'ouvrir
+un programme créé dans 12.2, mais la réimportation du firmware original a
+réussi. Ce n'est pas un défaut du chargeur wolfBoot. Ces tests établissent
+les deux versions précises testées, non chaque correctif ni l'exécution
+sur le matériel réel.
 
 Les tests de digest, couverture et signature ont réussi sous Windows et Linux
 au commit ``b05be1b3d9d6354090acbe83908dbe4fdc228c10``. Le surlignage des champs

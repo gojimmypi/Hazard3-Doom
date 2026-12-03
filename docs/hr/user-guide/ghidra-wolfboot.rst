@@ -31,7 +31,8 @@ Nepodržan sažetak ili nepodudaranje samo po sebi ne sprječava forenzički
 pregled nešifriranih slika. Šifrirani uvoz zahtijeva MATCH i uspješnu
 zatraženu provjeru potpisa. Dopuštenja mapiranja ostaju izričito odabrana.
 
-Koristite JDK 21 za samostalne alate i Ghidru 12.1.3 za proširenje.
+Za samostalne alate koristite JDK 21 ili noviji. Proširenje podržava
+Ghidru 12.1.x i 12.2.x; testirane su verzije 12.1.3 i 12.2.
 Nisu potrebni fizički cilj, privatni ključ ni izvorna kriptografska
 biblioteka. Repozitorij sadrži dva potpisana testna uzorka sa samo javnim
 ključevima: jedan iz fiksirane upstream verzije wolfBoot v2.10.0 alata
@@ -44,10 +45,38 @@ Izgradnja i instalacija
 Za preuzimanje Ghidre, instalaciju JDK-a, prvo pokretanje i rješavanje
 problema vidi :doc:`ghidra`. Dovršite taj postupak prije nastavka.
 
-Instalirajte `Ghidru 12.1.3 <https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.1.3_build>`_
-s JDK 21. Priloženi Gradle Wrapper po potrebi preuzima Gradle 9.1.0 pri
-prvoj uporabi. Ghidra 12.2 koristi drugačiji API opcija učitavača i još
-nije potvrđena. Koristite proširenje izgrađeno za instaliranu verziju.
+Odaberite jednu od testiranih kombinacija:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 20 20 20
+
+   * - Izdanje Ghidre
+     - JDK (64-bitni)
+     - Najmanji Gradle
+     - Wrapper
+   * - `12.1.3 <https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.1.3_build>`_
+     - 21
+     - 8.5
+     - 9.1.0
+   * - `12.2 <https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.2_build>`_
+     - 25
+     - 9.1
+     - 9.1.0
+
+Isti izvorni kod može se izgraditi za obje verzije. Gradle odabire točno
+jedan prilagodnik opcija učitavača (``src/ghidra12_1/java`` ili
+``src/ghidra12_2/java``) prema ciljnoj verziji Ghidre. Ghidra 12.2 promijenila
+je API uređivača i argumenata naredbenog retka; prilagodnici odvajaju te
+razlike od zajedničkog parsera i kriptografskog koda. Izgradite zaseban
+instalacijski ZIP za svaku verziju. Priloženi Gradle Wrapper po potrebi
+preuzima Gradle 9.1.0; zasebna instalacija Gradlea nije potrebna.
+
+Odaberite odgovarajući JDK u ljusci za izgradnju, ne samo u Ghidrinom GUI-u.
+Primjeri zadano koriste 12.1.3; za 12.2 zamijenite dva retka odabira verzije
+komentiranim alternativama. Putove JDK-a i Ghidre zamijenite stvarnim
+instalacijskim direktorijima. Promjene okruženja vrijede samo u trenutačnoj
+ljusci.
 
 Izvorni kod proširenja i detaljne upute nalaze se u
 `ghidra/wolfBoot <https://github.com/ulx3s/Hazard3-Doom/tree/main/ghidra/wolfBoot>`_.
@@ -60,8 +89,14 @@ i plan razvoja. Uobičajena Hazard3-Doom izgradnja ne zahtijeva te alate.
 
    Set-Location .\ghidra\wolfBoot
    $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
+   $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot'
+   # Ghidra 12.2:
+   # $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.2_PUBLIC'
+   # $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-25.0.5.103-hotspot'
+   $env:Path = "$env:JAVA_HOME\bin;$env:Path"
    Test-Path "$env:GHIDRA_INSTALL_DIR\support\buildExtension.gradle"
    java -version
+   javac -version
    .\gradlew.bat --version
    .\gradlew.bat --no-daemon clean check buildExtension
 
@@ -71,8 +106,14 @@ i plan razvoja. Uobičajena Hazard3-Doom izgradnja ne zahtijeva te alate.
 
    cd ghidra/wolfBoot
    export GHIDRA_INSTALL_DIR=/opt/ghidra_12.1.3_PUBLIC
+   export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+   # Ghidra 12.2:
+   # export GHIDRA_INSTALL_DIR=/opt/ghidra_12.2_PUBLIC
+   # export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+   export PATH="$JAVA_HOME/bin:$PATH"
    test -f "$GHIDRA_INSTALL_DIR/support/buildExtension.gradle"
    java -version
+   javac -version
    ./gradlew --version
    ./gradlew --no-daemon clean check buildExtension
 
@@ -83,6 +124,22 @@ proširenja. Korisnici WSL-a koji imaju samo izvornu Windows Ghidru trebaju
 izvršiti gornju PowerShell izgradnju, a ne usmjeravati Linux headless
 pokretač na Windows instalaciju. Samostalni Bash testovi rade u WSL-u bez
 Ghidre. Za punu Linux izgradnju u WSL-u instalirajte izvornu Linux Ghidru.
+
+Direktoriji Ghidre i JDK-a moraju postojati; primjeri putova nisu naredbe
+za instalaciju. Provjerite ``java -version``, ``javac -version`` te JVM
+pokretača i daemona u ispisu verzije Gradle Wrappera. Ako nedostaje skripta
+izgradnje, pronađite raspakirani direktorij Ghidre umjesto izmjene izvornog
+koda. Gradleova upozorenja o izvornom pristupu uz JDK 25 sama po sebi nisu
+pogreške izgradnje.
+
+Primjeri generiranih arhiva (datum određuje izgradnja):
+
+* ``dist/ghidra_12.1.3_PUBLIC_20261202_ghidra-wolfboot.zip``
+* ``dist/ghidra_12.2_PUBLIC_20261202_ghidra-wolfboot.zip``
+
+Ne instalirajte arhivu jedne verzije u drugu. Koristite zaseban Ghidra
+projekt za svako izdanje. O ograničenju kompatibilnosti baza podataka
+programa vidi :doc:`ghidra`.
 
 Pokrenite Ghidru (``ghidraRun.bat`` u Windowsu, ``ghidraRun`` u Linuxu).
 U prozoru projekta odaberite **File > Install Extensions**, kliknite
@@ -117,9 +174,11 @@ Vidi upstream `upute za Ghidra 12.1.3 proširenja
 Za kasnija Windows ažuriranja pokrenite pomoćnu skriptu za ponovnu
 izgradnju iz korijena repozitorija Hazard3-Doom:
 
+Prije pokretanja pomoćne skripte za izgradnju ili headless testova
+odaberite verziju i JDK kao u prethodnim uputama za izgradnju.
+
 .. code-block:: powershell
 
-   $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
    .\ghidra\wolfBoot\tools\rebuild.ps1
 
 Skripta koristi direktorij vlastitog izvornog koda, izvršava čistu Gradle
@@ -142,9 +201,11 @@ PowerShellu:
 
 .. code-block:: powershell
 
-   $archive = 'dist\ghidra_12.1.3_PUBLIC_20261201_ghidra-wolfboot.zip'
+   $archive = 'dist\ghidra_12.1.3_PUBLIC_20261202_ghidra-wolfboot.zip'
    .\tools\extension-status.ps1 -RequireInstalled -Archive $archive
    .\tools\test-headless.ps1 -ExtensionArchive $archive
+
+Za 12.2 odaberite odgovarajuću arhivu za 12.2.
 
 Zamijenite primjer naziva arhive nazivom trenutne izgradnje. Ako postoji više
 arhiva, alat statusa ne može jednoznačno odabrati; izričit naziv izbjegava
@@ -547,25 +608,54 @@ AES-256 uvoz. Provjeravaju točne skupove boja, ne samo statusne poruke.
 Nakon instalacije trenutne arhive i ponovnog pokretanja Ghidre izvršite iz
 ``ghidra/wolfBoot`` u izvornom Windows PowerShellu:
 
+Prije pokretanja pomoćne skripte za izgradnju ili headless testova
+odaberite verziju i JDK kao u prethodnim uputama za izgradnju.
+
 .. code-block:: powershell
 
-   $env:GHIDRA_INSTALL_DIR = 'C:\tools\ghidra_12.1.3_PUBLIC'
    .\tools\test-headless.ps1
 
 Ili iz istog direktorija u izvornom Linux Bashu s Linux Ghidra instalacijom:
 
 .. code-block:: bash
 
-   export GHIDRA_INSTALL_DIR=/opt/ghidra_12.1.3_PUBLIC
    bash tools/test-headless.sh
 
 Svi testovi moraju proći, uključujući stvarni upstream uvoz s ključem
 (``riscv32-upstream-verified``), nepodržani sažetak, dešifrirani uvoz
 (``riscv32-decrypted``), četiri izravna šifrirana uvoza i četiri očekivana
-odbijanja. Skripte ispisuju zaseban dnevnik za svaki uvoz. GitHub Actions
-pokreće samostalne testove na Windowsu i Linuxu, zatim izgrađuje, instalira
-i pokreće headless Ghidru na Linuxu. Rutinski CI ne zahtijeva privatni ključ
-ni upstream okruženje za potpisivanje.
+odbijanja. Skripte ispisuju zaseban dnevnik za svaki uvoz.
+
+Osnovni test ispituje stvarnu ploču opcija oba učitavača, uključujući
+tekstna polja, potvrdne okvire, gumbe Browse, odabir šifriranja, kopiranje
+opcija i pretvorbu argumenata naredbenog retka. Zahtijevajte ovu poruku u
+dnevniku ``headless.log`` sintetičkog osnovnog testa:
+
+.. code-block:: text
+
+   PASS: wolfBoot plaintext and encrypted import option editors and arguments
+
+Tijek rada ``.github/workflows/ghidra-wolfboot.yml`` konfiguriran je za
+samostalne testove parsera na Windowsu i Linuxu s JDK-om 21 te dva neovisna
+Linux zadatka proširenja: Ghidra 12.1.3/JDK 21 i Ghidra 12.2/JDK 25, oba s
+Gradleom 9.1.0. Svaki provjerava kontrolni zbroj preuzete Ghidre, izgrađuje
+i instalira vlastitu arhivu, pokreće headless testove i izričito zahtijeva
+poruku testa uređivača opcija. Neuspjeh jednog zadatka ne otkazuje drugi.
+Arhive proširenja i headless dnevnici za svaku verziju objavljuju se kao
+artefakti (dijagnostički dnevnici i pri neuspjehu). Nova matrica još nije
+potvrđena izvođenjem na GitHub Actions. Rutinski CI ne zahtijeva privatni
+ključ ni upstream okruženje za potpisivanje.
+
+Dana 2026-12-02 obje verzije prošle su čistu izvornu Windows izgradnju
+(37 sekundi za 12.1.3 i 43 sekunde za 12.2), provjeru instaliranog JAR-a
+prema arhivi, svih 205 samostalnih provjera uključujući 1.000 mutacija
+parsera i cijeli headless skup. Novi AES-256 GUI uvozi potvrdili su sažetak
+i Ed25519 potpis, obnovili 8 bajtova RISC-V korisnih podataka i dekompilirali
+beskonačnu petlju u obje verzije. Poruka testa uređivača opcija izričito je
+zabilježena za 12.2; osnovni test za 12.1.3 prošao je. Ghidra 12.1.3 odbila
+je otvoriti program stvoren u 12.2, ali novi uvoz izvornog firmwarea uspio
+je. To nije pogreška wolfBoot učitavača. Testovi potvrđuju dvije konkretne
+verzije, ne svaku zakrpu ni izvršavanje na stvarnom hardveru.
 
 Osnovni testovi sažetka, obuhvata i potpisa prošli su na Windowsu i Linuxu
 na commitu ``b05be1b3d9d6354090acbe83908dbe4fdc228c10``. Isticanje
