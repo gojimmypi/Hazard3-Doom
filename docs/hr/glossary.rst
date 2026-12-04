@@ -18,6 +18,7 @@ Povezana dokumentacija:
 * :doc:`reference/index`
 * :doc:`user-guide/index`
 * :doc:`getting-started/index`
+* :doc:`walkthroughs/renode` - Funkcionalna simulacija i regresijski testovi.
 
 Pojmovi
 -------
@@ -101,6 +102,11 @@ Pojmovi
    .md
       Definicija na engleskom: Markdown documentation file. See :term:`Markdown`.
 
+   .NET
+      Microsoftova razvojna platforma za upravljani kod. Renode koristi
+      njezino izvršno okruženje na domaćinu; gostujući RISC-V kod ne izvršava
+      se u .NET-u.
+
    .o
       Definicija na engleskom: Object file. Contains compiled or assembled code and data before the
       final link step.
@@ -111,6 +117,18 @@ Pojmovi
    .py
       Definicija na engleskom: Python source or script file. Run it with an appropriate Python
       interpreter.
+
+   .repl
+      Datoteka opisa platforme Renode: modelirani CPU-i, memorijski rasponi,
+      periferni uređaji i veze.
+
+   .resc
+      Renode skripta s naredbama Monitora, primjerice za stvaranje stroja te
+      učitavanje opisa platforme i firmvera.
+
+   .robot
+      Izvorna datoteka paketa Robot Framework. Renode koristi provjere s
+      ključnim riječima za registre, memoriju i virtualne periferne uređaje.
 
    .rodata
       Definicija na engleskom: Read-only data section of a compiled program, commonly holding constants
@@ -632,6 +650,10 @@ Pojmovi
       instruction encodings. Support affects binary compatibility and
       instruction alignment.
 
+   C#
+      Upravljani programski jezik koji koriste Renode i GPIO model projekta.
+      Izvršava se na domaćinu, ne na gostujućem RISC-V CPU-u.
+
    C++
       Definicija na engleskom: A compiled programming language extending C-style syntax with additional
       language features. It is used in some host tools and development
@@ -927,6 +949,10 @@ Pojmovi
    CPU core
       Definicija na engleskom: See :term:`Core`.
 
+   CPU probe
+      Mali samostalni firmver koji ispituje odabrane CPU instrukcije i
+      memorijske pristupe te zapisuje dijagnostičke riječi i rezultat u RAM.
+
    CPU utilization
       Definicija na engleskom: The fraction of available processor time spent performing a specified
       class of work, according to a measurement method. It differs from FPGA
@@ -1006,6 +1032,10 @@ Pojmovi
       Definicija na engleskom: Clear To Send and Request To Send, signals commonly used for hardware
       serial flow control. Their use depends on hardware wiring and software
       configuration.
+
+   Cycle-accurate simulation
+      Simulacija koja reproducira relevantno ponašanje cilja po ciklusima
+      takta. Početni Renode model je funkcionalan, ne precizan po ciklusima.
 
    Data bus
       Definicija na engleskom: Signals carrying data between components. Its physical width need not
@@ -1535,6 +1565,11 @@ Pojmovi
       configuration images, firmware partitions, and unused areas. Do not treat
       it as a single standalone executable.
 
+   Functional simulation
+      Izvršavanje modela radi provjere ponašanja vidljivog softveru, poput
+      instrukcija i pristupa registrima, bez jamstva točnih ciklusa ili
+      električnog ponašanja.
+
    Fuzz testing
       Definicija na engleskom: Testing a parser or program using many varied, malformed, or mutated
       inputs to expose unexpected failures. A successful fuzz test does not
@@ -1727,6 +1762,11 @@ Pojmovi
    GPIO
       Definicija na engleskom: General-Purpose Input/Output. Configurable digital signals used to read
       switches and buttons or drive LEDs and other devices.
+
+   GPIO_OUT
+      Izlazni GPIO registar Hazard3-Dooma. Renode model na 0x40008000
+      zadržava osam nižih bitova i upravlja s osam logičkih LED-ova aktivnih
+      na visokoj razini.
 
    GPL
       Definicija na engleskom: GNU General Public License. A copyleft software license family; consult
@@ -2374,6 +2414,11 @@ Pojmovi
    Load instruction
       Definicija na engleskom: A CPU instruction reading data from memory into a register. Its address,
       width, alignment, and sign extension depend on the instruction.
+
+   Loadable segment
+      Područje opisano ELF programskim zaglavljem, obično PT_LOAD, koje
+      učitavač mapira u memoriju: bajtovi datoteke, veličina memorije, adrese
+      i dozvole.
 
    Loader
       Definicija na engleskom: Software that places a program or data into memory or a tool that
@@ -3026,6 +3071,10 @@ Pojmovi
    Plaintext export
       Zapis zasebne dešifrirane slike. Šifrirani wolfBoot učitavač može izvesti provjerenu potpisanu nešifriranu sliku bez izmjene izvornog šifriranog sadržaja.
 
+   Platform description
+      Deklaracija CPU-a, memorije, adresnih raspona perifernih uređaja i veza
+      virtualnog računala. Renode obično koristi .repl datoteku.
+
    PLL
       Definicija na engleskom: Phase-Locked Loop. Circuitry that generates or adjusts clocks with
       defined frequency and phase relationships to a reference clock.
@@ -3281,6 +3330,16 @@ Pojmovi
       Hazard3-Doom uses Git repositories and submodules for its source
       dependencies.
 
+   Renode
+      Otvoreni okvir za funkcionalnu simulaciju ugrađenih sustava.
+      Hazard3-Doom koristi generički RiscV32 i vlastiti GPIO model za
+      ispitivanje firmvera bez fizičkog FPGA-a.
+
+   Renode Monitor
+      Renode naredbena konzola na domaćinu za stvaranje virtualnih strojeva,
+      učitavanje firmvera, korake CPU-a i pristup modeliranoj memoriji.
+      Razlikuje se od monitora pokretanja cilja.
+
    Reproducible build
       Definicija na engleskom: A build performed using sufficiently controlled source, dependencies,
       tools, and configuration to reproduce an intended result. Strict
@@ -3395,6 +3454,10 @@ Pojmovi
       reStructuredText documentation. The file extension .rst refers to the
       markup language.
 
+   Robot Framework
+      Otvoreni okvir automatizacije testova s ključnim riječima. Renode
+      pokretač koristi ga za .robot pakete te HTML i XML izvještaje.
+
    RTL
       Register-Transfer Level, opis hardverskih operacija i prijenosa između registara, obično jezikom poput Veriloga.
 
@@ -3497,6 +3560,10 @@ Pojmovi
 
    SDHC
       Definicija na engleskom: See :term:`SD / SDHC / SDXC`.
+
+   SDK
+      Paket za razvoj softvera: alati i biblioteke za izgradnju softvera.
+      .NET SDK uključuje razvojne alate uz izvršno okruženje.
 
    SDR
       Definicija na engleskom: Single Data Rate in memory-interface discussions. Transfers data once per
@@ -3687,6 +3754,10 @@ Pojmovi
       Definicija na engleskom: A defined firmware storage region used by a bootloader, for example an
       active or update image location. Layout and state transitions depend on
       the configured update strategy.
+
+   Smoke test
+      Mali početni test koji provjerava osnovno ponašanje prije detaljnijih
+      testova.
 
    SoC
       Definicija na engleskom: System on Chip. An integrated system containing CPU, memory interfaces,
@@ -3924,6 +3995,10 @@ Pojmovi
       Definicija na engleskom: Known input data or a controlled environment used to test expected
       behavior. Signed, corrupted, and synthetic firmware images are examples
       in the Ghidra/wolfBoot work.
+
+   Test runner
+      Program koji izvršava testove, prikuplja rezultate i prijavljuje uspjeh
+      ili neuspjeh. Renode pruža renode-test za Robot pakete.
 
    Test signing key
       Definicija na engleskom: A key used in educational or automated testing. Publicly distributed
@@ -4268,6 +4343,10 @@ Pojmovi
       Definicija na engleskom: A USB driver interface presenting a device as a serial port on the host,
       such as an FTDI virtual COM port.
 
+   Virtual LED
+      Modelirano logičko stanje LED-a koje se može pregledati ili provjeriti
+      bez fizičkog hardvera ili grafičkog prikaza pločice.
+
    Virtual machine (VM)
       Definicija na engleskom: A software-managed computer environment running a guest operating system.
       USB and timing-sensitive hardware access may differ from a native host.
@@ -4276,6 +4355,10 @@ Pojmovi
       Definicija na engleskom: An address abstraction supported by appropriate hardware and software,
       commonly using an MMU. It is not implied by the use of external RAM or a
       linker script.
+
+   Virtual platform
+      Softverski model računala koji uključuje CPU, memoriju i odabrane
+      periferne uređaje. Može izvršavati firmver bez fizičke pločice.
 
    Visual Studio
       Definicija na engleskom: Microsoft's integrated development environment. Used for native Windows

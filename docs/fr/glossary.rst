@@ -20,6 +20,7 @@ Documentation associée :
 * :doc:`reference/index`
 * :doc:`user-guide/index`
 * :doc:`getting-started/index`
+* :doc:`walkthroughs/renode` - Simulation fonctionnelle et tests de régression.
 
 Termes
 ------
@@ -103,6 +104,11 @@ Termes
    .md
       Définition en anglais : Markdown documentation file. See :term:`Markdown`.
 
+   .NET
+      Plateforme Microsoft de développement en code managé. Renode utilise
+      son runtime sur l’hôte ; le code RISC-V invité ne s’exécute pas sous
+      .NET.
+
    .o
       Définition en anglais : Object file. Contains compiled or assembled code and data before the
       final link step.
@@ -113,6 +119,18 @@ Termes
    .py
       Définition en anglais : Python source or script file. Run it with an appropriate Python
       interpreter.
+
+   .repl
+      Fichier de description de plateforme Renode : CPU, plages mémoire,
+      périphériques et connexions.
+
+   .resc
+      Script Renode contenant des commandes du Moniteur, par exemple pour
+      créer une machine et charger sa description et son firmware.
+
+   .robot
+      Source de suite Robot Framework. Renode utilise des assertions à mots-
+      clés pour vérifier registres, mémoire et périphériques virtuels.
 
    .rodata
       Définition en anglais : Read-only data section of a compiled program, commonly holding constants
@@ -634,6 +652,10 @@ Termes
       instruction encodings. Support affects binary compatibility and
       instruction alignment.
 
+   C#
+      Langage de programmation managé utilisé par Renode et le modèle GPIO du
+      projet. Il s’exécute sur l’hôte, pas sur le CPU RISC-V invité.
+
    C++
       Définition en anglais : A compiled programming language extending C-style syntax with additional
       language features. It is used in some host tools and development
@@ -929,6 +951,11 @@ Termes
    CPU core
       Définition en anglais : See :term:`Core`.
 
+   CPU probe
+      Petit firmware autonome qui teste certaines instructions CPU et
+      certains accès mémoire puis écrit en RAM des mots de diagnostic et de
+      réussite ou d’échec.
+
    CPU utilization
       Définition en anglais : The fraction of available processor time spent performing a specified
       class of work, according to a measurement method. It differs from FPGA
@@ -1008,6 +1035,11 @@ Termes
       Définition en anglais : Clear To Send and Request To Send, signals commonly used for hardware
       serial flow control. Their use depends on hardware wiring and software
       configuration.
+
+   Cycle-accurate simulation
+      Simulation reproduisant le comportement pertinent à chaque cycle
+      d’horloge de la cible. Le modèle Renode initial est fonctionnel, pas
+      précis au cycle près.
 
    Data bus
       Définition en anglais : Signals carrying data between components. Its physical width need not
@@ -1537,6 +1569,11 @@ Termes
       configuration images, firmware partitions, and unused areas. Do not treat
       it as a single standalone executable.
 
+   Functional simulation
+      Exécution d’un modèle pour vérifier le comportement visible par le
+      logiciel (instructions, lectures et écritures de registres), sans
+      garantir les cycles ni le comportement électrique exacts.
+
    Fuzz testing
       Définition en anglais : Testing a parser or program using many varied, malformed, or mutated
       inputs to expose unexpected failures. A successful fuzz test does not
@@ -1729,6 +1766,11 @@ Termes
    GPIO
       Définition en anglais : General-Purpose Input/Output. Configurable digital signals used to read
       switches and buttons or drive LEDs and other devices.
+
+   GPIO_OUT
+      Registre de sortie GPIO de Hazard3-Doom. Le modèle Renode à 0x40008000
+      conserve les huit bits de poids faible et commande huit LED logiques
+      actives à l’état haut.
 
    GPL
       Définition en anglais : GNU General Public License. A copyleft software license family; consult
@@ -2376,6 +2418,11 @@ Termes
    Load instruction
       Définition en anglais : A CPU instruction reading data from memory into a register. Its address,
       width, alignment, and sign extension depend on the instruction.
+
+   Loadable segment
+      Région décrite par un en-tête de programme ELF, généralement PT_LOAD,
+      que le chargeur mappe en mémoire : octets du fichier, taille mémoire,
+      adresses et permissions.
 
    Loader
       Définition en anglais : Software that places a program or data into memory or a tool that
@@ -3028,6 +3075,11 @@ Termes
    Plaintext export
       Écriture d’un fichier d’image déchiffré distinct. Le chargeur wolfBoot chiffré peut exporter l’image signée vérifiée sans modifier le texte chiffré original.
 
+   Platform description
+      Déclaration du CPU, de la mémoire, des plages d’adresses des
+      périphériques et des connexions d’un ordinateur virtuel. Renode utilise
+      généralement un fichier .repl.
+
    PLL
       Définition en anglais : Phase-Locked Loop. Circuitry that generates or adjusts clocks with
       defined frequency and phase relationships to a reference clock.
@@ -3283,6 +3335,16 @@ Termes
       Hazard3-Doom uses Git repositories and submodules for its source
       dependencies.
 
+   Renode
+      Cadre libre de simulation fonctionnelle pour systèmes embarqués.
+      Hazard3-Doom utilise son CPU générique RiscV32 et son modèle GPIO pour
+      tester le firmware sans FPGA physique.
+
+   Renode Monitor
+      Console de commandes de Renode sur l’hôte pour créer des machines
+      virtuelles, charger le firmware, avancer le CPU et accéder à la mémoire
+      modélisée. Distincte du moniteur de démarrage de la cible.
+
    Reproducible build
       Définition en anglais : A build performed using sufficiently controlled source, dependencies,
       tools, and configuration to reproduce an intended result. Strict
@@ -3397,6 +3459,11 @@ Termes
       reStructuredText documentation. The file extension .rst refers to the
       markup language.
 
+   Robot Framework
+      Cadre libre d’automatisation de tests à mots-clés. Le runner Renode
+      l’utilise pour exécuter les suites .robot et produire des rapports HTML
+      et XML.
+
    RTL
       Register-Transfer Level, description matérielle des opérations et transferts entre registres, généralement dans un langage comme Verilog.
 
@@ -3499,6 +3566,11 @@ Termes
 
    SDHC
       Définition en anglais : See :term:`SD / SDHC / SDXC`.
+
+   SDK
+      Kit de développement logiciel : outils et bibliothèques pour construire
+      un logiciel. Le SDK .NET inclut des outils de développement en plus du
+      runtime.
 
    SDR
       Définition en anglais : Single Data Rate in memory-interface discussions. Transfers data once per
@@ -3689,6 +3761,10 @@ Termes
       Définition en anglais : A defined firmware storage region used by a bootloader, for example an
       active or update image location. Layout and state transitions depend on
       the configured update strategy.
+
+   Smoke test
+      Petit test initial qui vérifie le fonctionnement essentiel avant des
+      tests plus détaillés.
 
    SoC
       Définition en anglais : System on Chip. An integrated system containing CPU, memory interfaces,
@@ -3926,6 +4002,10 @@ Termes
       Définition en anglais : Known input data or a controlled environment used to test expected
       behavior. Signed, corrupted, and synthetic firmware images are examples
       in the Ghidra/wolfBoot work.
+
+   Test runner
+      Programme qui exécute les tests, collecte leurs résultats et signale la
+      réussite ou l’échec. Renode fournit renode-test pour les suites Robot.
 
    Test signing key
       Définition en anglais : A key used in educational or automated testing. Publicly distributed
@@ -4270,6 +4350,10 @@ Termes
       Définition en anglais : A USB driver interface presenting a device as a serial port on the host,
       such as an FTDI virtual COM port.
 
+   Virtual LED
+      État logique de LED modélisé, inspectable ou vérifiable sans matériel
+      physique ni représentation graphique de la carte.
+
    Virtual machine (VM)
       Définition en anglais : A software-managed computer environment running a guest operating system.
       USB and timing-sensitive hardware access may differ from a native host.
@@ -4278,6 +4362,10 @@ Termes
       Définition en anglais : An address abstraction supported by appropriate hardware and software,
       commonly using an MMU. It is not implied by the use of external RAM or a
       linker script.
+
+   Virtual platform
+      Modèle logiciel d’un ordinateur comprenant CPU, mémoire et certains
+      périphériques. Il peut exécuter le firmware sans carte physique.
 
    Visual Studio
       Définition en anglais : Microsoft's integrated development environment. Used for native Windows

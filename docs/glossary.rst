@@ -23,6 +23,7 @@ Related documentation:
 * :doc:`reference/index` - commands, scripts, board profiles, and timing.
 * :doc:`user-guide/index` - loading, debugging, and operating the system.
 * :doc:`getting-started/index` - tools and build prerequisites.
+* :doc:`walkthroughs/renode` - Functional simulation and regression testing.
 
 Terms
 -----
@@ -106,6 +107,10 @@ Terms
    .md
       Markdown documentation file. See :term:`Markdown`.
 
+   .NET
+      Microsoft managed-code development platform. Renode uses its runtime on
+      the host; the RISC-V guest does not execute .NET code.
+
    .o
       Object file. Contains compiled or assembled code and data before the
       final link step.
@@ -116,6 +121,18 @@ Terms
    .py
       Python source or script file. Run it with an appropriate Python
       interpreter.
+
+   .repl
+      Renode platform description file. Declares modeled CPUs, memory ranges,
+      peripherals and their connections.
+
+   .resc
+      Renode script containing Monitor commands, for example to create a
+      machine, load platform descriptions and load firmware.
+
+   .robot
+      Robot Framework test suite source. Renode uses keyword-driven
+      assertions to check registers, memory and virtual peripherals.
 
    .rodata
       Read-only data section of a compiled program, commonly holding constants
@@ -621,6 +638,11 @@ Terms
       instruction encodings. Support affects binary compatibility and
       instruction alignment.
 
+   C#
+      Managed programming language used to implement Renode and the project's
+      GPIO peripheral model. It runs on the host, not on the guest RISC-V
+      CPU.
+
    C++
       A compiled programming language extending C-style syntax with additional
       language features. It is used in some host tools and development
@@ -904,6 +926,11 @@ Terms
    CPU core
       See :term:`Core`.
 
+   CPU probe
+      Small standalone firmware program that exercises selected CPU
+      instructions and memory accesses, then records diagnostic and pass/fail
+      words in RAM.
+
    CPU utilization
       The fraction of available processor time spent performing a specified
       class of work, according to a measurement method. It differs from FPGA
@@ -979,6 +1006,10 @@ Terms
       Clear To Send and Request To Send, signals commonly used for hardware
       serial flow control. Their use depends on hardware wiring and software
       configuration.
+
+   Cycle-accurate simulation
+      Simulation that reproduces relevant clock-cycle behavior of the target.
+      The initial Renode model is functional, not cycle-accurate.
 
    Data bus
       Signals carrying data between components. Its physical width need not
@@ -1476,6 +1507,11 @@ Terms
       configuration images, firmware partitions, and unused areas. Do not treat
       it as a single standalone executable.
 
+   Functional simulation
+      Execution of a model to verify software-visible behavior such as
+      instructions and register reads or writes, without claiming exact
+      clock-cycle or electrical behavior.
+
    Fuzz testing
       Testing a parser or program using many varied, malformed, or mutated
       inputs to expose unexpected failures. A successful fuzz test does not
@@ -1648,6 +1684,10 @@ Terms
    GPIO
       General-Purpose Input/Output. Configurable digital signals used to read
       switches and buttons or drive LEDs and other devices.
+
+   GPIO_OUT
+      Hazard3-Doom GPIO output register. The Renode model at 0x40008000
+      retains the low eight bits and drives eight active-high logical LEDs.
 
    GPL
       GNU General Public License. A copyleft software license family; consult
@@ -2267,6 +2307,11 @@ Terms
    Load instruction
       A CPU instruction reading data from memory into a register. Its address,
       width, alignment, and sign extension depend on the instruction.
+
+   Loadable segment
+      An ELF program-header region, normally PT_LOAD, that the loader maps
+      into memory. It describes file bytes, memory size, addresses and
+      permissions.
 
    Loader
       Software that places a program or data into memory or a tool that
@@ -2895,6 +2940,10 @@ Terms
    Plaintext export
       Writing a separate decrypted image file. The wolfBoot encrypted loader can export a checked signed plaintext image without changing the original ciphertext.
 
+   Platform description
+      A declaration of a virtual computer's CPU, memory, peripheral address
+      ranges and connections. In Renode this normally uses a .repl file.
+
    PLL
       Phase-Locked Loop. Circuitry that generates or adjusts clocks with
       defined frequency and phase relationships to a reference clock.
@@ -3138,6 +3187,16 @@ Terms
       Hazard3-Doom uses Git repositories and submodules for its source
       dependencies.
 
+   Renode
+      Open-source functional simulation framework for embedded systems.
+      Hazard3-Doom uses its generic RiscV32 CPU and custom GPIO model to test
+      firmware without a physical FPGA.
+
+   Renode Monitor
+      Renode's host-side command console for creating virtual machines,
+      loading firmware, stepping CPUs and reading or writing modeled memory.
+      Distinct from the target boot monitor.
+
    Reproducible build
       A build performed using sufficiently controlled source, dependencies,
       tools, and configuration to reproduce an intended result. Strict
@@ -3248,6 +3307,11 @@ Terms
       reStructuredText documentation. The file extension .rst refers to the
       markup language.
 
+   Robot Framework
+      Open-source keyword-driven test automation framework. Renode's test
+      runner uses it to execute .robot suites and produce HTML and XML
+      reports.
+
    RTL
       Register-Transfer Level. A hardware-description abstraction expressing
       operations on signals and data transfers between registers, typically
@@ -3346,6 +3410,10 @@ Terms
 
    SDHC
       See :term:`SD / SDHC / SDXC`.
+
+   SDK
+      Software development kit: tools and libraries for building software.
+      The .NET SDK includes development tools in addition to a runtime.
 
    SDR
       Single Data Rate in memory-interface discussions. Transfers data once per
@@ -3520,6 +3588,10 @@ Terms
       A defined firmware storage region used by a bootloader, for example an
       active or update image location. Layout and state transitions depend on
       the configured update strategy.
+
+   Smoke test
+      Small initial test that checks whether essential behavior works before
+      more detailed tests are attempted.
 
    SoC
       System on Chip. An integrated system containing CPU, memory interfaces,
@@ -3753,6 +3825,10 @@ Terms
       Known input data or a controlled environment used to test expected
       behavior. Signed, corrupted, and synthetic firmware images are examples
       in the Ghidra/wolfBoot work.
+
+   Test runner
+      Program that executes tests, gathers their results and reports success
+      or failure. Renode provides renode-test for Robot suites.
 
    Test signing key
       A key used in educational or automated testing. Publicly distributed
@@ -4085,6 +4161,10 @@ Terms
       A USB driver interface presenting a device as a serial port on the host,
       such as an FTDI virtual COM port.
 
+   Virtual LED
+      Modeled logical LED state that can be inspected or asserted without
+      physical hardware or a graphical board display.
+
    Virtual machine (VM)
       A software-managed computer environment running a guest operating system.
       USB and timing-sensitive hardware access may differ from a native host.
@@ -4093,6 +4173,10 @@ Terms
       An address abstraction supported by appropriate hardware and software,
       commonly using an MMU. It is not implied by the use of external RAM or a
       linker script.
+
+   Virtual platform
+      Software model of a computer, including a CPU, memory and selected
+      peripherals. It can execute firmware without the physical board.
 
    Visual Studio
       Microsoft's integrated development environment. Used for native Windows

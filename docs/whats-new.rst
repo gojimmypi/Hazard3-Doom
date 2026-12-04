@@ -6,6 +6,13 @@ The most recent entries appear first. Each entry links to the relevant page
 in the selected documentation version. This is a documentation activity log,
 not a list of software releases.
 
+2026-12-04
+----------
+
+* **Added:** :doc:`walkthroughs/renode` - Hardware-free RISC-V instruction,
+  CPU and virtual GPIO exercises, installation, deterministic builds, regression
+  reports and CI; corresponding glossary entries in all three languages.
+
 2026-12-03
 ----------
 

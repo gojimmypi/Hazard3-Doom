@@ -5,6 +5,13 @@ Pratite važne dodatke i izmjene dokumentacije projekta Hazard3-Doom, od
 najnovijih prema najstarijima. Svaka stavka povezuje odgovarajuću stranicu
 odabrane verzije dokumentacije. Ovo je dnevnik dokumentacije, ne izdanja softvera.
 
+2026-12-04
+----------
+
+* **Dodano:** :doc:`walkthroughs/renode` - RISC-V instrukcije, CPU i virtualni
+  GPIO bez hardvera, instalacija, ponovljiva izgradnja, regresijski izvještaji i
+  CI; odgovarajući pojmovi na sva tri jezika.
+
 2026-12-03
 ----------
 

@@ -93,6 +93,7 @@ Explore further
 ---------------
 
 * :doc:`walkthroughs/index` - complete guided, practical embedded systems exercises.
+* :doc:`walkthroughs/renode` - Execute RISC-V firmware and virtual LED tests without an FPGA.
 * :doc:`hardware/index` - explore ULX3S/ULX4M hardware and ULX5M-GS V005 bring-up notes.
 * :doc:`hardware/ulx5m/index` - ULX5M-GS V005 GPIO voltages, JTAG, USB, and bootloader bring-up.
 * :doc:`user-guide/pinouts` - find board pinouts and practical UART/JTAG wiring.

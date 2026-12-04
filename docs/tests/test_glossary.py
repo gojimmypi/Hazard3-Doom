@@ -61,6 +61,40 @@ class SourceTests(unittest.TestCase):
                 self.assertIn(":doc:`user-guide/ghidra-wolfboot-import`", (directory / "whats-new.rst").read_text(encoding="utf-8"))
 
 
+    def test_renode_walkthrough_localization(self):
+        # Commands and expected output must not be translated. Collect complete
+        # literal blocks, including blank lines inside multi-command examples.
+        def code_blocks(text):
+            return re.findall(
+                r"(?m)^\.\. code-block:: (\S+)\n\n((?: {3}[^\n]*\n|\n(?= {3}))+)",
+                text,
+            )
+
+        page = "walkthroughs/renode.rst"
+        english = (DOCS / page).read_text(encoding="utf-8")
+        expected = code_blocks(english)
+        self.assertGreaterEqual(len(expected), 15)
+        required = {"Renode", "Renode Monitor", "Robot Framework", ".NET",
+                    ".repl", ".resc", ".robot", "C#", "Functional simulation",
+                    "GPIO_OUT", "CPU probe", "Virtual LED", "Platform description"}
+        for directory in (DOCS, DOCS / "fr", DOCS / "hr"):
+            with self.subTest(language=directory.name):
+                text = (directory / page).read_text(encoding="utf-8")
+                self.assertEqual(code_blocks(text), expected)
+                glossary = (directory / "glossary.rst").read_text(encoding="utf-8")
+                terms = set(re.findall(r"(?m)^   (\S[^\n]*)$", glossary))
+                self.assertTrue(required <= terms, required - terms)
+                for reference in re.findall(r":term:`([^`]+)`", text):
+                    term = reference.rsplit("<", 1)[-1].rstrip(">")
+                    self.assertIn(term, terms)
+                for reference in re.findall(r":doc:`([^`]+)`", text):
+                    target = (DOCS / page).parent / (reference + ".rst")
+                    self.assertTrue(target.is_file(), reference)
+                self.assertIn("   renode\n", (directory / "walkthroughs/index.rst").read_text(encoding="utf-8"))
+                for name in ("index.rst", "whats-new.rst", "glossary.rst"):
+                    self.assertIn(":doc:`walkthroughs/renode`", (directory / name).read_text(encoding="utf-8"))
+
+
 class Links(HTMLParser):
     def __init__(self, html):
         super().__init__()

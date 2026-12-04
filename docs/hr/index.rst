@@ -89,6 +89,7 @@ Počnite ovdje
 Istražite dalje
 ---------------
 
+* :doc:`walkthroughs/renode` - Izvršavanje RISC-V firmvera i testovi virtualnih LED-ova bez FPGA-a.
 * :doc:`hardware/index` - istražite ULX3S i ULX4M hardver i bilješke za ULX5M-GS V005.
 * :doc:`hardware/ulx5m/index` - pogledajte GPIO napone, JTAG, USB i razvoj bootloadera za ULX5M-GS V005.
 * :doc:`user-guide/pinouts` - pronađite pinout dijagrame i praktično UART/JTAG ožičenje.

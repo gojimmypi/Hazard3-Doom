@@ -93,6 +93,7 @@ Commencer ici
 Pour aller plus loin
 --------------------
 
+* :doc:`walkthroughs/renode` - Exécuter le firmware RISC-V et tester des LED virtuelles sans FPGA.
 * :doc:`hardware/index` - explorer le matériel ULX3S et ULX4M et les notes de mise au point ULX5M-GS V005.
 * :doc:`hardware/ulx5m/index` - consulter les tensions GPIO, le JTAG, l'USB et les essais de bootloader ULX5M-GS V005.
 * :doc:`user-guide/pinouts` - consulter les brochages et le câblage pratique UART/JTAG.

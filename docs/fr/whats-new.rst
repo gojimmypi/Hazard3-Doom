@@ -6,6 +6,13 @@ Hazard3-Doom, des plus récents aux plus anciens. Chaque entrée renvoie à la
 page de la version sélectionnée. Ce journal concerne la documentation,
 non les versions du logiciel.
 
+2026-12-04
+----------
+
+* **Ajout :** :doc:`walkthroughs/renode` - Instructions RISC-V, CPU et GPIO
+  virtuel sans matériel, installation, builds reproductibles, rapports et CI ;
+  glossaire correspondant dans les trois langues.
+
 2026-12-03
 ----------
 
