@@ -1,0 +1,7 @@
+/build/
+/results/
+/__pycache__/
+/tools/__pycache__/
+/log.html
+/report.html
+/robot_output.xml

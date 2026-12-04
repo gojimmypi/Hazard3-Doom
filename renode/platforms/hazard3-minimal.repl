@@ -1,0 +1,12 @@
+// Functional CPU model, not the Hazard3 RTL. 64 MiB software profile.
+cpu: CPU.RiscV32 @ sysbus
+    cpuType: "rv32imc_zicsr_zifencei_zba_zbb_zbs"
+    privilegeLevels: PrivilegeLevels.Machine
+    timeProvider: empty
+    allowUnalignedAccesses: false
+
+sram: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x00020000
+
+externalRam: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x04000000

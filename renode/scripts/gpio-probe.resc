@@ -1,0 +1,5 @@
+:name: Hazard3-Doom GPIO probe
+:description: Create a paused GPIO platform and load the probe.
+include $ORIGIN/gpio-platform.resc
+sysbus LoadELF $ORIGIN/../build/gpio-probe.elf
+sysbus.cpu PC 0x20400000

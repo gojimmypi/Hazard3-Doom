@@ -1,0 +1,6 @@
+:name: Hazard3-Doom CPU probe
+:description: Create a paused CPU-only virtual platform and load the probe.
+mach create "hazard3-cpu-probe"
+machine LoadPlatformDescription $ORIGIN/../platforms/hazard3-minimal.repl
+sysbus LoadELF $ORIGIN/../build/cpu-probe.elf
+sysbus.cpu PC 0x20400000

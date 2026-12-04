@@ -1,0 +1,6 @@
+:name: Hazard3-Doom GPIO platform
+:description: Create a paused CPU, RAM and eight output LEDs.
+include $ORIGIN/../peripherals/Hazard3DoomGpio.cs
+mach create "hazard3-gpio"
+machine LoadPlatformDescription $ORIGIN/../platforms/hazard3-minimal.repl
+machine LoadPlatformDescription $ORIGIN/../platforms/hazard3-gpio.repl
