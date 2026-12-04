@@ -299,3 +299,5 @@ pouzdanim javnim ključem; očekujte KEY_MISMATCH za nešifrirani forenzički uv
 Koristite ispravno mapiranje; ne zamijenite sliku s pogrešnim ključem za
 pouzdanu.
 
+Nakon analize otvorite :doc:`ghidra-wolfboot-inspector` za pregled stvarnog
+Blinky manifesta, zabilježene provjere i mapiranja bez ponovnog uvoza.

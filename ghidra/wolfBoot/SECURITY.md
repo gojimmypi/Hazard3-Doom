@@ -51,6 +51,12 @@ bytes, not subsequent memory edits. Keep input and key files stable during
 verification. Treat imported code as untrusted. See docs/digest-verification.md
 and docs/signature-verification.md for scope and limitations.
 
+The dockable [Security Inspector](docs/security-inspector.md) displays
+original stored bytes and editable historical verification records; its
+status tints do not provide new verification. Refresh is not a recheck.
+The inspector itself reads no key files and exports no data. The notice
+reminds users that encrypted-loader imports retain plaintext in the project.
+
 For encrypted firmware, use a private output directory with restricted access.
 The standalone tool stages decrypted bytes, verifies the supported SHA-256
 manifest and any explicitly requested Ed25519 signature before exporting.

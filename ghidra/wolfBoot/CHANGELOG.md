@@ -27,6 +27,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 ## 0.1.0-dev (unreleased)
 
+- Add a dockable wolfBoot Security Inspector with Overview, Header, Security
+  and Memory tabs, bidirectional Listing navigation, first-use auto-open,
+  status row tints, tooltips and wrapped sensitive-data notice. Display
+  original imported bytes and editable historical verification records;
+  never infer device boot authorization. Add 85 standalone model checks
+  (377 total) and 16 headless snapshot cases. Windows Ghidra 12.2 validated;
+  broader GUI and 12.1.3/Linux inspector validation remain pending.
+
 - Ghidra 12.2: companion and remembered processor label defaults, headless
   label overrides, explicit effective label options in import metadata and
   full-path tooltips. Explain skipped signature verification and prevent

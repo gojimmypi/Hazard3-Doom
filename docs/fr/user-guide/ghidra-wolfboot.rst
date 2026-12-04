@@ -12,6 +12,8 @@ authentifiée sur matériel, voir :doc:`../walkthroughs/wolfboot-blinky`.
 
 Pour les imports automatiques Ghidra 12.2, les propriétés du compagnon, les étiquettes et l'exercice blinky signé vérifié, voir :doc:`ghidra-wolfboot-import`.
 
+Pour la fenêtre ancrable du CodeBrowser, voir :doc:`ghidra-wolfboot-inspector`.
+
 .. important::
 
    Le chargeur vérifie automatiquement les empreintes SHA-256 prises en charge.
@@ -258,6 +260,7 @@ de régression. Résultat attendu :
    PASS: 71 encrypted firmware checks
    PASS: 82 import configuration and cipher registry checks
    PASS: 5 compiled firmware checks
+   PASS: 85 wolfBoot inspector model checks
 
 La fixture contient un manifeste de 256 octets et une charge utile RISC-V de
 8 octets. La charge brute correspondante est
@@ -618,7 +621,7 @@ d'extraction.
 Tests de régression automatisés
 -------------------------------
 
-La suite autonome comprend 292 contrôles : vecteurs OpenSSL indépendants et
+La suite autonome comprend 377 contrôles : vecteurs OpenSSL indépendants et
 signatures wolfBoot amont, vecteurs chiffrés des trois algorithmes, cas négatifs
 de signature, d'empreinte et de déchiffrement, et 1 000 mutations déterministes
 du parseur. Les tests Ghidra headless couvrent aussi un test de base, quatre

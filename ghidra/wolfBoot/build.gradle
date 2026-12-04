@@ -55,9 +55,11 @@ tasks.register('parserTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'parserTest' }
 
-// The standalone main() harness is executed by parserTest, not by JUnit discovery.
+// The standalone main() harnesses are executed by parserTest, not by JUnit discovery.
 // Keep the standard test task available for any future framework-based tests.
 tasks.named('test') {
     exclude 'wolfboot/format/WolfBootParserTest.class'
     exclude 'wolfboot/format/WolfBootParserTest$*.class'
+    exclude 'wolfboot/format/WolfBootInspectorModelTest.class'
+    exclude 'wolfboot/format/WolfBootInspectorModelTest$*.class'
 }

@@ -9,6 +9,9 @@ not a list of software releases.
 2026-12-03
 ----------
 
+* **Added:** :doc:`user-guide/ghidra-wolfboot-inspector` - Dockable security
+  inspector, four tabs, bidirectional navigation, row status colors, security
+  notice and 85 model/16 headless snapshot checks.
 * **Added:** :doc:`user-guide/ghidra-wolfboot-import` - Companion configuration,
   automatic cipher selection, remembered settings, file paths, processor labels,
   explicit CLI alternatives and signed Hazard3 blinky analysis.

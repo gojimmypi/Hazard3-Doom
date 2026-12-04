@@ -8,6 +8,9 @@ odabrane verzije dokumentacije. Ovo je dnevnik dokumentacije, ne izdanja softver
 2026-12-03
 ----------
 
+* **Dodano:** :doc:`user-guide/ghidra-wolfboot-inspector` - Usidreni inspektor,
+  četiri kartice, dvosmjerna navigacija, boje statusa, sigurnosna obavijest i
+  85 provjera modela / 16 headless provjera snimke.
 * **Dodano:** :doc:`user-guide/ghidra-wolfboot-import` - Prateća konfiguracija,
   automatski odabir algoritma, pamćenje, putovi, oznake procesora, CLI i analiza
   potpisanog Hazard3 blinky firmwarea.

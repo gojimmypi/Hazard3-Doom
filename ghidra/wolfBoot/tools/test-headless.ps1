@@ -82,6 +82,14 @@ function Invoke-HeadlessCheck {
     } elseif (-not (Select-String -LiteralPath $Log -Pattern $PassPattern -CaseSensitive -Quiet)) {
         $reason = 'Expected regression PASS message missing.'
     }
+    if (-not $reason -and $HeadlessArguments -ccontains 'CheckWolfBootInspector.java') {
+        $inspectorPattern = 'CheckWolfBootInspector\.java> PASS: wolfBoot inspector snapshot, security metadata and address mappings(\s+\(GhidraScript\))?\s*$'
+        if (-not (Select-String -LiteralPath $Log -Pattern $inspectorPattern -CaseSensitive -Quiet)) {
+            $reason = 'Expected inspector regression PASS message missing.'
+        } else {
+            Write-Host "PASS: wolfBoot inspector snapshot ($Name)"
+        }
+    }
     if ($reason) {
         if (-not $ShowOutput) { Get-Content -LiteralPath $Log -Tail 20 | ForEach-Object { Write-Host $_ } }
         throw "FAIL: $Name. $reason Log: $Log"
@@ -121,7 +129,8 @@ try {
         '-loader-entryAddress', '0x10000',
         '-loader-executable', 'true',
         '-noanalysis', '-deleteProject',
-        '-postScript', 'CheckWolfBootImport.java'
+        '-postScript', 'CheckWolfBootImport.java',
+        '-postScript', 'CheckWolfBootInspector.java', 'MISMATCH', 'NOT CHECKED', 'plaintext'
     )
     $passPattern = 'CheckWolfBootImport\.java> PASS: wolfBoot synthetic fixture layout and payload(\s+\(GhidraScript\))?\s*$'
     Invoke-HeadlessCheck -Name 'synthetic RISC-V smoke test' -HeadlessArguments $headlessArgs -Log $log -PassPattern $passPattern
@@ -138,7 +147,8 @@ try {
         '-loader-entryAddress', '0x10000',
         '-loader-executable', 'true',
         '-noanalysis', '-deleteProject',
-        '-postScript', 'CheckWolfBootImport.java', 'unsupported'
+        '-postScript', 'CheckWolfBootImport.java', 'unsupported',
+        '-postScript', 'CheckWolfBootInspector.java', 'UNSUPPORTED', 'NOT CHECKED', 'plaintext'
     )
     $passPattern = 'CheckWolfBootImport\.java> PASS: wolfBoot unsupported digest has no coverage colors(\s+\(GhidraScript\))?\s*$'
     Invoke-HeadlessCheck -Name 'unsupported SHA-384' -HeadlessArguments $unsupportedArgs -Log (Join-Path $run 'unsupported-sha384.log') -PassPattern $passPattern
@@ -158,6 +168,13 @@ try {
             $loaderOptions = @('-loader-publicKey', $PublicKey)
             $scriptOptions = @($Authenticity, $Fingerprint)
         }
+        $integrity = 'MATCH'
+        $expectedAuthenticity = 'NOT CHECKED'
+        if ($Fixture.EndsWith('-synthetic.bin', [StringComparison]::Ordinal)) { $integrity = 'MISMATCH' }
+        if ($PublicKey) {
+            $expectedAuthenticity = $Authenticity
+            if ($Authenticity -eq 'INTEGRITY_FAILED') { $integrity = 'MISMATCH' }
+        }
         $arguments = @(
             $run, "wolfboot-$Name", '-import', $Fixture,
             '-loader', 'WolfBootLoader', '-processor', $Language, '-cspec', $Compiler,
@@ -166,7 +183,9 @@ try {
         ) + $loaderOptions + @(
             '-noanalysis', '-deleteProject', '-postScript', 'CheckWolfBootArchitecture.java',
             $Fixture, $Language, $Base, $Payload, $FirstLength
-        ) + $scriptOptions
+        ) + $scriptOptions + @(
+            '-postScript', 'CheckWolfBootInspector.java', $integrity, $expectedAuthenticity, 'plaintext'
+        )
         $passPattern = 'CheckWolfBootArchitecture\.java> PASS: wolfBoot architecture import ' + [regex]::Escape($Language) + '(\s+\(GhidraScript\))?\s*$'
         if ($PublicKey) {
             $passPattern = 'CheckWolfBootArchitecture\.java> PASS: wolfBoot signature import ' + [regex]::Escape($Authenticity) + '(\s+\(GhidraScript\))?\s*$'
@@ -255,7 +274,8 @@ try {
         ) + $loaderOptions + @(
             '-noanalysis', '-deleteProject', '-postScript', 'CheckWolfBootArchitecture.java',
             (Join-Path $fixtureDir 'riscv32-signed.bin'), 'RISCV:LE:32:default', '0x10000',
-            '130000006f000000', '4', $Authenticity, $fingerprint, $Mode, $ciphertext
+            '130000006f000000', '4', $Authenticity, $fingerprint, $Mode, $ciphertext,
+            '-postScript', 'CheckWolfBootInspector.java', 'MATCH', $Authenticity, 'encrypted'
         )
         $pattern = 'CheckWolfBootArchitecture\.java> PASS: wolfBoot native encrypted import ' +
             [regex]::Escape("$Mode $Authenticity") + '(\s+\(GhidraScript\))?\s*$'

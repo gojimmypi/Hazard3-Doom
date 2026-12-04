@@ -9,6 +9,9 @@ non les versions du logiciel.
 2026-12-03
 ----------
 
+* **Ajouté :** :doc:`user-guide/ghidra-wolfboot-inspector` - Inspecteur
+  ancrable, quatre onglets, navigation bidirectionnelle, couleurs d’état, avis
+  de sécurité et 85 contrôles de modèle / 16 cas headless.
 * **Ajout :** :doc:`user-guide/ghidra-wolfboot-import` - Configuration des
   compagnons, choix automatique du chiffrement, mémorisation, chemins,
   étiquettes, alternatives CLI et analyse de blinky signé.

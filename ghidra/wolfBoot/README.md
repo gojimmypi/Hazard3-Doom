@@ -33,6 +33,10 @@ or hardware dependencies. The [repository Ghidra guide](../../docs/user-guide/gh
 includes a complete synthetic-image import exercise.
 
 **Development status:** targeting Ghidra 12.1.x and 12.2.x and wolfBoot v2.10.0. Both Ghidra 12.1.3 (JDK 21) and 12.2 (JDK 25) passed native Windows builds, installed archive checks, all 205 standalone checks, the complete headless suite and fresh AES-256 GUI import and analysis on 2026-12-02.
+On 2026-12-03 the Windows Ghidra 12.2/JDK 25 build passed 377 standalone
+checks and 16 inspector snapshot cases in addition to the existing headless
+suite. The dockable inspector has been demonstrated on signed Blinky firmware;
+current inspector GUI acceptance on 12.1.3 and Linux remains pending.
 SHA-256 digest verification passed Windows and Linux standalone and Ghidra
 regressions, including four processor architectures and a genuine signed fixture.
 Digest coverage passed native Windows GUI/headless and Linux CI at commit
@@ -79,6 +83,17 @@ Full partition dumps, reconstruction of delta/compressed images, embedded
 executable loaders and other signature algorithms are deferred. Ordinary encrypted
 update packages can be explicitly decrypted to verified plaintext before
 Ghidra import, or imported directly using the manual encrypted loader.
+
+## wolfBoot Security Inspector
+
+Enable `WolfBootSecurityInspectorPlugin` under CodeBrowser File > Configure >
+Extensions > Configure. The first recognized wolfBoot program opens the
+window; reopen it via Window > wolfBoot Security Inspector. Four tabs show
+original manifest fields, recorded security results and mapped addresses.
+Status row colors are separate from Listing byte colors. The inspector does
+not repeat verification or establish device boot authorization. See the
+[inspector guide](docs/security-inspector.md) and the
+[published documentation source](../../docs/user-guide/ghidra-wolfboot-inspector.rst).
 
 ## Build and install
 

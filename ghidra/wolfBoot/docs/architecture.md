@@ -41,6 +41,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   Separate value-only colors use parsed TLV offsets and the shared verification
   results, without rehashing or changing memory permissions.
 
+- `wolfboot.inspector`: read-only Ghidra snapshot adapter and dockable
+  ProgramPlugin; reuses `WolfBootInspectorModel` in `wolfboot.format` to
+  present original header bytes and allow-listed historical plate-comment
+  fields. The adapter validates file-backed mappings before navigation.
+  No verification, key access, export or program mutation occurs in the UI.
+
 Input bytes are not modified. Original file data is stored using Ghidra FileBytes;
 manifest memory is a non-executable overlay in OTHER space. Runtime placement is
 explicit, not derived from the manifest address. Data-only mode maps the payload
@@ -62,10 +68,10 @@ mode for those payloads. Unknown future transforms cannot be inferred safely.
 
 ## Dependencies and compatibility
 
-Target Ghidra 12.1.3 (`Ghidra_12.1.3_build`), JDK 21, Gradle 9.1.0 (minimum 8.5).
-The loader uses the 12.1.3 Option constructor API. Ghidra 12.2 introduced typed
-option builders and changed command-line option parsing; support for that release
-requires a separate compatibility review. The parser itself compiles with Java 21. No native or extra Java library is required. The build uses
+Target Ghidra 12.1.3/JDK 21 and Ghidra 12.2/JDK 25 with separate archives
+using Gradle 9.1.0. Version-specific loader option adapters handle the 12.1.x
+constructor API and 12.2 typed builders and command-line option parsing.
+The parser itself compiles with Java 21. No native or extra Java library is required. The build uses
 Ghidra's installed `support/buildExtension.gradle`; extension.properties version
 is substituted with the Ghidra version by that script. Project development
 version is 0.1.0-dev, independent of Ghidra's extension compatibility version.

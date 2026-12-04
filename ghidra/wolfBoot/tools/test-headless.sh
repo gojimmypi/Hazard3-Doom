@@ -79,7 +79,8 @@ printf 'Ghidra installation: %s (%s)\nJAVA_HOME: %s\n' "$GHIDRA_INSTALL_DIR" "$g
 installed_dir="$GHIDRA_INSTALL_DIR/Ghidra/Extensions/ghidra-wolfboot"
 if [[ -d "$installed_dir" ]]; then
     for file in Module.manifest extension.properties lib/ghidra-wolfboot.jar \
-        ghidra_scripts/CheckWolfBootImport.java ghidra_scripts/CheckWolfBootArchitecture.java; do
+        ghidra_scripts/CheckWolfBootImport.java ghidra_scripts/CheckWolfBootArchitecture.java \
+        ghidra_scripts/CheckWolfBootInspector.java; do
         if [[ ! -f "$installed_dir/$file" ]]; then
             echo "Incomplete or outdated extension: missing $installed_dir/$file" >&2
             exit 1
@@ -108,6 +109,19 @@ run_headless() {
     elif ! grep -Eq "$pass_pattern" "$log"; then
         reason='Expected regression PASS message missing.'
     fi
+    if [[ -z "$reason" ]]; then
+        local arg
+        for arg in "$@"; do
+            if [[ "$arg" == CheckWolfBootInspector.java ]]; then
+                if ! grep -Eq 'CheckWolfBootInspector\.java> PASS: wolfBoot inspector snapshot, security metadata and address mappings([[:space:]]+\(GhidraScript\))?[[:space:]]*$' "$log"; then
+                    reason='Expected inspector regression PASS message missing.'
+                else
+                    printf 'PASS: wolfBoot inspector snapshot (%s)\n' "$name"
+                fi
+                break
+            fi
+        done
+    fi
     if [[ -n "$reason" ]]; then
         if [[ "$show_output" != true ]]; then tail -n 20 "$log" >&2; fi
         printf 'FAIL: %s. %s Log: %s\n' "$name" "$reason" "$log" >&2
@@ -131,7 +145,8 @@ run_headless 'synthetic RISC-V smoke test' "$log" \
     -loader WolfBootLoader -processor RISCV:LE:32:default -cspec gcc \
     -loader-headerSize 256 -loader-payloadAddress 0x10000 \
     -loader-entryAddress 0x10000 -loader-executable true \
-    -noanalysis -deleteProject -postScript CheckWolfBootImport.java
+    -noanalysis -deleteProject -postScript CheckWolfBootImport.java \
+    -postScript CheckWolfBootInspector.java MISMATCH "NOT CHECKED" plaintext
 printf 'PASS: headless wolfBoot import regression\n'
 
 run_headless 'unsupported SHA-384' "$run_dir/unsupported-sha384.log" \
@@ -141,7 +156,8 @@ run_headless 'unsupported SHA-384' "$run_dir/unsupported-sha384.log" \
     -loader WolfBootLoader -processor RISCV:LE:32:default -cspec gcc \
     -loader-headerSize 256 -loader-payloadAddress 0x10000 \
     -loader-entryAddress 0x10000 -loader-executable true \
-    -noanalysis -deleteProject -postScript CheckWolfBootImport.java unsupported
+    -noanalysis -deleteProject -postScript CheckWolfBootImport.java unsupported \
+    -postScript CheckWolfBootInspector.java UNSUPPORTED "NOT CHECKED" plaintext
 printf 'PASS: wolfBoot unsupported digest has no coverage colors\n'
 
 check_architecture() {
@@ -163,13 +179,20 @@ check_architecture() {
         echo 'Invalid signature regression arguments' >&2
         return 1
     fi
+    local integrity=MATCH authenticity='NOT CHECKED'
+    if [[ "$fixture" == *-synthetic.bin ]]; then integrity=MISMATCH; fi
+    if (( $# == 3 )); then
+        authenticity=$2
+        if [[ "$authenticity" == INTEGRITY_FAILED ]]; then integrity=MISMATCH; fi
+    fi
     run_headless "$name" "$arch_log" "$pass_pattern" \
         "$run_dir" "wolfboot-$name" \
         -import "$fixture" -loader WolfBootLoader -processor "$language" -cspec "$compiler" \
         -loader-headerSize 256 -loader-payloadAddress "$base" \
         -loader-entryAddress "$base" -loader-executable true \
         "${loader_options[@]}" -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java \
-        "$fixture" "$language" "$base" "$payload" "$first_length" "${script_options[@]}"
+        "$fixture" "$language" "$base" "$payload" "$first_length" "${script_options[@]}" \
+        -postScript CheckWolfBootInspector.java "$integrity" "$authenticity" plaintext
     if (( $# == 3 )); then
         printf 'PASS: wolfBoot signature import %s\n' "$2"
     else
@@ -249,7 +272,8 @@ check_native_encrypted() {
         -loader-decryptMode "$mode" -loader-decryptKey "$fixture_dir/$mode-test-key.bin" \
         "${options[@]}" -noanalysis -deleteProject -postScript CheckWolfBootArchitecture.java \
         "$fixture_dir/riscv32-signed.bin" RISCV:LE:32:default 0x10000 130000006f000000 4 \
-        "$key_status" "$fingerprint" "$mode" "$ciphertext"
+        "$key_status" "$fingerprint" "$mode" "$ciphertext" \
+        -postScript CheckWolfBootInspector.java MATCH "$key_status" encrypted
     if [[ -n "$export_path" ]]; then cmp -- "$export_path" "$fixture_dir/riscv32-signed.bin"; fi
     printf 'PASS: wolfBoot native encrypted import %s %s\n' "$mode" "$key_status"
 }

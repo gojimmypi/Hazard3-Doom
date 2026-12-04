@@ -900,5 +900,7 @@ public final class WolfBootParserTest {
         baseline = passed;
         testCompiledFirmware();
         System.out.println("PASS: " + (passed - baseline) + " compiled firmware checks");
+        // The inspector uses a tracked signed fixture, not the optional output directory.
+        WolfBootInspectorModelTest.main(new String[0]);
     }
 }

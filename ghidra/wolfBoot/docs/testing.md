@@ -470,7 +470,7 @@ unverified.
 ## Ghidra 12.2 import configuration regression
 
 The standalone harness includes 82 import configuration and cipher registry checks
-and five compiled firmware checks (292 total). It covers generic defaults, XIP calculation, large plaintext headers,
+and five compiled firmware checks (292 before the inspector update; 377 including the 85 inspector model checks). It covers generic defaults, XIP calculation, large plaintext headers,
 strict profile validation, persistence-format round trips, unsupported and
 ambiguous cipher sizes (including reversed candidate order), exact fixture
 recovery through the CLI profile and explicit overrides, relative file paths,
@@ -603,3 +603,16 @@ For an intentional digest-only import, clear the public-key field: the
 summary must explicitly explain `Signature detail: No public key selected`.
 Boot authorization remains NOT CHECKED. Hardware execution is a separate
 acceptance test using the actual bootloader and device trust configuration.
+
+## Security Inspector checkpoint (2026-12-03)
+
+Native Windows Ghidra 12.2/JDK 25: clean build and installation archive
+comparison passed. The standalone harness reports 377 checks, including
+`PASS: 85 wolfBoot inspector model checks`. All 16 snapshot markers passed
+(synthetic, unsupported digest, four architectures, five keyed imports,
+externally decrypted plaintext, and four native encrypted imports). Existing
+headless cases and expected encrypted rejection cases passed. The GUI signed
+Blinky demonstration covered all four tabs, field navigation, cursor/row
+synchronization and notice display. These do not establish complete GUI
+acceptance or validate the new inspector on 12.1.3 or Linux. See
+[security inspector](security-inspector.md) for remaining GUI checks.

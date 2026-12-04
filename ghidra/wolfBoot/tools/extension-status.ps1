@@ -76,7 +76,8 @@ if ($installed.Count -ne 1) {
 }
 $installedDir = (Resolve-Path -LiteralPath $installed[0]).ProviderPath
 $required = @('Module.manifest', 'extension.properties', 'lib/ghidra-wolfboot.jar',
-              'ghidra_scripts/CheckWolfBootImport.java', 'ghidra_scripts/CheckWolfBootArchitecture.java')
+              'ghidra_scripts/CheckWolfBootImport.java', 'ghidra_scripts/CheckWolfBootArchitecture.java',
+              'ghidra_scripts/CheckWolfBootInspector.java')
 foreach ($file in $required) {
     if (-not (Test-Path -LiteralPath (Join-Path $installedDir $file) -PathType Leaf)) {
         Report-InstallProblem "Incomplete, disabled or outdated extension: missing $file in $installedDir."

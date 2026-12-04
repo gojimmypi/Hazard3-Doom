@@ -12,6 +12,8 @@ execution on hardware, see :doc:`../walkthroughs/wolfboot-blinky`.
 
 For automatic Ghidra 12.2 imports, companion properties, processor labels, and the verified signed blinky exercise, see :doc:`ghidra-wolfboot-import`.
 
+For the dockable CodeBrowser window, see :doc:`ghidra-wolfboot-inspector`.
+
 .. important::
 
    The loader verifies supported SHA-256 firmware digests automatically.
@@ -255,6 +257,7 @@ suite. The expected output is:
    PASS: 71 encrypted firmware checks
    PASS: 82 import configuration and cipher registry checks
    PASS: 5 compiled firmware checks
+   PASS: 85 wolfBoot inspector model checks
 
 The fixture contains a 256-byte manifest and an 8-byte RISC-V payload. The
 corresponding raw payload is ``build/fixtures/synthetic-payload.bin``. The
@@ -616,7 +619,7 @@ if the check does not succeed and does not create an extraction output.
 Automated regression tests
 --------------------------
 
-The standalone suite has 292 checks, including independent OpenSSL and
+The standalone suite has 377 checks, including independent OpenSSL and
 upstream wolfBoot signature vectors, encrypted-image vectors for all three
 ciphers, negative signature, digest and decryption cases,
 and 1,000 deterministic parser mutations. Ghidra headless tests additionally

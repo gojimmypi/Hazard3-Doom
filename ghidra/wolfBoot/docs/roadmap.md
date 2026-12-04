@@ -30,7 +30,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
    overlay, address mapping and disassembly of the synthetic fixture passed.
    Native Windows headless import and Linux headless CI passed. Additional
    architecture regression cases passed in native Windows and Linux CI
-   at the December 1, 2026 baseline. Evaluate Ghidra 12.2 separately.
+   at the December 1, 2026 baseline. Native Windows Ghidra 12.2 support
+   was subsequently added and validated with JDK 25.
 3. Genuine Ed25519/SHA-256 signed RISC-V firmware generated with pinned
    wolfBoot v2.10.0 keytools: parser, extraction and native Windows Ghidra
    import passed. Expand upstream-generated fixtures for other algorithms,
@@ -62,9 +63,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
    and expanded Linux CI acceptance remain pending.
    Milestone 7.1 adds native, explicitly selected encrypted import, browsable
    key files, optional plaintext export, provenance and fail-closed verification.
-   Native Ghidra and CI acceptance remain pending. Automatic ciphertext
-   detection and hardware-specific encrypted partitions are outside scope.
+   Native Windows Ghidra imports passed; expanded CI and genuine upstream
+   encryption interoperability remain to be confirmed. Ghidra 12.2 supports
+   explicitly configured companion-driven selection, not arbitrary ciphertext
+   detection. Hardware-specific encrypted partitions are outside scope.
 8. Extend to flash dumps, partition trailers, nested formats, delta reconstruction,
    compression and optional board profiles. Keep all board examples independent.
 
-No feature in a later milestone is claimed implemented by this source revision.
+9. Dockable [wolfBoot Security Inspector](security-inspector.md): implemented.
+   Windows Ghidra 12.2 build, 377 standalone checks, 16 headless snapshot
+   cases and signed Blinky GUI demonstration passed on December 3, 2026.
+   Complete GUI acceptance (including encrypted notice, program switching,
+   reopen and theme behavior), Ghidra 12.1.3 and Linux validation remain open.
+   Live verification and device authorization are outside the current scope.
+
+Publication remains a separate release decision.

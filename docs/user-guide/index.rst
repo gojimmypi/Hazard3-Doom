@@ -47,3 +47,4 @@ Debugging
    ghidra
    ghidra-wolfboot
    ghidra-wolfboot-import
+   ghidra-wolfboot-inspector

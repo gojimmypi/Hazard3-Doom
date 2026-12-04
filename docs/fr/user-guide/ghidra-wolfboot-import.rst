@@ -309,3 +309,5 @@ clé publique fiable ; attendez KEY_MISMATCH pour l'import forensique en clair.
 Utilisez le bon mappage ; ne confondez pas l'image à mauvaise clé et l'image
 fiable.
 
+Après analyse, ouvrir :doc:`ghidra-wolfboot-inspector` pour examiner le
+manifeste Blinky, la vérification enregistrée et le mappage sans nouvel import.

@@ -240,6 +240,24 @@ def main() -> int:
 
 Prefer querying/validating against the resident monitor where practical rather than requiring the user to duplicate board/profile knowledge.
 
+## ELF segment permissions
+
+- Investigate RWE ELF LOAD segments in:
+  - `src/link.ld`
+  - `src/link-12f-sdram.ld`
+  - `doom/doom_image_link.ld`
+- Evaluate explicit PHDRS definitions separating executable and writable segments.
+- Review orphan `.srodata.*` sections and their placement.
+- Verify unchanged flat binaries, section addresses, linker symbols, H3IMG output, GDB loading, and hardware operation before accepting linker changes.
+- Add ELF segment permission regression checks after validation.
+- Review remaining bootloader and software-verification linker scripts for equivalent issues.
+
+## DoomGeneric compiler warnings
+
+- Investigate `-Wdangling-pointer` warnings in `r_things.c`, particularly the lifetime of the local `unsorted` linked-list object.
+- Investigate `-Wunterminated-string-initialization` in `d_main.c`, preserving fixed-width WAD identifier compatibility.
+- Contribute appropriate corrections upstream where practical.
+
 # Documentation
 
 - Finish APB address-map documentation for each peripheral with standalone source examples.
@@ -282,8 +300,20 @@ Make the ULX3S a transistor tester. See:
 - Qualify encrypted firmware execution on Hazard3 hardware.
 - Run the current Ghidra 12.2 Linux/WSL and 12.1 compatibility regressions and verify the CI matrix.
 - Add a PQ example
+- Integrate validated public key extraction and companion property generation into the existing blinky build and signing process.
+- Add automated end-to-end signed and encrypted blinky import regressions, including incorrect keys, corrupted signatures, and modified payloads.
+- Evaluate support for additional wolfBoot signature and digest algorithms.
+- Rename `telemetry-*` regression fixtures to more descriptive names.
+- Preserve independent extension builds and regression tests without Hazard3-specific dependencies.
+- Prepare the generic Ghidra extension for potential upstream contribution to wolfSSL/wolfBoot.
 
 ## Hazard3 secure blinky
 
 - Run hardware walkthrough steps 15-19 (truncated, oversized, unsigned, empty, and valid repeat).
 - Repeat the complete walkthrough from a fresh checkout.
+
+## Windows and WSL validation
+
+- Confirm the WSL1 informational status-probe correction in hosted GitHub Actions.
+- Review VisualGDB Debug and Release internal Build/Clean commands currently configured as `/bin/true`.
+- Determine whether to implement functional VisualGDB Build/Clean commands or designate the NMake WSL bridge as the supported build mechanism.

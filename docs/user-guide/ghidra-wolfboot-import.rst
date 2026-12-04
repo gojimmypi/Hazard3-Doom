@@ -301,3 +301,5 @@ trusted public key, and expect KEY_MISMATCH for the plaintext forensic import.
 Use the correct mapping; do not mistake the wrong-key image for the trusted
 one.
 
+After analysis, open :doc:`ghidra-wolfboot-inspector` to inspect the actual
+Blinky manifest, recorded verification and runtime mapping without reimporting.

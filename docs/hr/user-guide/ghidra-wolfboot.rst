@@ -12,6 +12,8 @@ izvršavanje na hardveru vidi :doc:`../walkthroughs/wolfboot-blinky`.
 
 Za automatski uvoz u Ghidri 12.2, prateća svojstva, oznake procesora i vježbu analize potpisanog blinky firmwarea vidi :doc:`ghidra-wolfboot-import`.
 
+Za usidreni prozor CodeBrowsera vidi :doc:`ghidra-wolfboot-inspector`.
+
 .. important::
 
    Učitavač automatski provjerava podržane SHA-256 sažetke firmwarea.
@@ -253,6 +255,7 @@ Očekivani izlaz:
    PASS: 71 encrypted firmware checks
    PASS: 82 import configuration and cipher registry checks
    PASS: 5 compiled firmware checks
+   PASS: 85 wolfBoot inspector model checks
 
 Uzorak sadrži manifest od 256 bajtova i RISC-V korisne podatke od 8 bajtova.
 Odgovarajući sirovi sadržaj je ``build/fixtures/synthetic-payload.bin``.
@@ -604,7 +607,7 @@ od nule ako ne uspije i ne stvara izdvojenu datoteku.
 Automatizirani regresijski testovi
 ----------------------------------
 
-Samostalna zbirka ima 292 provjere, uključujući neovisne OpenSSL i upstream
+Samostalna zbirka ima 377 provjere, uključujući neovisne OpenSSL i upstream
 wolfBoot potpisne vektore, šifrirane vektore za sva tri algoritma, negativne
 slučajeve potpisa, sažetka i dešifriranja te 1.000 determinističkih mutacija
 parsera. Ghidra headless testovi dodatno obuhvaćaju osnovni test, četiri

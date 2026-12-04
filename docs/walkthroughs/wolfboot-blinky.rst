@@ -1193,7 +1193,10 @@ for public-key extraction, companion configuration, correct
 existing ``keys/trusted/blinky_v1_signed.bin`` rather than the staging buffer.
 No additional signing or hardware connection is required for static analysis.
 Create the companion configuration manually as described in that guide.
-Ghidra signature verification does not replace the hardware tests above.
+Open :doc:`../user-guide/ghidra-wolfboot-inspector` after analysis to inspect
+the four tabs, navigate to the original manifest fields and compare recorded
+verification results with the import summary. Ghidra signature verification
+does not replace the hardware tests above.
 
 Source tour
 -----------
