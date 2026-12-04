@@ -5,6 +5,7 @@
 [![Documentation](../../actions/workflows/docs.yml/badge.svg)](../../actions/workflows/docs.yml)
 [![Deploy Web UI](../../actions/workflows/pages.yml/badge.svg)](../../actions/workflows/pages.yml)
 [![Ghidra wolfBoot regression tests](https://github.com/gojimmypi/Hazard3-Doom/actions/workflows/ghidra-wolfboot.yml/badge.svg)](https://github.com/gojimmypi/Hazard3-Doom/actions/workflows/ghidra-wolfboot.yml)
+[![Renode regression tests](https://github.com/gojimmypi/Hazard3-Doom/actions/workflows/renode.yml/badge.svg)](https://github.com/gojimmypi/Hazard3-Doom/actions/workflows/renode.yml)
 
 # Hazard3-Doom for ULX3S and ULX4M
 
