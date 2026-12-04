@@ -27,6 +27,32 @@ Check LED Pattern
     END
 
 *** Test Cases ***
+Reference RISC-V Platform Executes Raw Instructions
+    # Reproduce the installation smoke test without a compiler or guest ELF.
+    Execute Command    mach create "riscv-reference"
+    Execute Command    machine LoadPlatformDescription @platforms/cpus/miv.repl
+    Execute Command    sysbus WriteDoubleWord 0x80000000 0x02A00293
+    Execute Command    sysbus WriteDoubleWord 0x80000004 0x00128313
+    Execute Command    sysbus WriteDoubleWord 0x80000008 0x0000006F
+    Execute Command    sysbus.cpu PC 0x80000000
+    Execute Command    sysbus.cpu Step
+    ${pc}=    Execute Command    sysbus.cpu PC
+    Should Be Equal As Integers    ${pc}    0x80000004
+    ${t0}=    Execute Command    sysbus.cpu GetRegister "T0"
+    Should Be Equal As Integers    ${t0}    42
+    Execute Command    sysbus.cpu Step
+    ${pc}=    Execute Command    sysbus.cpu PC
+    Should Be Equal As Integers    ${pc}    0x80000008
+    ${t1}=    Execute Command    sysbus.cpu GetRegister "T1"
+    Should Be Equal As Integers    ${t1}    43
+    Execute Command    sysbus.cpu Step 3
+    ${pc}=    Execute Command    sysbus.cpu PC
+    Should Be Equal As Integers    ${pc}    0x80000008
+    ${t0}=    Execute Command    sysbus.cpu GetRegister "T0"
+    Should Be Equal As Integers    ${t0}    42
+    ${t1}=    Execute Command    sysbus.cpu GetRegister "T1"
+    Should Be Equal As Integers    ${t1}    43
+
 CPU Executes Selected Standard Instructions
     Load Script    cpu-probe
     Word Should Equal    ${RESULT}    0

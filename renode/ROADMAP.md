@@ -4,12 +4,12 @@ Status labels refer to validation, not just whether files exist.
 
 | Milestone | Goal | Acceptance criterion | Status |
 | --- | --- | --- | --- |
-| M1 | Minimal CPU execution | CPU probe passes in installed Renode | Scaffold, pending run |
-| M2 | CPU compatibility | Compare ISA, CSRs, traps and counters with pinned RTL and board | Partial probe, pending comparison |
-| M3 | GPIO | Word masking, reset and eight LEDs pass Robot tests | Scaffold, pending run |
+| M1 | Minimal CPU execution | CPU probe passes in installed Renode | PASS (local) |
+| M2 | CPU compatibility | Compare ISA, CSRs, traps and counters with pinned RTL and board | Partial probe PASS; board comparison pending |
+| M3 | GPIO | Word masking, reset and eight LEDs pass Robot tests | PASS (local) |
 | M4 | Existing blinky | Run unchanged hardware-tested ELF and compare patterns | Pending |
 | M5 | Existing secure gate | Valid and tampered fixtures reach distinct expected code paths | Pending |
-| M6 | CI | Pin Renode and toolchain; reproduce local passes headlessly | Pending |
+| M6 | CI | Pin Renode; record toolchain; reproduce local passes headlessly | Workflow added; first run pending |
 | M7 | Timer and UART | Match documented registers and test interrupts and timer behavior | Pending |
 | M8 | Boot monitor | Existing monitor runs; UART/H3IMG tests | Pending |
 | M9 | Full wolfBoot | Real bootloader, authentication and configured update policy | Pending |

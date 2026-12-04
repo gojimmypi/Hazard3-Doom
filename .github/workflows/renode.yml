@@ -1,0 +1,152 @@
+name: Renode regression tests
+
+on:
+  push:
+    paths:
+      - 'renode/**'
+      - '.github/workflows/renode.yml'
+  pull_request:
+    paths:
+      - 'renode/**'
+      - '.github/workflows/renode.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Match the locally verified Renode release, not a moving nightly build.
+  RENODE_VERSION: '1.17.1'
+  RENODE_SHA256: '56617b19c42e1ed9d674e201cf243c05593f20f221b6377db8251adbcd69cfa0'
+  RISCV_CC: riscv64-unknown-elf-gcc
+  RISCV_OBJCOPY: riscv64-unknown-elf-objcopy
+
+jobs:
+  source-checks:
+    name: Renode source and repository checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends shellcheck
+      # Run independent checks even if an earlier one fails. ShellCheck is
+      # advisory, as in the project script quality policy; syntax is required.
+      - name: Bash syntax and ShellCheck
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=0
+          for script in renode/tools/*.sh; do
+              if ! bash -n "$script"; then
+                  status=1
+              fi
+          done
+          if ! shellcheck --version; then
+              echo '::error::ShellCheck is unavailable.'
+              status=1
+          elif ! shellcheck -x renode/tools/*.sh; then
+              echo '::warning::ShellCheck found issues; review the diagnostics above.'
+          fi
+          exit "$status"
+      - name: Git executable permissions and ignore rules
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=0
+          for script in renode/tools/*.sh; do
+              mode=$(git ls-files --stage -- "$script" | awk '{print $1}')
+              if [[ $mode != 100755 ]]; then
+                  echo "::error file=$script::Expected Git mode 100755. Fix: git update-index --chmod=+x $script"
+                  status=1
+              fi
+          done
+          for path in build/cpu-probe.elf results/example.xml logs/example.log log.html report.html robot_output.xml tools/__pycache__/check-elf.pyc tests/__pycache__/test_check_elf.pyc; do
+              if [[ -n $(git ls-files -- "renode/$path") ]]; then
+                  echo "::error::Generated file is tracked: renode/$path"
+                  status=1
+              fi
+              if ! git check-ignore --no-index -v "renode/$path"; then
+                  echo "::error file=renode/.gitignore::Missing ignore rule for $path"
+                  status=1
+              fi
+          done
+          exit "$status"
+      - name: ELF validator unit tests
+        if: always()
+        run: python3 -m unittest discover -s renode/tests -p 'test_*.py' -v
+
+  simulation:
+    name: Renode 1.17.1 functional simulation (Linux x64)
+    # Noble provides a bare-metal GCC with the required Zba/Zbb/Zbs support.
+    # This is not a claim of byte equality with the local GCC 12.2 toolchain.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: renode
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+      - name: Install RISC-V and .NET dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+              gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf \
+              dotnet-runtime-10.0 openssl
+      - name: Download and verify pinned Renode release
+        run: |
+          set -euo pipefail
+          archive="renode_${RENODE_VERSION}_amd64.deb"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 --output "$archive" \
+              "https://github.com/renode/renode/releases/download/v${RENODE_VERSION}/$archive"
+          printf '%s  %s\n' "$RENODE_SHA256" "$archive" | sha256sum --check
+          sudo apt-get install --yes "./$archive"
+          renode --version
+      - name: Install release-specific Robot dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/renode-venv"
+          "$RUNNER_TEMP/renode-venv/bin/python" -m pip install \
+              -r /opt/renode/tests/requirements.txt
+          echo "$RUNNER_TEMP/renode-venv/bin" >> "$GITHUB_PATH"
+      - name: Run local regression entry point
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          bash tools/test-renode.sh 2>&1 | tee results/regression.log
+      - name: Verify generated reports
+        if: success()
+        run: |
+          # Renode 1.17.1 writes aggregated reports in the working directory.
+          # A runner exit code alone is not enough to prove the suite ran.
+          test -s report.html
+          test -s log.html
+          test -s robot_output.xml
+          python3 tools/check-robot-results.py robot_output.xml
+      - name: Upload regression diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: renode-${{ env.RENODE_VERSION }}-linux-regression-${{ github.run_attempt }}
+          # Explicit allow-list: no private keys, host files or arbitrary RAM dumps.
+          path: |
+            renode/results/regression.log
+            renode/log.html
+            renode/report.html
+            renode/robot_output.xml
+            renode/build/cpu-probe.elf
+            renode/build/gpio-probe.elf
+          if-no-files-found: warn
+          retention-days: 14

@@ -3,7 +3,8 @@
 Initial functional simulation scaffold (M1-M3, experimental).
 
 This directory is self-contained. It does not change the FPGA, firmware,
-wolfBoot example, submodules, root documentation or GitHub Actions. The aim
+wolfBoot example, submodules or root documentation. A separate Renode CI
+workflow exercises these fixtures. The aim
 is to run the same firmware on a real FPGA and a virtual platform eventually.
 The first tests intentionally use tiny independent assembly programs to isolate
 CPU and peripheral issues before trying existing production binaries.
@@ -49,9 +50,59 @@ accesses are outside this first model's scope.
   RISC-V GCC names on PATH. An explicit `RISCV_CC` overrides discovery.
 
 Record the actual Renode version and compiler version in any test report.
-No minimum tested Renode version has been established yet. The platform and
-peripheral APIs were checked against the public Renode documentation and
-source, not executed against a specific installed release.
+Renode 1.17.1 with .NET 10 was validated on WSL Ubuntu 22.04.5 LTS.
+The separate Linux CI workflow pins this Renode release. No minimum supported
+version is claimed.
+
+### WSL Ubuntu 22.04 Bash: Debian package and Python environment
+
+The Debian package requires the .NET 10 runtime. The SDK is useful for C#
+development but is not required by the package. Portable releases bundle
+.NET. The following installs the SDK and Debian package on Ubuntu 22.04;
+for other Ubuntu releases consult the official .NET installation instructions.
+
+```bash
+sudo apt update
+sudo apt install software-properties-common python3-venv python3-pip
+sudo add-apt-repository ppa:dotnet/backports
+sudo apt update
+sudo apt install dotnet-sdk-10.0
+
+cd /tmp
+wget https://github.com/renode/renode/releases/download/v1.17.1/renode_1.17.1_amd64.deb
+printf '%s  %s\n' 56617b19c42e1ed9d674e201cf243c05593f20f221b6377db8251adbcd69cfa0 renode_1.17.1_amd64.deb | sha256sum --check && \
+    sudo apt install ./renode_1.17.1_amd64.deb
+
+mkdir -p ~/.venvs
+python3 -m venv ~/.venvs/renode-1.17.1
+source ~/.venvs/renode-1.17.1/bin/activate
+python -m pip install -r /opt/renode/tests/requirements.txt
+python -m pip check
+dotnet --info
+renode --version
+```
+
+The checksum is from the official Renode release assets. A checksum mismatch
+must be resolved before installing the package. Activate the virtual
+environment again in each new Bash session
+before running automated tests. No system package changes are made by the
+regression scripts.
+
+### Windows PowerShell: native Renode (optional)
+
+Download the Windows installer or portable ZIP from the same release page.
+The portable ZIP includes the runtime. For example, after extracting it to
+`C:\tools\renode-1.17.1`, locate and launch the executable:
+
+```powershell
+Get-ChildItem C:\tools\renode-1.17.1 -Recurse -Filter Renode.exe
+& 'C:\tools\renode-1.17.1\Renode.exe' --version
+```
+
+Adjust the executable path to match the extracted directory structure. The
+native Windows installation is separate from WSL. The Bash regression suite
+and Linux CI use the Linux installation; native Windows Robot automation is
+not covered by this baseline.
 
 ## 3. Build the probes (WSL / Ubuntu Bash)
 
@@ -75,9 +126,12 @@ A Clang/LLD alternative is available for experimentation (not the default):
 RISCV_CC=clang bash tools/build-probes.sh
 ```
 
-The build creates `build/cpu-probe.elf` and `build/gpio-probe.elf`. The ELF
+The build creates `build/cpu-probe.elf` and `build/gpio-probe.elf`, using
+explicitly named intermediate `.o` files to retain debug symbols without
+random object filenames. The ELF
 checker verifies the RISC-V ELF32 format, entry address, ABI flags, executable
-segment bounds and SHA-256. Build products are ignored by Git. There is no
+segment bounds, alignment, non-overlap and SHA-256. Build products are
+ignored by Git. There is no
 network access or dependency download during the build.
 
 To inspect the generated machine code:
@@ -110,7 +164,7 @@ or use its full path. The Monitor is Renode's own command console.
 ```bash
 cd /mnt/c/workspace/Hazard3-Doom/renode
 renode --version
-renode
+renode --console --disable-xwt
 ```
 
 If a GUI is unavailable, consult the installed release's `renode --help` for
@@ -220,22 +274,74 @@ Or, when the runner is outside PATH:
 RENODE_TEST=/path/to/renode-test bash tools/test-renode.sh
 ```
 
-The wrapper builds the probes, then runs `tests/smoke.robot` and places the
-runner's output in `results/`. It returns a nonzero exit status for failures.
-Do not treat missing Renode as a passing or skipped test. If the installed
-release uses different runner flags, check `renode-test --help`; the manual
-fallback is `renode-test tests/smoke.robot` after building the probes.
+The wrapper runs the following checks independently where possible, returning
+nonzero if any required check fails. It rebuilds the probes before simulation
+and never launches the Robot suite after a failed firmware build.
 
-Expected test cases (not yet observed running):
+| Command (from `renode/`, WSL / Ubuntu Bash) | Purpose |
+| --- | --- |
+| `bash tools/test-environment.sh` | Tool versions, Robot, pip consistency, host crypto |
+| `bash tools/test-crypto.sh` | SHA-256 known answer; Ed25519 acceptance and rejection |
+| `python3 -m unittest discover -s tests -p 'test_*.py' -v` | ELF validator positive and malformed fixtures |
+| `bash tools/test-reproducibility.sh` | Two clean probe builds; compare ELF and raw binaries |
+| `bash tools/test-renode.sh` | All of the above plus the functional simulator suite |
 
-1. CPU Executes Selected Standard Instructions.
-2. GPIO Model Supports Masking And Reset.
-3. Firmware Drives Eight Virtual LEDs.
+`RISCV_CC` overrides compiler discovery. `RISCV_OBJCOPY` overrides objcopy
+selection; by default GCC supplies its associated objcopy path, or the Clang
+alternative uses `llvm-objcopy`. `RENODE` and `RENODE_TEST` override the
+simulator and runner executables for custom installations. Additional arguments
+are passed to the Robot runner, for example to select a test when debugging.
+A full regression run should not filter out tests. With no additional
+arguments the wrapper verifies all four expected Robot records and non-empty
+HTML reports; custom runner arguments bypass that full-suite report check.
+
+Reproducibility is checked within the same checkout, toolchain and build
+options. The test compares bytes and prints SHA-256 values; it does not require
+historical hashes to stay constant across source changes or compiler upgrades.
+Debug information is retained, so absolute checkout paths may differ across
+machines. The build and tests share `build/`; do not run them concurrently in
+one checkout.
+
+The Robot suite contains four cases:
+
+1. Reference RISC-V Platform Executes Raw Instructions (Mi-V reference model).
+2. CPU Executes Selected Standard Instructions.
+3. GPIO Model Supports Masking And Reset.
+4. Firmware Drives Eight Virtual LEDs.
 
 The tests use finite stepping and assert results, not sleeps. They exercise
 the Renode CPU model, not the physical Hazard3 RTL. A pass does not establish
-full ISA compliance. Run in a fresh test session. If something fails, retain
-`results/`, the Renode console log and the compiler/version output.
+full ISA compliance or wolfBoot authentication. Host crypto tests generate
+only temporary test keys, verify a signature, reject a modified message and
+signature, and remove all temporary key files on exit.
+
+Renode 1.17.1 writes aggregate `report.html`, `log.html` and `robot_output.xml`
+in the current directory, even with `--results-dir`. The runner may also
+produce files under `results/` and `logs/`. All are ignored by Git. The wrapper
+replaces the aggregate reports on a new run; copy them elsewhere if needed. Open the
+HTML report from WSL using Windows Explorer:
+
+```bash
+explorer.exe "$(wslpath -w report.html)"
+explorer.exe "$(wslpath -w log.html)"
+```
+
+### GitHub Actions
+
+`.github/workflows/renode.yml` runs on changes to the Renode directory or its
+workflow, and on manual dispatch. It uses Ubuntu 24.04 x64, the distribution's
+bare-metal RISC-V GCC/binutils, Python 3.10 and Renode 1.17.1 verified against
+its published SHA-256. The exact Renode version is pinned; distribution
+packages and Python patch versions may receive updates. The CI compiler may
+produce different firmware bytes than local GCC 12.2, but repeated builds
+within each run must match.
+
+The source-check job checks syntax, ShellCheck diagnostics, Git executable
+modes, ignore rules and ELF validator tests. The simulation job invokes the
+same local regression wrapper and checks the four Robot results in XML.
+Reports, regression output and standalone probe ELF files are retained as
+artifacts when available, including on failure. No FPGA toolchain, submodule
+checkout, physical board, private signing key or display is required.
 
 ## 6. GDB (optional)
 
@@ -268,10 +374,9 @@ conflicts, do not run OpenOCD on the same port at the same time.
 ## 7. Scope and next steps
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [VALIDATION.md](VALIDATION.md)
-for the actual checks performed on this archive. The first local goal is a
-clean CPU-only pass; then validate GPIO and compare with physical hardware.
-Do not integrate this suite into CI until a Renode version is pinned and
-both the manual and automated baselines pass.
+for actual validation records. The minimal CPU and GPIO model passed manual
+and automated local checks. Compare with physical hardware before claiming
+Hazard3-specific behavior; the expanded suite and CI require their first run.
 
 ## References
 

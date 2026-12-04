@@ -15,11 +15,12 @@ def check(path):
         raise ValueError('unexpected ELF type, machine, entry or header sizes')
     if not flags & 1 or flags & 0xe:
         raise ValueError('expected RVC and ILP32 soft-float ABI without RVE')
-    if not phnum or phoff + phsize * phnum > len(data):
+    if not phnum or phoff < ehsize or phoff + phsize * phnum > len(data):
         raise ValueError('invalid program header table')
     loaded_entry = False
+    ranges = []
     for i in range(phnum):
-        kind, off, va, pa, filesz, memsz, perm, _ = struct.unpack_from('<8I', data, phoff + i * phsize)
+        kind, off, va, pa, filesz, memsz, perm, align = struct.unpack_from('<8I', data, phoff + i * phsize)
         if kind in (2, 3):
             raise ValueError('unexpected dynamic segment or interpreter')
         if kind != 1:
@@ -28,7 +29,13 @@ def check(path):
             raise ValueError('load segment outside standalone probe code range')
         if filesz > memsz or off + filesz > len(data):
             raise ValueError('invalid segment file extent')
-        loaded_entry |= bool(perm & 1 and va <= entry < va + filesz)
+        if align > 1 and (align & (align - 1) or va % align != off % align):
+            raise ValueError('invalid load segment alignment')
+        if any(va < end and start < va + memsz for start, end in ranges):
+            raise ValueError('overlapping load segments')
+        ranges.append((va, va + memsz))
+        # A compressed RISC-V instruction still requires two file-backed bytes.
+        loaded_entry |= bool(perm & 1 and va <= entry and entry + 2 <= va + filesz)
     if not loaded_entry:
         raise ValueError('entry not backed by executable file data')
     print(f'PASS: {path} ELF32 RISC-V entry=0x{entry:08x} sha256={hashlib.sha256(data).hexdigest()}')

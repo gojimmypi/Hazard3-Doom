@@ -5,3 +5,5 @@
 /log.html
 /report.html
 /robot_output.xml
+/logs/
+/tests/__pycache__/
