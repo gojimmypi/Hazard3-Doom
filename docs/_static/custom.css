@@ -134,3 +134,16 @@
         max-width: 100%;
     }
 }
+
+/* Keep build provenance small and neutral in both appearance modes.
+ * Inherit the footer's theme color so commit IDs do not resemble links. */
+.rst-content footer .h3-build-info {
+    margin-top: 0.5rem;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.rst-content footer .h3-build-revision {
+    font-family: monospace;
+}

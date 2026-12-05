@@ -19,7 +19,9 @@
 
 import os
 import sys
-from datetime import datetime
+import re
+import subprocess
+from datetime import datetime, timezone
 
 project = "Hazard3-Doom"
 author = "Hazard3-Doom contributors"
@@ -168,7 +170,41 @@ html_theme_options = {
     "titles_only": False,
 }
 
+
+def _build_identity(repo_dir):
+    # RTD's GIT_IDENTIFIER can be a branch or tag, not a commit. Prefer the
+    # actual checkout's HEAD and use the hosted commit hash only as a fallback.
+    def git(*args):
+        return subprocess.run(
+            ["git", "--no-optional-locks", "-C", repo_dir, *args],
+            check=True, capture_output=True, text=True, timeout=10,
+        ).stdout.strip()
+
+    revision = os.environ.get("READTHEDOCS_GIT_COMMIT_HASH", "")
+    state = "unknown"
+    try:
+        # Do not accidentally identify an enclosing, unrelated Git repository
+        # when building documentation extracted from a source archive.
+        if os.path.realpath(git("rev-parse", "--show-toplevel")) == repo_dir:
+            revision = git("rev-parse", "--verify", "HEAD")
+            state = "modified" if git("status", "--porcelain", "--untracked-files=normal") else "clean"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", revision):
+        revision = ""
+    return revision, state
+
+
+# Capture once during Sphinx configuration, not at page view time. Including
+# the values in html_context also invalidates stale HTML when they change.
+_build_time = datetime.now(timezone.utc).replace(microsecond=0)
+_build_revision, _build_state = _build_identity(os.path.dirname(_docs_dir))
+
 html_context = {
+    "h3_build_time": _build_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "h3_build_date": _build_time.strftime("%Y-%m-%d %H:%M:%S UTC"),
+    "h3_build_revision": _build_revision,
+    "h3_build_state": _build_state,
     "display_github": True,
     "github_user": "ulx3s",
     "github_repo": "Hazard3-Doom",

@@ -1,0 +1,17 @@
+{# SPDX-License-Identifier: Apache-2.0 #}
+{% extends "!footer.html" %}
+{% block extrafooter %}
+{{ super() }}
+{# Shared build metadata is rendered by Sphinx, never by the preview server. #}
+{% set words = {
+    'en': ['Built', 'Commit', 'unavailable', 'working tree modified', 'working tree status unknown'],
+    'fr': ['Compilation', 'Commit', 'indisponible', 'copie de travail modifi&#233;e', '&#233;tat de la copie de travail inconnu'],
+    'hr': ['Izgra&#273;eno', 'Commit', 'nedostupan', 'radno stablo izmijenjeno', 'stanje radnog stabla nepoznato']
+}.get((language or 'en').replace('_', '-').split('-')[0],
+      ['Built', 'Commit', 'unavailable', 'working tree modified', 'working tree status unknown']) %}
+<div id="h3-build-info" class="h3-build-info" data-revision="{{ h3_build_revision|e }}" data-state="{{ h3_build_state|e }}">
+  {{ words[0]|safe }}: <time datetime="{{ h3_build_time|e }}">{{ h3_build_date|e }}</time>
+  &middot; {{ words[1] }}: {% if h3_build_revision %}<span class="h3-build-revision" title="{{ h3_build_revision|e }}">{{ h3_build_revision[:12]|e }}</span>{% else %}{{ words[2] }}{% endif %}
+  {% if h3_build_state == 'modified' %}({{ words[3]|safe }}){% elif h3_build_state == 'unknown' %}({{ words[4]|safe }}){% endif %}
+</div>
+{% endblock %}

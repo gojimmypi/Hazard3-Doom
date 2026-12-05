@@ -55,11 +55,11 @@ the preview output if present, otherwise the full test output. Add
 language is reported rather than silently rebuilt. The server does not combine
 outputs from different build trees. To preview all three current translations,
 build once with `--language all`, then use `--serve-only --language all`.
-The root URL redirects to the requested language. Local preview language links
-appear in the sidebar on every themed page; languages not built in the selected
-output tree are marked unavailable, and links open the corresponding page when
-it exists. This local-only navigation is not included in published HTML, where
-Read the Docs provides its own language/version selector.
+The root URL redirects to the requested language. The server prints the URLs
+of all built languages and serves generated files byte-for-byte, without
+injecting or rewriting HTML, CSS or JavaScript. Use the printed language URLs
+for local navigation. Read the Docs can add its own language/version controls
+on the hosted site; the preview server does not imitate these controls.
 
 Local HTTP responses disable caching for visual checks. Stop with Ctrl+C,
 edit the source, and rerun the build when source changes need to be rendered.
@@ -87,6 +87,17 @@ collision as the hosted build. `conf.py` removes the documentation source
 root from the Python import path while retaining the `_ext/` directory.
 The existing `fr/` and `hr/` translation source paths are unchanged.
 
+
+## Build identification
+
+Every themed HTML page includes a small footer with its UTC build time and
+12-character Git commit ID (the full ID is available on hover). This identifies
+the Sphinx build, not the last edit or the time the page was published. The
+same Sphinx template is used locally and on Read the Docs. A modified Git
+working tree is labeled as such; if Git is unavailable, the hosted commit hash
+is used when available and the working-tree status is reported as unknown.
+An unavailable commit is not replaced with a branch name or an invented hash.
+Serve-only mode preserves the metadata from the existing build unchanged.
 
 ## Appearance and code samples
 

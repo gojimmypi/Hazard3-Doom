@@ -2,12 +2,17 @@
 """Validate the presentation assets and the generated HTML of every language."""
 
 import argparse
+from datetime import datetime
+import os
+import re
+import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 import runpy
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.parse import unquote, urlsplit
 
 from test_whats_new import check_navigation
@@ -21,12 +26,24 @@ class Page(HTMLParser):
         super().__init__()
         self.assets = {name: [] for name in ASSETS}
         self.in_head = False
+        self.in_footer = False
+        self.build_info = []
+        self.build_times = []
+        self.build_revisions = []
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
         if tag == "head":
             self.in_head = True
+        if tag == "footer":
+            self.in_footer = True
         attrs = dict(attrs)
+        if attrs.get("id") == "h3-build-info":
+            self.build_info.append((self.in_footer, attrs))
+        if self.in_footer and tag == "time" and attrs.get("datetime"):
+            self.build_times.append(attrs["datetime"])
+        if self.in_footer and attrs.get("class") == "h3-build-revision":
+            self.build_revisions.append(attrs.get("title"))
         for name, expected_tag in ASSETS.items():
             if tag != expected_tag:
                 continue
@@ -38,6 +55,8 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "head":
             self.in_head = False
+        if tag == "footer":
+            self.in_footer = False
 
 
 def check_page(path, output):
@@ -54,6 +73,26 @@ def check_page(path, output):
             raise AssertionError(f"{path}: {name} must load in the head before rendering")
 
 
+def check_build_info(path):
+    page = Page(path.read_text(encoding="utf-8"))
+    assert len(page.build_info) == 1, f"{path}: expected one build footer"
+    in_footer, attrs = page.build_info[0]
+    assert in_footer, f"{path}: build metadata outside footer"
+    assert len(page.build_times) == 1, f"{path}: missing or duplicate build time"
+    stamp = page.build_times[0]
+    # Parse the timestamp rather than merely checking that a label exists.
+    datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
+    revision, state = attrs.get("data-revision"), attrs.get("data-state")
+    assert state in ("clean", "modified", "unknown"), f"{path}: invalid checkout state"
+    assert revision is not None, f"{path}: missing revision field"
+    if revision:
+        assert re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", revision), f"{path}: invalid Git hash"
+        assert page.build_revisions == [revision], f"{path}: full revision not displayed"
+    else:
+        assert state == "unknown" and not page.build_revisions, f"{path}: invalid unknown revision"
+    return stamp, revision, state
+
+
 def check_output(output):
     output = output.resolve()
     for required in ("index.html", "walkthroughs/renode.html", "glossary.html", "search.html"):
@@ -62,13 +101,94 @@ def check_output(output):
     # Sphinx may copy HTML into asset directories; those are not themed pages.
     pages = sorted(p for p in output.rglob("*.html")
                    if not any(part.startswith("_") for part in p.relative_to(output).parts))
+    identities = set()
     for path in pages:
         check_page(path, output)
+        identities.add(check_build_info(path))
+    assert len(identities) == 1, f"{output}: inconsistent build metadata across pages"
+    print(f"[PASS] Build identification in {len(pages)} generated pages: {output}")
     print(f"[PASS] Presentation assets in {len(pages)} generated pages: {output}")
     check_navigation(output)
 
 
 class PresentationTests(unittest.TestCase):
+    def test_build_identity(self):
+        old_path = sys.path[:]
+        try:
+            identity = runpy.run_path(str(DOCS / "conf.py"))["_build_identity"]
+        finally:
+            sys.path[:] = old_path
+        with tempfile.TemporaryDirectory() as tmp:
+            # Create an isolated repository; do not depend on the developer's
+            # checkout, configured Git identity, or CI's branch name.
+            def git(*args):
+                return subprocess.check_output(["git", "-C", tmp, *args], text=True,
+                                               stderr=subprocess.DEVNULL).strip()
+
+            with patch.dict(os.environ, {"READTHEDOCS_GIT_COMMIT_HASH": "a" * 40}):
+                self.assertEqual(identity(tmp), ("a" * 40, "unknown"))
+                git("init")
+                git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                    "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "initial")
+                head = git("rev-parse", "HEAD")
+                self.assertEqual(identity(tmp), (head, "clean"))
+                (Path(tmp) / "draft.rst").write_text("draft", encoding="ascii")
+                self.assertEqual(identity(tmp), (head, "modified"))
+                git("add", "draft.rst")
+                self.assertEqual(identity(tmp), (head, "modified"))
+            with patch.dict(os.environ, {"READTHEDOCS_GIT_COMMIT_HASH": "develop"}):
+                self.assertEqual(identity(str(Path(tmp) / "missing")), ("", "unknown"))
+
+    def test_build_footer_checker(self):
+        revision = "a" * 40
+        good = (f'<footer><div id="h3-build-info" data-revision="{revision}" data-state="modified">'
+                '<time datetime="2026-12-05T19:00:00Z">2026-12-05 19:00:00 UTC</time>'
+                f'<span class="h3-build-revision" title="{revision}">{revision[:12]}</span>'
+                '</div></footer>')
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "index.html"
+            page.write_text(good, encoding="utf-8")
+            self.assertEqual(check_build_info(page), ("2026-12-05T19:00:00Z", revision, "modified"))
+            for bad in ("", good + good, good.replace('data-state="modified"', 'data-state="other"'),
+                        good.replace('class="h3-build-revision"', ''), good.replace('<footer>', '<main>')):
+                page.write_text(bad, encoding="utf-8")
+                with self.assertRaises(AssertionError):
+                    check_build_info(page)
+
+    def test_footer_template_localization(self):
+        # Exercise the real extension template against the RTD footer block
+        # contract. The full Sphinx build separately checks every actual page.
+        from jinja2 import DictLoader, Environment, StrictUndefined
+
+        source = (DOCS / "_templates/footer.html").read_text(encoding="utf-8")
+        env = Environment(loader=DictLoader({
+            "footer.html": source,
+            "!footer.html": '<footer>{% block extrafooter %}Stock footer{% endblock %}</footer>',
+        }), autoescape=True, undefined=StrictUndefined)
+        revision = "b" * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "index.html"
+            for lang, label in (("en", "Built"), ("fr", "Compilation"), ("hr", "Izgra&#273;eno")):
+                for state in ("clean", "modified", "unknown"):
+                    with self.subTest(language=lang, state=state):
+                        rendered = env.get_template("footer.html").render(
+                            language=lang, h3_build_time="2026-12-05T19:00:00Z",
+                            h3_build_date="2026-12-05 19:00:00 UTC",
+                            h3_build_revision=revision, h3_build_state=state,
+                        )
+                        self.assertIn("Stock footer", rendered)
+                        self.assertIn(label + ":", rendered)
+                        self.assertIn(revision[:12] + "</span>", rendered)
+                        page.write_text(rendered, encoding="utf-8")
+                        self.assertEqual(check_build_info(page), ("2026-12-05T19:00:00Z", revision, state))
+            rendered = env.get_template("footer.html").render(
+                language="en", h3_build_time="2026-12-05T19:00:00Z",
+                h3_build_date="2026-12-05 19:00:00 UTC", h3_build_revision="", h3_build_state="unknown",
+            )
+            self.assertIn("Commit: unavailable", rendered)
+            page.write_text(rendered, encoding="utf-8")
+            self.assertEqual(check_build_info(page), ("2026-12-05T19:00:00Z", "", "unknown"))
+
     def test_configuration(self):
         # conf.py intentionally modifies sys.path; restore it after the check.
         old_path = sys.path[:]
@@ -87,6 +207,12 @@ class PresentationTests(unittest.TestCase):
         self.assertIn("{{ super() }}", template)
         self.assertIn("{% block extrahead %}", template)
         self.assertIn("pathto('_static/presentation.js', 1)", template)
+        footer = (DOCS / "_templates/footer.html").read_text(encoding="utf-8")
+        self.assertIn('{% extends "!footer.html" %}', footer)
+        self.assertIn("{% block extrafooter %}", footer)
+        self.assertIn("{{ super() }}", footer)
+        for key in ("h3_build_time", "h3_build_date", "h3_build_revision", "h3_build_state"):
+            self.assertIn(key, config["html_context"])
 
     def test_output_checker_detects_missing_duplicate_and_wrong_relative_urls(self):
         with tempfile.TemporaryDirectory() as tmp:
