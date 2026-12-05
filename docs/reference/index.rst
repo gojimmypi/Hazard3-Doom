@@ -1,5 +1,7 @@
-Reference
-=========
+.. _reference:
+
+Commands, Formats and Registers
+===============================
 
 .. toctree::
    :maxdepth: 1

@@ -1,5 +1,7 @@
-Početak rada
-============
+.. _pocetak-rada:
+
+Priprema, izgradnja i pokretanje
+================================
 
 Ovaj odjeljak opisuje najkraće putove od unaprijed izgrađenih slika ili svježe kopije repozitorija do pokrenutog sustava Hazard3-Doom.
 

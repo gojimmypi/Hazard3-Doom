@@ -1,5 +1,7 @@
-Prise en main
-=============
+.. _prise-en-main:
+
+Installation, compilation et démarrage
+======================================
 
 Cette section décrit les chemins les plus courts depuis des images précompilées ou un nouveau checkout jusqu'à un système Hazard3-Doom en fonctionnement.
 

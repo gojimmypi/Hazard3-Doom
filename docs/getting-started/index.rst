@@ -1,5 +1,7 @@
-Getting Started
-===============
+.. _getting-started:
+
+Setup, Build and First Boot
+===========================
 
 This section covers the shortest paths from prebuilt images or a fresh source checkout to a running Hazard3-Doom system.
 

@@ -1,5 +1,7 @@
-Exercices pédagogiques
-======================
+.. _exercices-pedagogiques:
+
+Systèmes embarqués en pratique
+==============================
 
 Ces exercices pratiques utilisent l’écosystème matériel et logiciel
 Hazard3-Doom pour présenter les concepts des systèmes embarqués. Chaque

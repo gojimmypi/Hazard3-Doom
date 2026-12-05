@@ -1,5 +1,7 @@
-User Guide
-==========
+.. _user-guide:
+
+Operate and Debug the System
+============================
 
 Use these pages after initial bring-up to operate, inspect, extend, and debug a
 Hazard3-Doom system.

@@ -1,5 +1,7 @@
-Arhitektura
-===========
+.. _arhitektura:
+
+Unutar RISC-V SoC-a
+===================
 
 Počnite sa stranicama o procesoru Hazard3 za sam CPU, a zatim prijeđite na
 projektni SoC, memorijsku mapu i video podsustav.

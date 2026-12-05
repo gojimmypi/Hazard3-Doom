@@ -1,5 +1,7 @@
-Guide utilisateur
-=================
+.. _guide-utilisateur:
+
+Utilisation et débogage du système
+==================================
 
 Utilisez ces pages après la mise en route initiale pour exploiter, inspecter,
 étendre et déboguer un système Hazard3-Doom.

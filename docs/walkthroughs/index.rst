@@ -1,5 +1,7 @@
-Educational Walkthroughs
-========================
+.. _educational-walkthroughs:
+
+Hands-on Embedded Systems
+=========================
 
 These practical exercises use the Hazard3-Doom hardware and software ecosystem
 to introduce individual embedded systems concepts. Each exercise describes the

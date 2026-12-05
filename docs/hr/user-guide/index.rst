@@ -1,5 +1,7 @@
-Korisnički vodič
-=================
+.. _korisnicki-vodic:
+
+Rad i otklanjanje pogrešaka
+===========================
 
 Ove stranice koristite nakon početnog pokretanja za rad, pregled, proširenje i
 otklanjanje pogrešaka u sustavu Hazard3-Doom.

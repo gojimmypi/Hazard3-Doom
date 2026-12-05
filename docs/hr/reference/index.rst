@@ -1,5 +1,7 @@
-Referenca
-=========
+.. _referenca:
+
+Naredbe, formati i registri
+===========================
 
 .. toctree::
    :maxdepth: 1

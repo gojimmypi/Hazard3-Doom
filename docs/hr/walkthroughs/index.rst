@@ -1,5 +1,7 @@
-Edukativne vježbe
-=================
+.. _edukativne-vjezbe:
+
+Ugrađeni sustavi u praksi
+=========================
 
 Ove praktične vježbe koriste hardverski i softverski ekosustav Hazard3-Doom
 za učenje koncepata ugrađenih sustava. Svaka vježba opisuje preduvjete,
