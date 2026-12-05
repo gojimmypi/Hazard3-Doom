@@ -73,8 +73,18 @@
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    margin: 0 0 3px;
+    margin: 0;
     color: #404040;
+}
+/* The toolbar already reserves space above the code. Reduce only the top
+ * padding of samples with a copy button, including line-number columns,
+ * so the first line sits closer to the icon without overlapping it.
+ * Keep the original padding for printing and when JavaScript is disabled. */
+@media screen {
+    .rst-content .h3-code-toolbar + pre,
+    .rst-content .h3-code-toolbar + :is(div.highlight, table.highlighttable) pre {
+        padding-top: 3px;
+    }
 }
 .h3-copy-button { min-width: 32px; background: #f3f3f3; border-color: #777; }
 .h3-copy-button:hover { background: #e2e2e2; }

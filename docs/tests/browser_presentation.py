@@ -21,6 +21,7 @@ FIXTURE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <style>
 /* Representative stock RTD spacing and search-highlight rules. */
 p {{ margin: 0 0 24px; line-height: 24px; }}
+.rst-content pre {{ margin: 0; padding: 12px; }}
 h2 {{ margin: 0 0 24px; }}
 .rst-content li p {{ margin-bottom: 12px; }}
 .rst-content .admonition {{ margin-bottom: 24px; }}
@@ -350,11 +351,25 @@ def shared_language_button_tests(browser):
         context.close()
 
 
+def copy_spacing(page, printing=False):
+    """Check compact top padding while preserving bottom padding and button size."""
+    samples = page.locator(".rst-content pre")
+    assert samples.count() == 4  # Includes the separate line-number column.
+    for sample in samples.all():
+        padding = sample.evaluate("e => [getComputedStyle(e).paddingTop, getComputedStyle(e).paddingBottom]")
+        assert padding == (["12px", "12px"] if printing else ["3px", "12px"]), padding
+    if not printing:
+        for toolbar in page.locator(".h3-code-toolbar").all():
+            assert toolbar.evaluate("e => getComputedStyle(e).marginBottom") == "0px"
+            assert toolbar.locator("button").bounding_box()["height"] >= 30
+
+
 def fixture_tests(browser, base, release_image):
     context = browser.new_context(color_scheme="light", permissions=["clipboard-read", "clipboard-write"])
     errors = []
     page = open_document(context, base, "/en.html", errors)
     theme(page, "light", "system")
+    copy_spacing(page)
     appearance = page.locator(".h3-appearance button")
     appearance.nth(1).click()
     theme(page, "dark", "dark")
@@ -363,6 +378,7 @@ def fixture_tests(browser, base, release_image):
     assert page.locator(".glossary-tooltip").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(39, 45, 53)"
     fixture_sidebar(page)
     fixture_spacing(page)
+    copy_spacing(page)
     page.emulate_media(color_scheme="light")
     theme(page, "dark", "dark")
     # Each language is a fresh document in the same context and origin.
@@ -394,6 +410,7 @@ def fixture_tests(browser, base, release_image):
     page.emulate_media(media="print")
     expect(page.locator(".h3-appearance")).to_be_hidden()
     expect(page.locator(".h3-code-toolbar").first).to_be_hidden()
+    copy_spacing(page, printing=True)
     assert page.locator(".wy-nav-content").evaluate("e => getComputedStyle(e).backgroundColor") != "rgb(29, 33, 39)"
     page.emulate_media(media="screen")
     buttons = page.locator(".h3-copy-button")
@@ -633,6 +650,7 @@ def memory_tests(browser):
 
     page = load()
     theme(page, "light", "system")
+    copy_spacing(page)
     appearance = page.locator(".h3-appearance button")
     appearance.nth(1).click()
     theme(page, "dark", "dark")
@@ -641,6 +659,7 @@ def memory_tests(browser):
     assert page.locator(".glossary-tooltip").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(39, 45, 53)"
     fixture_sidebar(page)
     fixture_spacing(page)
+    copy_spacing(page)
     saved = page.evaluate("localStorage.getItem('hazard3-docs-appearance')")
     assert saved == "dark"
     for lang, label, copy_label in (("fr", "Sombre", "Copier le code"), ("hr", "Tamno", "Kopiraj kod")):
@@ -663,6 +682,7 @@ def memory_tests(browser):
     page.emulate_media(media="print")
     expect(page.locator(".h3-appearance")).to_be_hidden()
     expect(page.locator(".h3-code-toolbar").first).to_be_hidden()
+    copy_spacing(page, printing=True)
     assert page.locator(".wy-nav-content").evaluate("e => getComputedStyle(e).backgroundColor") != "rgb(29, 33, 39)"
     page.emulate_media(media="screen")
     buttons = page.locator(".h3-copy-button")
