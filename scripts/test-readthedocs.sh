@@ -38,6 +38,7 @@ CLEAN_OUTPUT=0
 RECREATE_VENV=0
 REQUIRE_RTD_PYTHON=0
 RUN_BROWSER=0
+QUICK=0
 
 usage() {
     cat <<'EOF'
@@ -49,6 +50,7 @@ documentation locally. Fail on test errors or Sphinx warnings.
 
 Options:
   --language LANG       Build en, fr, hr, or all (default: all)
+  --quick               One fresh parallel build per language (separate preview output)
   --linkcheck           Also check external links after the HTML build
   --browser             Also test presentation with Playwright Chromium (optional)
   --clean               Remove previous HTML, doctrees, and linkcheck output
@@ -59,6 +61,7 @@ Options:
 Examples:
   ./scripts/test-readthedocs.sh
   ./scripts/test-readthedocs.sh --language en
+  ./scripts/test-readthedocs.sh --quick --language en
   ./scripts/test-readthedocs.sh --clean
   ./scripts/test-readthedocs.sh --language en --linkcheck
   ./scripts/test-readthedocs.sh --browser
@@ -77,6 +80,10 @@ checked for appearance and copy-code assets after every build. --browser
 adds real browser checks (requires Playwright and Chromium in the docs venv;
 see docs/README.md).
 
+--quick retains all source and generated HTML checks but performs only a
+parallel build. It writes to build/readthedocs/preview/ and shares the normal
+virtual environment. All builds are fresh to avoid stale translations.
+
 Use --require-rtd-python when Read the Docs Python major/minor and pinned
 package parity are required. The Python patch version may differ.
 The virtual environment path is printed during execution.
@@ -85,6 +92,7 @@ The virtual environment path is printed during execution.
 Output:
   build/readthedocs/html/<language>/
   build/readthedocs/linkcheck/<language>/
+  build/readthedocs/preview/html/<language>/ (--quick)
 EOF
 }
 
@@ -111,6 +119,10 @@ while (($# > 0)); do
             (($# >= 2)) || die "--language requires an argument"
             LANGUAGE="$2"
             shift 2
+            ;;
+        --quick)
+            QUICK=1
+            shift
             ;;
         --linkcheck)
             RUN_LINKCHECK=1
@@ -149,6 +161,16 @@ case "${LANGUAGE}" in
         die "Unsupported language '${LANGUAGE}'. Use en, fr, hr, or all."
         ;;
 esac
+
+if ((QUICK)); then
+    OUTPUT_ROOT="${BUILD_ROOT}/preview"
+    BUILD_JOBS=(auto)
+else
+    OUTPUT_ROOT="${BUILD_ROOT}"
+    BUILD_JOBS=(1 auto)
+fi
+readonly OUTPUT_ROOT
+readonly BUILD_JOBS
 
 [[ -f "${RTD_CONFIG}" ]] ||
     die "Missing Read the Docs configuration: ${RTD_CONFIG}"
@@ -219,9 +241,9 @@ fi
 if ((CLEAN_OUTPUT)); then
     info "Removing previous documentation build output"
     rm -rf -- \
-        "${BUILD_ROOT}/html" \
-        "${BUILD_ROOT}/doctrees" \
-        "${BUILD_ROOT}/linkcheck"
+        "${OUTPUT_ROOT}/html" \
+        "${OUTPUT_ROOT}/doctrees" \
+        "${OUTPUT_ROOT}/linkcheck"
 fi
 
 if [[ ! -x "${VENV_PYTHON}" ]]; then
@@ -359,11 +381,11 @@ run_documentation_tests() {
 
 build_language() {
     local lang="$1"
-    local output_dir="${BUILD_ROOT}/html/${lang}"
-    local doctree_dir="${BUILD_ROOT}/doctrees/${lang}"
+    local output_dir="${OUTPUT_ROOT}/html/${lang}"
+    local doctree_dir="${OUTPUT_ROOT}/doctrees/${lang}"
 
     local jobs
-    for jobs in 1 auto; do
+    for jobs in "${BUILD_JOBS[@]}"; do
         printf '\n=== Read the Docs HTML build: %s (-j %s) ===\n' "${lang}" "${jobs}"
 
         rm -rf -- "${output_dir}" "${doctree_dir}"
@@ -394,8 +416,8 @@ build_language() {
 
 linkcheck_language() {
     local lang="$1"
-    local output_dir="${BUILD_ROOT}/linkcheck/${lang}"
-    local doctree_dir="${BUILD_ROOT}/doctrees/linkcheck-${lang}"
+    local output_dir="${OUTPUT_ROOT}/linkcheck/${lang}"
+    local doctree_dir="${OUTPUT_ROOT}/doctrees/linkcheck-${lang}"
 
     printf '\n=== External link check: %s ===\n' "${lang}"
 
@@ -422,6 +444,7 @@ printf 'Repository: %s\n' "${REPO_ROOT}"
 printf 'Configuration: %s\n' "${RTD_CONFIG}"
 printf 'Requirements: %s\n' "${EFFECTIVE_REQUIREMENTS}"
 printf 'Git identifier: %s\n' "${git_identifier}"
+printf 'Output root: %s\n' "${OUTPUT_ROOT}"
 
 run_documentation_tests
 

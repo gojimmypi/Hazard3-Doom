@@ -33,6 +33,7 @@ Règles de documentation
 * N'incluez aucun contenu d'IWAD commercial.
 * Conservez le câblage spécifique à une carte dans les sections propres à cette carte.
 * Signalez les ajouts et mises à jour importants dans :doc:`Nouveautés <whats-new>`, par ordre chronologique inverse, avec un lien direct et une courte description. Utilisez la date de modification de la documentation et omettez les retouches mineures. Maintenez ensemble le journal anglais et ses traductions.
+* Conservez le journal cumulatif : préservez les dates, ancres des sujets, entrées, liens et commentaires de commits historiques. Ajoutez de courts titres sous les dates, avec les mêmes identifiants d’ancre stables et liens dans les trois langues. Ne remplacez pas le journal par une version abrégée.
 * Ajoutez les nouveaux termes à :doc:`glossary` et synchronisez les clés et définitions françaises et croates. Utilisez explicitement ``:term:`` pour les termes ambigus.
 * Ajoutez une entrée de dépannage lorsqu'un mode de panne possède un diagnostic reproductible.
 * Le texte humain traduit sous ``docs/<language>/`` est en UTF-8 et doit conserver les caractères natifs de la langue. Gardez inchangés le code source, les scripts, la CI, les noms de fichiers, les commandes littérales, les identifiants, les chemins, les chaînes de protocole et les autres textes destinés aux machines, sauf si l'interface correspondante change réellement.

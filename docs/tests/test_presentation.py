@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from urllib.parse import unquote, urlsplit
 
+from test_whats_new import check_navigation
+
 DOCS = Path(__file__).resolve().parents[1]
 ASSETS = {"presentation.css": "link", "presentation.js": "script"}
 
@@ -63,6 +65,7 @@ def check_output(output):
     for path in pages:
         check_page(path, output)
     print(f"[PASS] Presentation assets in {len(pages)} generated pages: {output}")
+    check_navigation(output)
 
 
 class PresentationTests(unittest.TestCase):

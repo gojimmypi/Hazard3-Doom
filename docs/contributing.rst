@@ -33,6 +33,7 @@ Documentation rules
 * Do not include commercial IWAD content.
 * Keep board-specific wiring in board-specific sections.
 * Record significant new or updated documentation pages in :doc:`whats-new` in reverse chronological order, with a direct page link and a short description. Use the date of the documentation change; omit minor edits. Maintain the English and translated activity logs together.
+* Keep the activity log cumulative: retain all existing dates, topic anchors, entries, links and historical source commit comments. Add short topic headings beneath dates, using the same stable anchor IDs and links in all three languages. Do not replace the log with a shorter snapshot.
 * Add new technical terms to :doc:`glossary` and synchronize the French and Croatian term keys and definitions. Use explicit ``:term:`` markup for ambiguous occurrences.
 * Add troubleshooting entries when a failure mode has a repeatable diagnosis.
 * Translated human-language prose under ``docs/<language>/`` is UTF-8 and should preserve the native characters required by that language. Keep source code, scripts, CI, filenames, command literals, identifiers, paths, protocol strings, and other machine-facing text unchanged unless the underlying interface itself changes.

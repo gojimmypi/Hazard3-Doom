@@ -187,9 +187,13 @@ def sidebar_contrast(page):
 def fixture_sidebar(page):
     sidebar_contrast(page)
     deep = page.locator("#nav-deep")
-    assert deep.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(52, 60, 70)"
+    assert deep.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(43, 54, 66)"
+    assert deep.evaluate("e => getComputedStyle(e).color") == "rgb(185, 208, 228)"
+    selected = page.locator(".wy-menu-vertical li.current > a").first
+    assert selected.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(72, 87, 103)"
+    assert selected.evaluate("e => getComputedStyle(e).color") == "rgb(255, 255, 255)"
     deep.hover()
-    assert deep.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(72, 87, 103)"
+    assert deep.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(62, 82, 101)"
     page.locator(".h3-appearance button").nth(0).click()
     theme(page, "light", "light")
     assert deep.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(184, 184, 184)"
@@ -351,6 +355,7 @@ def fixture_tests(browser, base, release_image):
         release_image.set()
         context.close()
     print("[PASS] Browser navigation: presentation ready before delayed image")
+    history_expansion_tests(browser)
 
 
 def site_tests(browser, base):
@@ -384,6 +389,56 @@ def site_tests(browser, base):
     assert not errors, errors
     context.close()
     print(f"[PASS] Generated site browser smoke: {count} Renode code samples, nested pages, tables, mobile menu")
+
+
+def history_expansion_tests(browser):
+    """Simulate RTD active-section changes without relying on HTTP navigation."""
+    context = browser.new_context()
+    try:
+        page = context.new_page()
+        css = (DOCS / "_static/presentation.css").read_text(encoding="utf-8")
+        js = (DOCS / "_static/presentation.js").read_text(encoding="utf-8")
+        page.set_content("""<!doctype html><html lang="en"><head><style>
+        .wy-menu-vertical li ul {display:none}
+        .wy-menu-vertical li.current > ul {display:block}
+        .wy-menu-vertical a {display:block;padding:6px 12px}
+        </style></head><body><nav class="wy-menu-vertical"><ul>
+        <li class="toctree-l1 current"><a href="#">What's New</a><ul>
+        <li class="toctree-l2 current"><a href="#one"><span class="toctree-expand"></span>2026-12-04</a><ul><li class="toctree-l3"><a href="#topic1">Renode</a></li></ul></li>
+        <li class="toctree-l2"><a href="#two">2026-12-03</a><ul><li class="toctree-l3"><a href="#topic2">Inspector</a></li></ul></li>
+        </ul></li><li class="toctree-l1"><a href="#other">Other</a><ul><li class="toctree-l2"><a>Untouched</a></li></ul></li>
+        </ul></nav><main class="rst-content"><span id="whats-new-2026-12-04"></span><span id="whats-new-2026-12-03"></span><div id="topic1"></div><div id="topic2"></div></main></body></html>""")
+        page.add_style_tag(content=css)
+        page.add_script_tag(content=js)
+        groups = page.locator(".h3-history-date")
+        expect(groups).to_have_count(2)
+        for i in range(2):
+            expect(groups.nth(i).locator(":scope > ul")).to_be_visible()
+        # RTD changes its current class when an anchor is selected; this must
+        # neither collapse an open group nor reopen a manually closed one.
+        page.evaluate("""() => {
+            const dates = document.querySelectorAll('.h3-history-date');
+            dates[0].classList.remove('current'); dates[1].classList.add('current');
+        }""")
+        expect(groups.nth(0).locator(":scope > ul")).to_be_visible()
+        expect(groups.nth(1).locator(":scope > ul")).to_be_visible()
+        toggle = groups.nth(0).locator(".h3-history-toggle")
+        toggle.focus()
+        page.keyboard.press("Enter")
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(groups.nth(0).locator(":scope > ul")).to_be_hidden()
+        page.evaluate("document.querySelector('.h3-history-date').classList.add('current')")
+        expect(groups.nth(0).locator(":scope > ul")).to_be_hidden()
+        page.get_by_role("button", name="Collapse all").click()
+        for i in range(2):
+            expect(groups.nth(i).locator(":scope > ul")).to_be_hidden()
+        page.get_by_role("button", name="Expand all").click()
+        for i in range(2):
+            expect(groups.nth(i).locator(":scope > ul")).to_be_visible()
+        expect(page.locator(".wy-menu-vertical > ul > li").nth(1).locator(":scope > ul")).to_be_hidden()
+        print("[PASS] What's New date expansion, independent selection, keyboard and all-group controls")
+    finally:
+        context.close()
 
 
 def memory_tests(browser):
@@ -474,6 +529,7 @@ def memory_tests(browser):
     assert not errors, errors
     context.close()
     print("[PASS] In-memory browser: DOM, theme CSS, keyboard, print, localization, mocked storage/clipboard, fallback and failure")
+    history_expansion_tests(browser)
 
 
 def main():

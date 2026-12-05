@@ -108,7 +108,7 @@ Istražite dalje
 * :doc:`getting-started/tiny-tapeout-ulx3s` - gradite Tiny Tapeout projekte za ULX3S ECP5.
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 3
    :caption: Pregled projekta
 
    Što je novo <whats-new>

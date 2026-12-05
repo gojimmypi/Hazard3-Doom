@@ -29,6 +29,30 @@ executable path and dependency versions. It runs the regression tests and
 fresh serial and parallel HTML builds for English, French, and Croatian.
 Open `build/readthedocs/html/en/index.html`.
 
+For everyday editing and visual checks, use the quick preview script from
+WSL/Ubuntu Bash:
+
+```bash
+./scripts/preview-docs.sh
+./scripts/preview-docs.sh --language fr
+./scripts/preview-docs.sh --language all --port 0
+./scripts/preview-docs.sh --build-only
+```
+
+The preview runs all source regression tests and generated HTML checks, but
+only one fresh parallel build per selected language (English by default).
+It shares the existing documentation virtual environment and writes to
+`build/readthedocs/preview/html/`, separately from the full test output.
+It serves HTTP on loopback port 8765 by default and attempts to open the
+Windows default browser under WSL (or the desktop browser on native Linux).
+Use `--port 0` for an available port, `--no-open` to open the printed URL
+manually, or `--build-only` to skip serving. Local HTTP responses disable
+caching for visual checks. Stop with Ctrl+C, edit the source, and run the
+script again. No Playwright installation is required. The equivalent
+build-only command is `./scripts/test-readthedocs.sh --quick --language en`.
+Use the full test script before committing; quick mode does not exercise
+serial reading/writing.
+
 For hosted Python major/minor and pinned dependency parity, use:
 
 ```bash
@@ -118,6 +142,27 @@ Read the Docs, open a glossary tooltip, inspect warnings, highlighted code,
 tables, long scrollable samples and the mobile menu, and copy a sample into
 a plain text editor. The RTD-hosted flyout is independently styled by the
 hosting service; the project controls do not modify its internals.
+
+## What's New history
+
+Maintain the English, French and Croatian activity logs together. Each date
+has a stable `whats-new-YYYY-MM-DD` anchor and each major topic has a stable
+`whats-new-YYYY-MM-DD-NN` anchor. Do not renumber existing topics. Preserve
+historical source commit comments and documentation links. The Project
+Overview toctree uses depth 3 to display the topics beneath their dates.
+
+When adding entries, update the history baseline after updating all three
+languages. From the repository root in WSL/Ubuntu Bash:
+
+```bash
+python3 docs/tests/test_whats_new.py --update-baseline
+```
+
+The update command refuses to remove existing protected dates, topics,
+entries, links or source commit comments, or to accept mismatched translations.
+Review the baseline diff along with the activity logs. The standard test
+script checks source history and translation parity and verifies the generated
+What's New menu and anchor targets after each HTML build.
 
 ## Localization
 

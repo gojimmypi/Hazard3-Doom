@@ -1,0 +1,970 @@
+{
+  "2026-12-04": {
+    "commits": [],
+    "topics": {
+      "whats-new-2026-12-04-01": {
+        "links": [
+          "walkthroughs/renode"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-04-02": {
+        "links": [
+          "index"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-12-03": {
+    "commits": [],
+    "topics": {
+      "whats-new-2026-12-03-01": {
+        "links": [
+          "user-guide/ghidra-wolfboot-inspector"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-03-02": {
+        "links": [
+          "user-guide/ghidra-wolfboot-import"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-03-03": {
+        "links": [
+          "user-guide/ghidra-wolfboot"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-03-04": {
+        "links": [
+          "walkthroughs/wolfboot-blinky"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-12-02": {
+    "commits": [],
+    "topics": {
+      "whats-new-2026-12-02-01": {
+        "links": [
+          "user-guide/ghidra-wolfboot",
+          "user-guide/ghidra"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-02-02": {
+        "links": [
+          "user-guide/ghidra"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-02-03": {
+        "links": [
+          "glossary"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-02-04": {
+        "links": [
+          "user-guide/ghidra-wolfboot"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-12-01": {
+    "commits": [
+      "ca0cf9f7, 57ac8584, fe75b7b9"
+    ],
+    "topics": {
+      "whats-new-2026-12-01-01": {
+        "links": [
+          "user-guide/ghidra-wolfboot"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-01-02": {
+        "links": [
+          "user-guide/ghidra-wolfboot",
+          "user-guide/ghidra-wolfboot"
+        ],
+        "entries": 2
+      },
+      "whats-new-2026-12-01-03": {
+        "links": [
+          "user-guide/ghidra-wolfboot"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-01-04": {
+        "links": [
+          "user-guide/ghidra",
+          "user-guide/index"
+        ],
+        "entries": 2
+      },
+      "whats-new-2026-12-01-05": {
+        "links": [
+          "whats-new"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-12-01-06": {
+        "links": [
+          "contributing"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-11-30": {
+    "commits": [
+      "d435d9fe"
+    ],
+    "topics": {
+      "whats-new-2026-11-30-01": {
+        "links": [
+          "walkthroughs/index"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-11-30-02": {
+        "links": [
+          "walkthroughs/wolfboot-blinky"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-11-28": {
+    "commits": [
+      "35a13c5d"
+    ],
+    "topics": {
+      "whats-new-2026-11-28-01": {
+        "links": [
+          "reference/board-profiles",
+          "reference/timing-sweeps"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-11-25": {
+    "commits": [
+      "74db4037"
+    ],
+    "topics": {
+      "whats-new-2026-11-25-01": {
+        "links": [
+          "hardware/ulx5m/serv-bootloader"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-11-19": {
+    "commits": [
+      "1a4b257b"
+    ],
+    "topics": {
+      "whats-new-2026-11-19-01": {
+        "links": [
+          "reference/board-profiles",
+          "reference/scripts",
+          "reference/timing-sweeps",
+          "getting-started/build",
+          "architecture/video"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-11-04": {
+    "commits": [
+      "1d2e5c5a"
+    ],
+    "topics": {
+      "whats-new-2026-11-04-01": {
+        "links": [
+          "user-guide/sao"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-11-03": {
+    "commits": [
+      "32b3fd7d"
+    ],
+    "topics": {
+      "whats-new-2026-11-03-01": {
+        "links": [
+          "reference/board-profiles",
+          "getting-started/no-install"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-31": {
+    "commits": [
+      "757c233e"
+    ],
+    "topics": {
+      "whats-new-2026-10-31-01": {
+        "links": [
+          "hardware/ulx5m/serv-bootloader",
+          "user-guide/bootloader"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-30": {
+    "commits": [
+      "48de8198, d15db9c0"
+    ],
+    "topics": {
+      "whats-new-2026-10-30-01": {
+        "links": [
+          "hardware/ulx5m/serv-bootloader"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-10-30-02": {
+        "links": [
+          "hardware/ulx5m/serv-bootloader",
+          "hardware/ulx5m/bringup",
+          "user-guide/bootloader"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-29": {
+    "commits": [
+      "b14c2251"
+    ],
+    "topics": {
+      "whats-new-2026-10-29-01": {
+        "links": [
+          "hardware/ulx5m/multiboot-v72"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-28": {
+    "commits": [
+      "5780438e"
+    ],
+    "topics": {
+      "whats-new-2026-10-28-01": {
+        "links": [
+          "hardware/ulx5m/bringup",
+          "hardware/ulx5m/index",
+          "user-guide/bootloader"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-10-28-02": {
+        "links": [
+          "user-guide/i2cdriver"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-23": {
+    "commits": [
+      "3c73267d"
+    ],
+    "topics": {
+      "whats-new-2026-10-23-01": {
+        "links": [
+          "hardware/ulx3s/schematic-highlights",
+          "hardware/ulx5m/bringup"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-21": {
+    "commits": [
+      "1ecf6d78"
+    ],
+    "topics": {
+      "whats-new-2026-10-21-01": {
+        "links": [
+          "hardware/ulx5m/index",
+          "hardware/index",
+          "troubleshooting"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-20": {
+    "commits": [
+      "f10cc3d5"
+    ],
+    "topics": {
+      "whats-new-2026-10-20-01": {
+        "links": [
+          "hardware/ulx5m/index"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-18": {
+    "commits": [
+      "ce91f794, 335aac58"
+    ],
+    "topics": {
+      "whats-new-2026-10-18-01": {
+        "links": [
+          "user-guide/bootloader",
+          "troubleshooting",
+          "reference/scripts"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-17": {
+    "commits": [
+      "6c4bd02a"
+    ],
+    "topics": {
+      "whats-new-2026-10-17-01": {
+        "links": [
+          "user-guide/bootloader",
+          "troubleshooting"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-12": {
+    "commits": [
+      "2ad8f5aa, ac9c6713"
+    ],
+    "topics": {
+      "whats-new-2026-10-12-01": {
+        "links": [
+          "user-guide/coremark"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-10-12-02": {
+        "links": [
+          "user-guide/jtag-debugging",
+          "reference/scripts"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-10-12-03": {
+        "links": [
+          "user-guide/ghidra",
+          "reference/h3img-format"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-10-12-04": {
+        "links": [
+          "user-guide/web-tool"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-11": {
+    "commits": [
+      "9b646ec6"
+    ],
+    "topics": {
+      "whats-new-2026-10-11-01": {
+        "links": [
+          "reference/board-profiles",
+          "reference/timing-sweeps",
+          "reference/scripts",
+          "hardware/ulx3s/fpga-and-clocking",
+          "getting-started/build",
+          "user-guide/build"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-05": {
+    "commits": [
+      "611c548f"
+    ],
+    "topics": {
+      "whats-new-2026-10-05-01": {
+        "links": [
+          "user-guide/jtag-debugging",
+          "troubleshooting"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-10-01": {
+    "commits": [
+      "5db06b8f"
+    ],
+    "topics": {
+      "whats-new-2026-10-01-01": {
+        "links": [
+          "getting-started/prerequisites",
+          "getting-started/quick-start",
+          "troubleshooting",
+          "reference/apb-peripherals"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-29": {
+    "commits": [
+      "3cecc3ee"
+    ],
+    "topics": {
+      "whats-new-2026-09-29-01": {
+        "links": [
+          "getting-started/index",
+          "getting-started/build",
+          "getting-started/prerequisites",
+          "getting-started/programming",
+          "troubleshooting"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-21": {
+    "commits": [
+      "4aa74893"
+    ],
+    "topics": {
+      "whats-new-2026-09-21-01": {
+        "links": [
+          "reference/apb-peripherals"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-21-02": {
+        "links": [
+          "architecture/memory-map",
+          "getting-started/no-install",
+          "user-guide/doom",
+          "user-guide/sd-card",
+          "user-guide/monitor",
+          "user-guide/web-tool",
+          "user-guide/bootloader"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-17": {
+    "commits": [
+      "3268b225, 4a9888b5"
+    ],
+    "topics": {
+      "whats-new-2026-09-17-01": {
+        "links": [
+          "user-guide/pinouts",
+          "user-guide/jtag-debugging",
+          "getting-started/no-install",
+          "user-guide/web-flasher"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-17-02": {
+        "links": [
+          "getting-started/no-install"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-16": {
+    "commits": [
+      "f12d091b, b1ffe4a6"
+    ],
+    "topics": {
+      "whats-new-2026-09-16-01": {
+        "links": [
+          "user-guide/build",
+          "user-guide/bootloader"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-16-02": {
+        "links": [
+          "reference/figures"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-15": {
+    "commits": [
+      "79c72de5"
+    ],
+    "topics": {
+      "whats-new-2026-09-15-01": {
+        "links": [
+          "user-guide/pinouts"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-15-02": {
+        "links": [
+          "hardware/ulx3s/pinout-and-revisions",
+          "hardware/ulx4m/pinout-and-revisions",
+          "hardware/ulx4m/memory",
+          "user-guide/jtag-debugging"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-14": {
+    "commits": [
+      "8374220e, 4b1ba1b2, 69ec9aee"
+    ],
+    "topics": {
+      "whats-new-2026-09-14-01": {
+        "links": [
+          "getting-started/quick-start"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-14-02": {
+        "links": [
+          "user-guide/web-flasher"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-14-03": {
+        "links": [
+          "architecture/hazard3/index",
+          "architecture/hazard3/isa-and-configuration"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-13": {
+    "commits": [
+      "1656151a, fa0a249e"
+    ],
+    "topics": {
+      "whats-new-2026-09-13-01": {
+        "links": [
+          "user-guide/web-tool",
+          "user-guide/web-flasher",
+          "user-guide/web-serial",
+          "getting-started/quick-start",
+          "troubleshooting"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-13-02": {
+        "links": [
+          "user-guide/web-serial"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-12": {
+    "commits": [
+      "97c1c426"
+    ],
+    "topics": {
+      "whats-new-2026-09-12-01": {
+        "links": [
+          "architecture/hazard3/index",
+          "architecture/hazard3/source-tour",
+          "architecture/repositories"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-11": {
+    "commits": [
+      "cee189cc, 0904edd0, a036d67c"
+    ],
+    "topics": {
+      "whats-new-2026-09-11-01": {
+        "links": [
+          "troubleshooting",
+          "getting-started/vm-tips",
+          "getting-started/prerequisites",
+          "user-guide/jtag-debugging",
+          "user-guide/web-tool"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-11-02": {
+        "links": [
+          "user-guide/build"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-11-03": {
+        "links": [
+          "user-guide/sao",
+          "getting-started/quick-start"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-10": {
+    "commits": [
+      "8590e3a5, ff85eda0"
+    ],
+    "topics": {
+      "whats-new-2026-09-10-01": {
+        "links": [
+          "hardware/ulx3s/index",
+          "hardware/ulx3s/overview-and-variants",
+          "hardware/ulx3s/fpga-and-clocking",
+          "hardware/ulx3s/memory",
+          "hardware/ulx3s/boot-and-flash",
+          "hardware/ulx3s/interfaces",
+          "hardware/ulx3s/pinout-and-revisions",
+          "hardware/ulx3s/video-and-storage",
+          "hardware/ulx3s/sources"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-10-02": {
+        "links": [
+          "getting-started/vm-tips"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-10-03": {
+        "links": [
+          "getting-started/prerequisites",
+          "hardware/ulx4m/sources",
+          "troubleshooting"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-06": {
+    "commits": [
+      "da2371a1, b0b51d47"
+    ],
+    "topics": {
+      "whats-new-2026-09-06-01": {
+        "links": [
+          "user-guide/web-tool"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-06-02": {
+        "links": [
+          "getting-started/build",
+          "reference/board-profiles",
+          "reference/scripts"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-05": {
+    "commits": [
+      "2989baf0, 2358e2ae"
+    ],
+    "topics": {
+      "whats-new-2026-09-05-01": {
+        "links": [
+          "getting-started/tiny-tapeout-ulx3s"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-05-02": {
+        "links": [
+          "hardware/index",
+          "hardware/ulx4m/index",
+          "hardware/ulx4m/overview-and-variants",
+          "hardware/ulx4m/fpga-and-clocking",
+          "hardware/ulx4m/memory",
+          "hardware/ulx4m/boot-and-flash",
+          "hardware/ulx4m/interfaces",
+          "hardware/ulx4m/pinout-and-revisions",
+          "hardware/ulx4m/video-and-storage",
+          "hardware/ulx4m/sources"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-03": {
+    "commits": [
+      "3292ae0c, cfa207e3"
+    ],
+    "topics": {
+      "whats-new-2026-09-03-01": {
+        "links": [
+          "user-guide/bootloader"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-09-03-02": {
+        "links": [
+          "architecture/hazard3/memory-and-bus",
+          "architecture/hazard3/project-integration",
+          "architecture/memory-map",
+          "reference/board-profiles",
+          "reference/timing-sweeps"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-09-02": {
+    "commits": [
+      "f87f01a4"
+    ],
+    "topics": {
+      "whats-new-2026-09-02-01": {
+        "links": [
+          "reference/timing-sweeps"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-08-31": {
+    "commits": [
+      "55f3bb61"
+    ],
+    "topics": {
+      "whats-new-2026-08-31-01": {
+        "links": [
+          "reference/timing-sweeps"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-08-30": {
+    "commits": [
+      "bb47a4e5"
+    ],
+    "topics": {
+      "whats-new-2026-08-30-01": {
+        "links": [
+          "about/index"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-08-30-02": {
+        "links": [
+          "architecture/hazard3/memory-and-bus",
+          "architecture/hazard3/project-integration",
+          "reference/board-profiles"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-08-28": {
+    "commits": [
+      "0e6cf996"
+    ],
+    "topics": {
+      "whats-new-2026-08-28-01": {
+        "links": [
+          "getting-started/build",
+          "getting-started/quick-start",
+          "reference/board-profiles",
+          "reference/scripts",
+          "user-guide/web-flasher"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-08-28-02": {
+        "links": [],
+        "entries": 1
+      }
+    }
+  },
+  "2026-08-26": {
+    "commits": [
+      "fef116ed, e96e0a11"
+    ],
+    "topics": {
+      "whats-new-2026-08-26-01": {
+        "links": [
+          "reference/scripts",
+          "reference/board-profiles",
+          "getting-started/build",
+          "user-guide/web-flasher"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-08-26-02": {
+        "links": [
+          "faq"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-08-22": {
+    "commits": [
+      "2e88d9fc"
+    ],
+    "topics": {
+      "whats-new-2026-08-22-01": {
+        "links": [
+          "user-guide/web-flasher",
+          "user-guide/web-serial",
+          "troubleshooting",
+          "user-guide/jtag-debugging"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-08-21": {
+    "commits": [
+      "8327d060"
+    ],
+    "topics": {
+      "whats-new-2026-08-21-01": {
+        "links": [
+          "user-guide/web-flasher",
+          "faq"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-08-20": {
+    "commits": [
+      "04a2f615"
+    ],
+    "topics": {
+      "whats-new-2026-08-20-01": {
+        "links": [
+          "user-guide/web-serial"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-08-20-02": {
+        "links": [
+          "architecture/video",
+          "user-guide/monitor",
+          "user-guide/doom",
+          "user-guide/i2cdriver",
+          "reference/commands"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-08-19": {
+    "commits": [
+      "8a18749e"
+    ],
+    "topics": {
+      "whats-new-2026-08-19-01": {
+        "links": [
+          "architecture/hazard3/index",
+          "architecture/hazard3/overview",
+          "architecture/hazard3/isa-and-configuration",
+          "architecture/hazard3/pipeline",
+          "architecture/hazard3/memory-and-bus",
+          "architecture/hazard3/traps-and-interrupts",
+          "architecture/hazard3/debug",
+          "architecture/hazard3/project-integration",
+          "architecture/hazard3/source-tour"
+        ],
+        "entries": 1
+      }
+    }
+  },
+  "2026-08-17": {
+    "commits": [
+      "776cac75, 8f265a41"
+    ],
+    "topics": {
+      "whats-new-2026-08-17-01": {
+        "links": [
+          "user-guide/i2cdriver"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-08-17-02": {
+        "links": [
+          "user-guide/sao",
+          "user-guide/monitor",
+          "architecture/video",
+          "reference/commands"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-08-17-03": {
+        "links": [
+          "index",
+          "getting-started/index",
+          "getting-started/prerequisites",
+          "getting-started/quick-start",
+          "getting-started/build",
+          "getting-started/programming"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-08-17-04": {
+        "links": [
+          "architecture/index",
+          "architecture/system",
+          "architecture/memory-map",
+          "architecture/repositories",
+          "architecture/video"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-08-17-05": {
+        "links": [
+          "user-guide/index",
+          "user-guide/doom",
+          "user-guide/monitor",
+          "user-guide/jtag-debugging",
+          "user-guide/sao",
+          "user-guide/sd-card"
+        ],
+        "entries": 1
+      },
+      "whats-new-2026-08-17-06": {
+        "links": [
+          "reference/index",
+          "reference/board-profiles",
+          "reference/commands",
+          "reference/scripts",
+          "troubleshooting",
+          "contributing"
+        ],
+        "entries": 1
+      }
+    }
+  }
+}

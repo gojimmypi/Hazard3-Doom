@@ -112,7 +112,7 @@ Explore further
 * :doc:`getting-started/tiny-tapeout-ulx3s` - build Tiny Tapeout projects for ULX3S ECP5.
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 3
    :caption: Project Overview
 
    whats-new

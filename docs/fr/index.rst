@@ -112,7 +112,7 @@ Pour aller plus loin
 * :doc:`getting-started/tiny-tapeout-ulx3s` - construire des projets Tiny Tapeout pour le FPGA ECP5 ULX3S.
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 3
    :caption: Vue d'ensemble du projet
 
    Nouveautés <whats-new>
