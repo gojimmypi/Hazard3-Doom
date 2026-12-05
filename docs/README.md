@@ -37,6 +37,8 @@ WSL/Ubuntu Bash:
 ./scripts/preview-docs.sh --language fr
 ./scripts/preview-docs.sh --language all --port 0
 ./scripts/preview-docs.sh --build-only
+./scripts/preview-docs.sh --serve-only
+./scripts/preview-docs.sh --serve-only --full-output --language all
 ```
 
 The preview runs all source regression tests and generated HTML checks, but
@@ -46,9 +48,23 @@ It shares the existing documentation virtual environment and writes to
 It serves HTTP on loopback port 8765 by default and attempts to open the
 Windows default browser under WSL (or the desktop browser on native Linux).
 Use `--port 0` for an available port, `--no-open` to open the printed URL
-manually, or `--build-only` to skip serving. Local HTTP responses disable
-caching for visual checks. Stop with Ctrl+C, edit the source, and run the
-script again. No Playwright installation is required. The equivalent
+manually, or `--build-only` to skip serving. Use `--serve-only` to view existing
+HTML immediately without tests, dependency installation or builds. This uses
+the preview output if present, otherwise the full test output. Add
+`--full-output` to explicitly serve the full test output. A missing requested
+language is reported rather than silently rebuilt. The server does not combine
+outputs from different build trees. To preview all three current translations,
+build once with `--language all`, then use `--serve-only --language all`.
+The root URL redirects to the requested language. Local preview language links
+appear in the sidebar on every themed page; languages not built in the selected
+output tree are marked unavailable, and links open the corresponding page when
+it exists. This local-only navigation is not included in published HTML, where
+Read the Docs provides its own language/version selector.
+
+Local HTTP responses disable caching for visual checks. Stop with Ctrl+C,
+edit the source, and rerun the build when source changes need to be rendered.
+Serve-only mode does not rebuild or automatically reflect source edits.
+No Playwright installation is required. The equivalent
 build-only command is `./scripts/test-readthedocs.sh --quick --language en`.
 Use the full test script before committing; quick mode does not exercise
 serial reading/writing.
@@ -150,6 +166,13 @@ has a stable `whats-new-YYYY-MM-DD` anchor and each major topic has a stable
 `whats-new-YYYY-MM-DD-NN` anchor. Do not renumber existing topics. Preserve
 historical source commit comments and documentation links. The Project
 Overview toctree uses depth 3 to display the topics beneath their dates.
+On every documentation page the What's New navigation branch has expanded
+date groups by default when the branch is opened. The sidebar provides
+Expand all and Collapse all controls and independent date toggles. Selecting
+or scrolling to a different topic within What's New does not collapse the
+other dates. Closing the entire branch hides its controls and topics; other
+navigation branches retain the stock behavior. Without JavaScript the standard
+Sphinx hierarchy remains available.
 
 When adding entries, update the history baseline after updating all three
 languages. From the repository root in WSL/Ubuntu Bash:

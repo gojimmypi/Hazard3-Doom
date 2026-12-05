@@ -786,6 +786,11 @@ run_integration_tests()
             HAZARD3_DOOM_BUILD_DIR="${TEST_DIR}/ulx3s-85f/doom-image" \
             "${SCRIPT_DIR}/build-ulx3s-85f-doom.sh"
     if (( LAST_COMMAND_STATUS == 0 )); then
+        run_logged 'ulx3s-85f: ELF load segment permissions' \
+            'ulx3s-85f-elf-segments' \
+            python3 "${SCRIPT_DIR}/check-elf-segments.py" \
+                "${TEST_DIR}/ulx3s-85f/monitor/hazard3-boot-monitor.elf" \
+                "${TEST_DIR}/ulx3s-85f/doom-image/hazard3-doom.elf"
         run_logged 'sweep-ecp5.sh: ULX3S 85F routed sample' \
             'sweep-ulx3s-85f' \
             env SWEEP_JOBS="${jobs}" SWEEP_SKIP_SYNTH=1 \
@@ -809,6 +814,11 @@ run_integration_tests()
             HAZARD3_DOOM_BUILD_DIR="${TEST_DIR}/ulx3s-12f/doom-image" \
             "${SCRIPT_DIR}/build-ulx3s-12f-doom.sh"
     if (( LAST_COMMAND_STATUS == 0 )); then
+        run_logged 'ulx3s-12f: ELF load segment permissions' \
+            'ulx3s-12f-elf-segments' \
+            python3 "${SCRIPT_DIR}/check-elf-segments.py" \
+                "${TEST_DIR}/ulx3s-12f/monitor/hazard3-boot-monitor.elf" \
+                "${TEST_DIR}/ulx3s-12f/doom-image/hazard3-doom.elf"
         run_logged 'sweep-ecp5.sh: ULX3S 12F routed sample' \
             'sweep-ulx3s-12f' \
             env SWEEP_JOBS="${jobs}" SWEEP_SKIP_SYNTH=1 \
@@ -830,6 +840,11 @@ run_integration_tests()
             HAZARD3_DOOM_BUILD_DIR="${TEST_DIR}/ulx4m-ld/doom-image" \
             "${SCRIPT_DIR}/build-ulx4m-ld-doom.sh"
     if (( LAST_COMMAND_STATUS == 0 )); then
+        run_logged 'ulx4m-ld: ELF load segment permissions' \
+            'ulx4m-ld-elf-segments' \
+            python3 "${SCRIPT_DIR}/check-elf-segments.py" \
+                "${TEST_DIR}/ulx4m-ld/monitor/hazard3-boot-monitor.elf" \
+                "${TEST_DIR}/ulx4m-ld/doom-image/hazard3-doom.elf"
         run_logged 'sweep-ecp5.sh: ULX4M-LD routed sample' \
             'sweep-ulx4m-ld-85f' \
             env \
