@@ -1716,6 +1716,10 @@ Terms
    GTKWave
       A waveform viewer used to inspect simulation traces such as VCD files.
 
+   Guest
+      The simulated target system and its software, as distinct from the
+      host computer running Renode.
+
    GUI
       Graphical User Interface. A visual interface using windows, menus, and
       controls rather than text commands alone.
@@ -2034,6 +2038,11 @@ Terms
       An interface used to fetch instructions. A processor may expose
       independent instruction and data interfaces or combine their transactions
       into a shared bus.
+
+   Instruction cycle
+      The conceptual sequence of fetching an instruction, decoding its meaning
+      and executing it. Pipelined CPUs may overlap these operations; one
+      Renode step is not one hardware clock cycle.
 
    Instruction fetch
       Reading instruction bytes from executable memory for CPU processing.
@@ -2513,6 +2522,11 @@ Terms
       Megahertz, one million cycles per second. Used to describe clock
       frequencies, not directly the number of completed instructions per
       second.
+
+   Mi-V
+      Microchip RISC-V processor and ecosystem family. Renode supplies a Mi-V
+      reference platform used here to isolate basic instruction execution
+      before loading the Hazard3-Doom model.
 
    MiB
       See :term:`KiB / MiB / GiB`.
@@ -3056,6 +3070,10 @@ Terms
    PSA Crypto
       Platform Security Architecture cryptography API, intended to provide a
       standardized interface to cryptographic operations and key management.
+
+   PT_LOAD
+      ELF program-header type for a :term:`Loadable segment`. The loader uses
+      its file and memory sizes, addresses and permissions to map the image.
 
    Public key
       A cryptographic key that can be distributed and used to verify
@@ -3777,6 +3795,11 @@ Terms
       implementation on an FPGA. Yosys performs this step in the open-source
       ECP5 toolchain.
 
+   sysbus
+      Name of the system-bus object in the Renode Monitor. It routes accesses
+      to mapped memory and peripheral models; for example, ``sysbus.cpu``
+      identifies the CPU registered on that bus.
+
    Syscall
       System call. A software request for a service from an operating system or
       runtime environment. Bare-metal C libraries may require minimal service
@@ -4393,10 +4416,22 @@ Terms
       interface, including WinUSB. Select the exact intended interface;
       changing the wrong driver can disrupt other operations.
 
+   Zba
+      RISC-V address-generation extension, including shifted-add instructions
+      such as SH2ADD. See :term:`Zba / Zbb / Zbs`.
+
    Zba / Zbb / Zbs
       RISC-V bit-manipulation extension subsets for address generation, basic
       bit manipulation, and single-bit operations respectively. Confirm actual
       enabled extensions in the core configuration.
+
+   Zbb
+      RISC-V basic bit-manipulation extension, including population count
+      (CPOP). See :term:`Zba / Zbb / Zbs`.
+
+   Zbs
+      RISC-V single-bit extension, including setting an individual bit (BSET).
+      See :term:`Zba / Zbb / Zbs`.
 
    Zero extension
       Expanding an unsigned binary value by filling new high-order bits with

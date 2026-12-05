@@ -1803,6 +1803,10 @@ Termes
    GTKWave
       Définition en anglais : A waveform viewer used to inspect simulation traces such as VCD files.
 
+   Guest
+      Système cible simulé et son logiciel, distincts de l'ordinateur hôte
+      qui exécute Renode.
+
    GUI
       Définition en anglais : Graphical User Interface. A visual interface using windows, menus, and
       controls rather than text commands alone.
@@ -2133,6 +2137,11 @@ Termes
       Définition en anglais : An interface used to fetch instructions. A processor may expose
       independent instruction and data interfaces or combine their transactions
       into a shared bus.
+
+   Instruction cycle
+      Séquence conceptuelle de lecture, décodage et exécution d'une instruction.
+      Un pipeline peut superposer ces opérations ; un pas Renode n'est pas
+      un cycle d'horloge matériel.
 
    Instruction fetch
       Définition en anglais : Reading instruction bytes from executable memory for CPU processing.
@@ -2628,6 +2637,11 @@ Termes
       Définition en anglais : Megahertz, one million cycles per second. Used to describe clock
       frequencies, not directly the number of completed instructions per
       second.
+
+   Mi-V
+      Famille de processeurs et écosystème RISC-V de Microchip. La plateforme
+      Mi-V intégrée à Renode sert ici à isoler les instructions de base
+      avant de charger le modèle Hazard3-Doom.
 
    MiB
       Définition en anglais : See :term:`KiB / MiB / GiB`.
@@ -3200,6 +3214,10 @@ Termes
    PSA Crypto
       Définition en anglais : Platform Security Architecture cryptography API, intended to provide a
       standardized interface to cryptographic operations and key management.
+
+   PT_LOAD
+      Type d'en-tête de programme ELF pour un :term:`segment chargeable <Loadable segment>`.
+      Le chargeur utilise les tailles, adresses et permissions du segment.
 
    Public key
       Clé partageable utilisée notamment pour vérifier les signatures. L'empreinte intégrée à une image wolfBoot n'est pas la clé elle-même ni une preuve de confiance.
@@ -3954,6 +3972,11 @@ Termes
       implementation on an FPGA. Yosys performs this step in the open-source
       ECP5 toolchain.
 
+   sysbus
+      Nom de l'objet bus système dans le moniteur Renode. Il dirige les accès
+      vers la mémoire et les périphériques modélisés ; ``sysbus.cpu``
+      identifie le CPU enregistré sur ce bus.
+
    Syscall
       Définition en anglais : System call. A software request for a service from an operating system or
       runtime environment. Bare-metal C libraries may require minimal service
@@ -4598,10 +4621,22 @@ Termes
       interface, including WinUSB. Select the exact intended interface;
       changing the wrong driver can disrupt other operations.
 
+   Zba
+      Extension RISC-V de génération d'adresses, dont les additions avec
+      décalage comme SH2ADD. Voir :term:`Zba / Zbb / Zbs`.
+
    Zba / Zbb / Zbs
       Définition en anglais : RISC-V bit-manipulation extension subsets for address generation, basic
       bit manipulation, and single-bit operations respectively. Confirm actual
       enabled extensions in the core configuration.
+
+   Zbb
+      Extension RISC-V de manipulation de bits de base, dont le comptage
+      des bits à un (CPOP). Voir :term:`Zba / Zbb / Zbs`.
+
+   Zbs
+      Extension RISC-V d'opérations sur un bit, dont la mise à un (BSET).
+      Voir :term:`Zba / Zbb / Zbs`.
 
    Zero extension
       Définition en anglais : Expanding an unsigned binary value by filling new high-order bits with

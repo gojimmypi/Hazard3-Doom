@@ -58,7 +58,7 @@ The preparation environment does not contain Renode, .NET, the GCC cross
 compiler or ShellCheck. Attempts to obtain the missing tooling encountered
 network/DNS restrictions. ShellCheck is run by the new CI workflow. The
 expanded four-case Robot suite and GCC deterministic build were subsequently
-validated in WSL (see below). Hosted CI execution remains pending.
+validated in WSL (see below), followed by hosted CI.
 The workflow pins the Renode release and verifies its official SHA-256;
 Ubuntu distribution compiler and runtime updates are not fully pinned.
 
@@ -86,4 +86,28 @@ check used the CLI, which returns status 251 for version/help output. The
 check now imports Robot Framework and prints its version instead. This does
 not suppress import errors or change the simulator test failure policy.
 A complete WSL rerun after this correction and the first hosted CI run
-remain pending.
+subsequently passed (see below).
+
+## Local and hosted validation - 2026-12-04
+
+- Corrected WSL wrapper: exit 0, 10 Python tests and 4 Robot cases passed;
+  the later published walkthrough retest also exited 0 (Robot suite 10.67 s).
+- Hosted [Renode CI run 47424362161](https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47424362161),
+  commit `a6769cff9ac2954a813ba2e406090038a5e6fad4`: both jobs passed.
+  ShellCheck, Git modes, ignore rules, 10 Python tests, all four Robot cases,
+  cryptography, reproducibility and report checks passed. The Renode release
+  checksum was verified and all six expected diagnostic files were uploaded.
+- Hosted Ubuntu 24.04 x64: GCC 13.2.0, binutils 2.42, Python 3.10.22,
+  Renode 1.17.1, Robot Framework 6.1 and .NET runtime 10.0.15. No .NET SDK
+  was installed; the custom C# GPIO model worked with the runtime alone.
+- Both hosted raw binary hashes exactly matched the historical GCC 12.2
+  values above. Complete ELF files reproduced within each environment,
+  but differed between environments. These are historical observations,
+  not required fixed hashes or a general cross-compiler guarantee.
+- Local documentation: 8/8 tests and all six serial/parallel EN/FR/HR
+  Sphinx builds passed with Sphinx 8.1.3 / Python 3.10.12 in compatibility
+  mode. Published English walkthrough was checked against the local log.
+
+Fresh Ubuntu 22.04 runtime-only installation, native Windows Renode,
+GDB remote debugging and actual wolfBoot authentication were not validated
+by these runs. Preserve these records when adding debugger coverage.

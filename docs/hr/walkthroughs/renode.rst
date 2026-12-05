@@ -16,16 +16,36 @@ usklađenost s ISA-om. Vježba koristi generički RiscV32, a ne Hazard3 RTL.
 Preduvjeti i instalacija
 ------------------------
 
-Koristite lokalnu kopiju repozitorija Hazard3-Doom s direktorijem ``renode/``
-i samostalni RISC-V GCC iz :doc:`../getting-started/prerequisites`. Lokalna
-referentna konfiguracija je WSL Ubuntu 22.04.5 x64, GCC 12.2, Renode 1.17.1
-i Python 3.10. U Windowsu za izgradnju i automatizirane testove koristite WSL
-Bash; u izvornom Ubuntuu iste naredbe uz stvarnu putanju repozitorija.
-Prilagodite putanje u cijeloj vježbi. USB uređaj ni grafičko sučelje nisu potrebni.
+Koristite lokalnu kopiju repozitorija Hazard3-Doom s direktorijem ``renode/``.
+Potrebni su samo Renode, .NET, Python, OpenSSL i kompatibilni samostalni
+RISC-V alatni lanac. Yosys, nextpnr, Project Trellis, OpenOCD, Doom WAD i FPGA
+nisu potrebni. U Windowsu za izgradnju i testove koristite WSL Bash; u izvornom
+Ubuntuu iste naredbe uz stvarnu putanju repozitorija. Prilagodite putanje u
+cijeloj vježbi. USB uređaj ni grafičko sučelje nisu potrebni.
 
-Renode je napisan u :term:`C#` i koristi :term:`.NET` izvršno okruženje na računalu domaćinu.
-:term:`SDK` u nastavku uključuje razvojne alate; ni .NET ni Python nisu dio gostujućeg
-RISC-V firmvera. Debian paket zahtijeva kompatibilno .NET okruženje; prijenosna
+Koristite GCC 12 ili noviji s odgovarajućim binutils alatima koji podržavaju
+RV32IMC, Zicsr, Zifencei, :term:`Zba`, :term:`Zbb` i :term:`Zbs`. GCC 12.2 s binutils 2.40 provjeren je
+lokalno; GCC 13.2 s binutils 2.42 na Ubuntu 24.04 prošao je CI. Standardni
+Ubuntu 22.04 paket ``gcc-riscv64-unknown-elf`` (10.2) prestar je za sadašnje
+ISA opcije. Na Ubuntu 22.04 koristite kompatibilni Linux x64 samostalni
+alatni lanac, primjerice odgovarajuće izdanje `xPack RISC-V GCC <https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases>`_, umjesto standardnog
+prevoditelja. Pogledajte :doc:`../getting-started/prerequisites` za opće upute.
+Na Ubuntu 24.04 paketi distribucije mogu se instalirati na sljedeći način.
+
+**WSL Ubuntu 24.04 / izvorni Ubuntu 24.04 Bash:**
+
+.. code-block:: bash
+
+   sudo apt update
+   sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
+
+Renode (službena stranica `renode.io <https://renode.io/>`_) napisan je u
+:term:`C#` i koristi :term:`.NET` izvršno okruženje na :term:`domaćinu <Host>`.
+Ni .NET ni Python nisu dio :term:`gostujućeg <Guest>` RISC-V firmvera.
+:term:`SDK` nije obvezan za ovu vježbu: Linux CI je prošao, uključujući
+vlastitu C# periferiju, samo s .NET 10 izvršnim okruženjem. Postojeći
+.NET 10 SDK također odgovara; nemojte ga deinstalirati zbog ove vježbe.
+Debian paket zahtijeva kompatibilno .NET okruženje; prijenosna
 izdanja Renodea uključuju ga. Druga izdanja Ubuntua mogu zahtijevati drukčije
 korake instalacije. Pogledajte
 `instalaciju Renodea <https://renode.readthedocs.io/en/latest/introduction/installing.html>`_
@@ -41,7 +61,7 @@ neka naredba ne uspije. Sažetak vrijedi za točno taj paket izdanja.
    sudo apt install software-properties-common python3-venv python3-pip wget openssl
    sudo add-apt-repository ppa:dotnet/backports
    sudo apt update
-   sudo apt install dotnet-sdk-10.0
+   sudo apt install dotnet-runtime-10.0
 
    cd /tmp
    wget https://github.com/renode/renode/releases/download/v1.17.1/renode_1.17.1_amd64.deb
@@ -74,19 +94,29 @@ instalirati nepovezane pakete zbog interne funkcije ``check`` u skripti.
 
 **WSL / Ubuntu Bash:**
 
+Skripta automatski pronalazi prevoditelj. Po potrebi postavite ``RISCV_CC``
+na punu putanju instaliranog Linux GCC-a (ne Windows EXE). Primjerice,
+provjereni WSL prevoditelj nalazi se na
+``/opt/riscv/bin/riscv32-unknown-elf-gcc``. Prije izgradnje provjerite odabrani
+alatni lanac; GCC-ov ``-print-prog-name`` odabire odgovarajuće binutils alate.
+
 .. code-block:: bash
 
    cd /mnt/c/workspace/Hazard3-Doom/renode
+   cc=$(bash tools/build-probes.sh --print-compiler)
+   "$cc" --version
    bash tools/build-probes.sh
-   /opt/riscv/bin/riscv32-unknown-elf-objdump -d build/cpu-probe.elf
-   /opt/riscv/bin/riscv32-unknown-elf-readelf -h -l -A build/cpu-probe.elf
+   objdump=$("$cc" -print-prog-name=objdump)
+   readelf=$("$cc" -print-prog-name=readelf)
+   "$objdump" -d build/cpu-probe.elf
+   "$readelf" -h -l -A build/cpu-probe.elf
 
 Skripta pronalazi GCC (ili prihvaća ``RISCV_CC``), asemblira svaku ``.S``
 datoteku u imenovanu ``.o`` objektnu datoteku te povezuje pomoću
 ``examples/probe.ld``. Skripta povezivača postavlja ulaznu adresu na
 ``0x20400000``. ELF čuva simbole i podatke za otklanjanje pogrešaka; validator
 provjerava arhitekturu, ulaznu adresu, ABI zastavice, granice, poravnanje i
-nepreklapanje učitljivih segmenata. Objdump prikazuje instrukcije, a readelf
+nepreklapanje segmenata :term:`PT_LOAD`. Objdump prikazuje instrukcije, a readelf
 zaglavlja i segmente. Prilagodite putanje binutils alata ako su drugdje.
 
 :term:`Renode Monitor` je konzola na domaćinu, a ne rezidentni Hazard3
@@ -103,7 +133,7 @@ datoteka :term:`.repl` deklarira simulirani stroj i njegove veze.
    renode --console --disable-xwt
 
 **Renode Monitor (ne Bash):** unesite sljedeće naredbe. Referentna platforma
-Mi-V ugrađeni je primjer, a ne platforma Hazard3-Doom.
+:term:`Mi-V` ugrađeni je primjer, a ne platforma Hazard3-Doom.
 
 .. code-block:: text
 
@@ -127,8 +157,8 @@ Prva riječ kodira ``addi x5,x0,42`` (T0 = 42, PC = ``0x80000004``).
 Druga kodira ``addi x6,x5,1`` (T1 = 43, PC = ``0x80000008``).
 Treća je ``jal x0,0``: izvršavanje ostaje na ``0x80000008`` i nakon tri
 dodatna koraka. Vrijednosti se mogu ispisati heksadekadski (0x2a i 0x2b).
-Tako promatramo dohvat, dekodiranje i izvršavanje instrukcija. Monitor upisuje
-instrukcije izravno u gostujući RAM, bez prevoditelja ili ELF učitavača.
+Tako promatramo :term:`dohvat, dekodiranje i izvršavanje instrukcija <Instruction cycle>`. Monitor upisuje
+instrukcije putem :term:`sysbus` izravno u gostujući RAM, bez prevoditelja ili ELF učitavača.
 
 3. Izvršavanje CPU probe Hazard3-Doom
 -------------------------------------
@@ -323,7 +353,7 @@ da ih Git zanemaruje (**WSL / Ubuntu Bash**):
    git status --short -- .
 
 Radni tijek ``.github/workflows/renode.yml`` pokreće se pri izmjenama
-``renode/`` ili radnog tijeka, zahtjevima za povlačenje i ručno. Zasebni posao
+``renode/`` ili radnog tijeka, :term:`zahtjevima za povlačenje <Pull request (PR)>` i ručno. Zasebni posao
 provjere izvora obuhvaća sintaksu, savjetodavni ShellCheck, Git izvršne
 dozvole, pravila zanemarivanja i Python testove. Simulacijski posao koristi
 Ubuntu 24.04 x64, fiksni Renode 1.17.1 uz SHA-256 provjeru, RISC-V GCC/binutils
@@ -336,7 +366,14 @@ regression.log i ELF probe ako su dostupni, čak i pri neuspjehu; čuva se
 Lokalna WSL provjera 4. prosinca 2026. prošla je deset Python jediničnih
 testova, četiri Robot testa, dvije ELF i dvije binarne usporedbe,
 kriptografske provjere i izvještaje, uz izlazni status 0. Pogledajte
-``renode/VALIDATION.md``; rezultate udaljenog CI-ja provjerite zasebno.
+``renode/VALIDATION.md``. Istog dana oba udaljena Renode posla prošla su
+(`CI 47424362161 <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47424362161>`_), uključujući ShellCheck, deset Python testova i četiri Robot testa.
+Sirove CPU i GPIO binarne datoteke bile su identične bajt po bajt lokalnim
+GCC 12.2 datotekama; potpuni ELF-ovi reproducirani su unutar svakog okruženja,
+ne između alatnih lanaca. To je povijesni rezultat, a ne zahtjev za fiksnim
+sažetkom ili jamstvo budućih izgradnji. Nova instalacija samo izvršnog
+okruženja na Ubuntu 22.04 i izvorno Windows izvršavanje nisu ispitani u
+ponovljenoj lokalnoj vježbi.
 
 Neobavezni izvorni Windows Monitor
 ----------------------------------

@@ -45,7 +45,10 @@ accesses are outside this first model's scope.
   release in <https://renode.readthedocs.io/en/latest/introduction/testing.html>.
   Use the requirements supplied with that release, not an arbitrary latest
   Robot Framework installation.
-* Use the existing WSL RISC-V bare-metal GCC toolchain and Python 3. The
+* Use a compatible Linux bare-metal RISC-V GCC 12 or newer with matching
+  binutils supporting RV32IMC, Zicsr, Zifencei, Zba, Zbb and Zbs, and Python 3.
+  Ubuntu 22.04 stock GCC 10.2 is too old; use a compatible Linux x64 toolchain
+  such as xPack. Ubuntu 24.04 GCC 13.2 passed CI. The
   scripts look first for `/opt/riscv/bin/riscv32-unknown-elf-gcc`, then common
   RISC-V GCC names on PATH. An explicit `RISCV_CC` overrides discovery.
 
@@ -56,17 +59,20 @@ version is claimed.
 
 ### WSL Ubuntu 22.04 Bash: Debian package and Python environment
 
-The Debian package requires the .NET 10 runtime. The SDK is useful for C#
-development but is not required by the package. Portable releases bundle
-.NET. The following installs the SDK and Debian package on Ubuntu 22.04;
-for other Ubuntu releases consult the official .NET installation instructions.
+The Debian package requires the .NET 10 runtime. Hosted CI passed including
+the custom C# model with no SDK installed. An existing .NET 10 SDK is also
+suitable; it is optional for additional .NET development. Portable releases
+bundle .NET. The following installs the runtime and Debian package on Ubuntu
+22.04; for other Ubuntu releases consult the official .NET installation
+instructions. A fresh runtime-only Ubuntu 22.04 installation has not yet been
+validated by the local walkthrough retest.
 
 ```bash
 sudo apt update
-sudo apt install software-properties-common python3-venv python3-pip
+sudo apt install software-properties-common python3-venv python3-pip wget openssl
 sudo add-apt-repository ppa:dotnet/backports
 sudo apt update
-sudo apt install dotnet-sdk-10.0
+sudo apt install dotnet-runtime-10.0
 
 cd /tmp
 wget https://github.com/renode/renode/releases/download/v1.17.1/renode_1.17.1_amd64.deb
@@ -78,6 +84,7 @@ python3 -m venv ~/.venvs/renode-1.17.1
 source ~/.venvs/renode-1.17.1/bin/activate
 python -m pip install -r /opt/renode/tests/requirements.txt
 python -m pip check
+python -c 'import robot; print("Robot Framework", robot.__version__)'
 dotnet --info
 renode --version
 ```
@@ -343,12 +350,21 @@ Reports, regression output and standalone probe ELF files are retained as
 artifacts when available, including on failure. No FPGA toolchain, submodule
 checkout, physical board, private signing key or display is required.
 
-## 6. GDB (optional)
+## 6. GDB (optional; not yet validated)
 
-Load the CPU probe in a fresh paused machine. In the Renode Monitor:
+Build the probes first. Start a fresh Renode console without starting guest
+execution (WSL Ubuntu Bash):
+
+```bash
+cd /mnt/c/workspace/Hazard3-Doom/renode
+renode --console --disable-xwt
+```
+
+In the Renode Monitor:
 
 ```text
-machine StartGdbServer 3333
+include @/mnt/c/workspace/Hazard3-Doom/renode/scripts/cpu-probe.resc
+machine StartGdbServer 3334
 ```
 
 In another Windows CMD, using the existing xPack GDB:
@@ -361,22 +377,31 @@ riscv-none-elf-gdb build\cpu-probe.elf
 In GDB:
 
 ```gdb
-target remote localhost:3333
+target remote 127.0.0.1:3334
 info registers
 x/5wx 0x0001ffc0
+break *done
+monitor start
 stepi
+continue
+x/5wx 0x0001ffc0
 ```
 
-No OpenOCD or JTAG is needed for this virtual machine. Keep the debugger
-local and avoid exposing the GDB port to untrusted networks. To avoid port
-conflicts, do not run OpenOCD on the same port at the same time.
+No OpenOCD or JTAG is needed for this virtual machine. Renode requires
+starting emulation after attachment; `monitor start` forwards that command.
+The example uses port 3334 rather than the usual physical OpenOCD port 3333.
+Check the listener and keep it on a trusted, isolated host; a loopback client
+address does not prove that the server binds only to loopback. Windows-to-WSL
+localhost forwarding is configuration-dependent. The proposed GDB sequence
+is not yet a validated exercise; see `GDB-HANDOFF.md` for acceptance criteria.
 
 ## 7. Scope and next steps
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [VALIDATION.md](VALIDATION.md)
 for actual validation records. The minimal CPU and GPIO model passed manual
-and automated local checks. Compare with physical hardware before claiming
-Hazard3-specific behavior; the expanded suite and CI require their first run.
+and automated local checks, and the expanded suite passed hosted CI. Compare
+with physical hardware before claiming Hazard3-specific behavior. GDB is the
+next milestone.
 
 ## References
 

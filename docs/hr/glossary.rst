@@ -1799,6 +1799,10 @@ Pojmovi
    GTKWave
       Definicija na engleskom: A waveform viewer used to inspect simulation traces such as VCD files.
 
+   Guest
+      Simulirani ciljni sustav i njegov softver, za razliku od računala
+      domaćina koje izvršava Renode.
+
    GUI
       Definicija na engleskom: Graphical User Interface. A visual interface using windows, menus, and
       controls rather than text commands alone.
@@ -2129,6 +2133,11 @@ Pojmovi
       Definicija na engleskom: An interface used to fetch instructions. A processor may expose
       independent instruction and data interfaces or combine their transactions
       into a shared bus.
+
+   Instruction cycle
+      Konceptualni slijed dohvata, dekodiranja i izvršavanja instrukcije.
+      Protočni procesor može preklapati te operacije; korak Renodea nije
+      jedan hardverski takt.
 
    Instruction fetch
       Definicija na engleskom: Reading instruction bytes from executable memory for CPU processing.
@@ -2624,6 +2633,11 @@ Pojmovi
       Definicija na engleskom: Megahertz, one million cycles per second. Used to describe clock
       frequencies, not directly the number of completed instructions per
       second.
+
+   Mi-V
+      Microchipova obitelj RISC-V procesora i ekosustav. Ugrađena referentna
+      platforma Mi-V u Renodeu služi za izoliranu provjeru osnovnih
+      instrukcija prije učitavanja modela Hazard3-Doom.
 
    MiB
       Definicija na engleskom: See :term:`KiB / MiB / GiB`.
@@ -3195,6 +3209,10 @@ Pojmovi
    PSA Crypto
       Definicija na engleskom: Platform Security Architecture cryptography API, intended to provide a
       standardized interface to cryptographic operations and key management.
+
+   PT_LOAD
+      Vrsta ELF programskog zaglavlja za :term:`učitavajući segment <Loadable segment>`.
+      Učitavač koristi veličine, adrese i dozvole segmenta.
 
    Public key
       Ključ koji se može dijeliti i koristi se, između ostalog, za provjeru potpisa. Otisak ključa unutar wolfBoot slike nije sam ključ niti dokaz povjerenja.
@@ -3947,6 +3965,11 @@ Pojmovi
       implementation on an FPGA. Yosys performs this step in the open-source
       ECP5 toolchain.
 
+   sysbus
+      Naziv objekta sistemske sabirnice u monitoru Renode. Usmjerava pristupe
+      modeliranoj memoriji i periferiji; ``sysbus.cpu`` označava procesor
+      registriran na toj sabirnici.
+
    Syscall
       Definicija na engleskom: System call. A software request for a service from an operating system or
       runtime environment. Bare-metal C libraries may require minimal service
@@ -4591,10 +4614,22 @@ Pojmovi
       interface, including WinUSB. Select the exact intended interface;
       changing the wrong driver can disrupt other operations.
 
+   Zba
+      RISC-V proširenje za izračun adresa, uključujući zbrajanje s pomakom
+      kao SH2ADD. Vidi :term:`Zba / Zbb / Zbs`.
+
    Zba / Zbb / Zbs
       Definicija na engleskom: RISC-V bit-manipulation extension subsets for address generation, basic
       bit manipulation, and single-bit operations respectively. Confirm actual
       enabled extensions in the core configuration.
+
+   Zbb
+      RISC-V osnovno proširenje za rad s bitovima, uključujući brojanje
+      postavljenih bitova (CPOP). Vidi :term:`Zba / Zbb / Zbs`.
+
+   Zbs
+      RISC-V proširenje za pojedinačne bitove, uključujući postavljanje bita
+      (BSET). Vidi :term:`Zba / Zbb / Zbs`.
 
    Zero extension
       Definicija na engleskom: Expanding an unsigned binary value by filling new high-order bits with

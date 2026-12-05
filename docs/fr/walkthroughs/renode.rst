@@ -17,17 +17,38 @@ Cet exercice utilise le modèle générique RiscV32, pas le RTL de Hazard3.
 Prérequis et installation
 -------------------------
 
-Utilisez une copie du dépôt Hazard3-Doom contenant ``renode/`` et la chaîne
-RISC-V GCC bare-metal de :doc:`../getting-started/prerequisites`. La référence
-locale est WSL Ubuntu 22.04.5 x64, GCC 12.2, Renode 1.17.1 et Python 3.10.
-Sous Windows, utilisez WSL Bash pour compiler et automatiser les tests ; sous
+Utilisez une copie du dépôt Hazard3-Doom contenant ``renode/``. Seuls Renode,
+.NET, Python, OpenSSL et une chaîne RISC-V bare-metal compatible sont nécessaires.
+Yosys, nextpnr, Project Trellis, OpenOCD, un WAD Doom et une carte FPGA ne sont
+pas requis. Sous Windows, utilisez WSL Bash pour compiler et tester ; sous
 Ubuntu natif, utilisez les mêmes commandes avec le chemin réel du dépôt.
 Adaptez les chemins de cet exercice. Aucun périphérique USB ni bureau graphique
 n'est nécessaire.
 
-Renode est écrit en :term:`C#` et utilise le runtime :term:`.NET` sur l'hôte. Le :term:`SDK` ci-dessous
-fournit aussi des outils de développement ; ni .NET ni Python ne font partie
-du firmware RISC-V invité. Le paquet Debian exige un runtime .NET compatible ;
+Utilisez GCC 12 ou plus récent avec des binutils compatibles avec RV32IMC,
+Zicsr, Zifencei, :term:`Zba`, :term:`Zbb` et :term:`Zbs`. GCC 12.2 avec binutils 2.40 a été validé
+localement ; GCC 13.2 avec binutils 2.42 sous Ubuntu 24.04 a réussi en CI.
+Le paquet standard Ubuntu 22.04 ``gcc-riscv64-unknown-elf`` (10.2) est trop
+ancien pour les options ISA actuelles. Sous Ubuntu 22.04, utilisez une chaîne
+bare-metal Linux x64 compatible, par exemple une version appropriée de `xPack RISC-V GCC <https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases>`_,
+plutôt que le compilateur standard. Consultez :doc:`../getting-started/prerequisites`
+pour les indications générales. Sous Ubuntu 24.04, installez les paquets
+de la distribution comme suit.
+
+**WSL Ubuntu 24.04 / Ubuntu 24.04 natif, Bash :**
+
+.. code-block:: bash
+
+   sudo apt update
+   sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
+
+Renode (site officiel `renode.io <https://renode.io/>`_) est écrit en :term:`C#`
+et utilise le runtime :term:`.NET` sur l':term:`hôte <Host>`. Ni .NET ni Python
+ne font partie du firmware RISC-V :term:`invité <Guest>`. Le :term:`SDK` est
+facultatif pour le développement .NET : le CI Linux a réussi, y compris le
+périphérique C# personnalisé, avec le seul runtime .NET 10. Un SDK .NET 10
+déjà installé convient également ; ne le désinstallez pas pour cet exercice.
+Le paquet Debian exige un runtime .NET compatible ;
 les versions portables de Renode l'incluent. Les autres versions d'Ubuntu
 peuvent nécessiter des étapes différentes. Consultez
 `l'installation de Renode <https://renode.readthedocs.io/en/latest/introduction/installing.html>`_
@@ -43,7 +64,7 @@ d'échec d'une commande. L'empreinte correspond à ce paquet précis.
    sudo apt install software-properties-common python3-venv python3-pip wget openssl
    sudo add-apt-repository ppa:dotnet/backports
    sudo apt update
-   sudo apt install dotnet-sdk-10.0
+   sudo apt install dotnet-runtime-10.0
 
    cd /tmp
    wget https://github.com/renode/renode/releases/download/v1.17.1/renode_1.17.1_amd64.deb
@@ -77,19 +98,29 @@ contrôle. N'installez pas de paquet sans rapport pour la fonction interne
 
 **WSL / Ubuntu Bash :**
 
+Le script détecte automatiquement le compilateur. Si nécessaire, affectez à
+``RISCV_CC`` le chemin complet du GCC Linux installé (pas un EXE Windows).
+Par exemple, le compilateur WSL validé est situé dans
+``/opt/riscv/bin/riscv32-unknown-elf-gcc``. Vérifiez la chaîne sélectionnée avant
+la compilation ; ``-print-prog-name`` de GCC sélectionne les binutils associés.
+
 .. code-block:: bash
 
    cd /mnt/c/workspace/Hazard3-Doom/renode
+   cc=$(bash tools/build-probes.sh --print-compiler)
+   "$cc" --version
    bash tools/build-probes.sh
-   /opt/riscv/bin/riscv32-unknown-elf-objdump -d build/cpu-probe.elf
-   /opt/riscv/bin/riscv32-unknown-elf-readelf -h -l -A build/cpu-probe.elf
+   objdump=$("$cc" -print-prog-name=objdump)
+   readelf=$("$cc" -print-prog-name=readelf)
+   "$objdump" -d build/cpu-probe.elf
+   "$readelf" -h -l -A build/cpu-probe.elf
 
 Le script détecte GCC (ou accepte ``RISCV_CC``), assemble chaque source ``.S``
 en un objet ``.o`` nommé et effectue l'édition de liens avec
 ``examples/probe.ld``. Le script de liens place le point d'entrée à
 ``0x20400000``. Les ELF conservent les symboles et informations de débogage ;
 le validateur vérifie l'architecture, l'entrée, les indicateurs ABI, les
-limites, l'alignement et le non-chevauchement des segments chargeables.
+limites, l'alignement et le non-chevauchement des segments :term:`PT_LOAD`.
 Objdump affiche les instructions ; readelf affiche les en-têtes et segments.
 Adaptez les chemins de binutils si nécessaire.
 
@@ -108,7 +139,7 @@ machine simulée et ses connexions.
    renode --console --disable-xwt
 
 **Moniteur Renode (pas Bash) :** saisissez les commandes suivantes. La
-plateforme de référence Mi-V est un exemple intégré, pas une plateforme
+plateforme de référence :term:`Mi-V` est un exemple intégré, pas une plateforme
 Hazard3-Doom.
 
 .. code-block:: text
@@ -133,8 +164,8 @@ Le premier mot code ``addi x5,x0,42`` (T0 = 42, PC = ``0x80000004``).
 Le deuxième code ``addi x6,x5,1`` (T1 = 43, PC = ``0x80000008``).
 Le troisième est ``jal x0,0`` : l'exécution reste à ``0x80000008`` même après
 trois pas supplémentaires. Les valeurs peuvent être affichées en hexadécimal
-(0x2a et 0x2b). On observe ainsi le cycle lecture/décodage/exécution. Le
-Moniteur écrit les instructions directement en RAM invitée, sans compilateur
+(0x2a et 0x2b). On observe ainsi le :term:`cycle lecture/décodage/exécution <Instruction cycle>`. Le
+Moniteur écrit les instructions via :term:`sysbus` directement en RAM invitée, sans compilateur
 ni chargeur ELF.
 
 3. Exécuter la sonde CPU Hazard3-Doom
@@ -333,7 +364,7 @@ Vérifiez les exclusions Git (**WSL / Ubuntu Bash**) :
    git status --short -- .
 
 Le workflow ``.github/workflows/renode.yml`` se lance pour les modifications
-de ``renode/`` ou du workflow, les pull requests et le lancement manuel.
+de ``renode/`` ou du workflow, les :term:`pull requests <Pull request (PR)>` et le lancement manuel.
 Le job de contrôle des sources vérifie la syntaxe, les diagnostics ShellCheck
 (indicatifs), les modes exécutables Git, les exclusions et les tests Python.
 Le job de simulation utilise Ubuntu 24.04 x64, Renode 1.17.1 épinglé avec
@@ -347,7 +378,14 @@ une conservation de 14 jours. Un succès local ne prouve pas le succès CI.
 Le 4 décembre 2026, WSL a validé dix tests unitaires Python, quatre cas Robot,
 deux comparaisons ELF et deux binaires, la cryptographie et les rapports,
 avec code de sortie 0. Voir ``renode/VALIDATION.md`` pour les résultats ;
-les résultats hébergés doivent être vérifiés séparément.
+les deux jobs Renode hébergés ont réussi le même jour (`CI 47424362161 <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47424362161>`_),
+y compris ShellCheck, les dix tests Python et les quatre tests Robot. Les
+binaires bruts CPU et GPIO étaient identiques octet par octet à ceux de GCC
+12.2 local ; les ELF complets étaient reproductibles dans chaque environnement,
+pas entre chaînes. Ce constat historique n'impose pas d'empreinte fixe et
+ne garantit pas les futures compilations. La nouvelle installation Ubuntu
+22.04 avec le seul runtime et l'exécution Windows native n'ont pas été
+exercées lors du nouvel essai local.
 
 Moniteur Windows natif facultatif
 ---------------------------------

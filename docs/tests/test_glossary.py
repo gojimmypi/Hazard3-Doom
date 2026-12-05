@@ -76,11 +76,16 @@ class SourceTests(unittest.TestCase):
         self.assertGreaterEqual(len(expected), 15)
         required = {"Renode", "Renode Monitor", "Robot Framework", ".NET",
                     ".repl", ".resc", ".robot", "C#", "Functional simulation",
-                    "GPIO_OUT", "CPU probe", "Virtual LED", "Platform description"}
+                    "GPIO_OUT", "CPU probe", "Virtual LED", "Platform description",
+                    "Guest", "Instruction cycle", "Mi-V", "PT_LOAD", "sysbus",
+                    "Zba", "Zbb", "Zbs", "Pull request (PR)"}
         for directory in (DOCS, DOCS / "fr", DOCS / "hr"):
             with self.subTest(language=directory.name):
                 text = (directory / page).read_text(encoding="utf-8")
                 self.assertEqual(code_blocks(text), expected)
+                self.assertIn("sudo apt install dotnet-runtime-10.0", text)
+                self.assertNotIn("sudo apt install dotnet-sdk-10.0", text)
+                self.assertIn("47424362161", text)
                 glossary = (directory / "glossary.rst").read_text(encoding="utf-8")
                 terms = set(re.findall(r"(?m)^   (\S[^\n]*)$", glossary))
                 self.assertTrue(required <= terms, required - terms)

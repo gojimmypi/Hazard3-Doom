@@ -9,13 +9,14 @@ Status labels refer to validation, not just whether files exist.
 | M3 | GPIO | Word masking, reset and eight LEDs pass Robot tests | PASS (local) |
 | M4 | Existing blinky | Run unchanged hardware-tested ELF and compare patterns | Pending |
 | M5 | Existing secure gate | Valid and tampered fixtures reach distinct expected code paths | Pending |
-| M6 | CI | Pin Renode; record toolchain; reproduce local passes headlessly | Workflow added; first run pending |
+| M6 | CI | Pin Renode; record toolchain; reproduce local passes headlessly | PASS (hosted 2026-12-04) |
 | M7 | Timer and UART | Match documented registers and test interrupts and timer behavior | Pending |
 | M8 | Boot monitor | Existing monitor runs; UART/H3IMG tests | Pending |
 | M9 | Full wolfBoot | Real bootloader, authentication and configured update policy | Pending |
 | M10 | Ghidra debugging | Reproducible remote debugger walkthrough | Pending |
 | M11 | Virtual Doom | SD/IWAD, framebuffer, input and startup regression | Pending |
 | M12 | RTL co-simulation | Investigate Hazard3 Verilator bus adapter and reference tests | Pending |
+| M13 | GDB debugging | Attach, step, break, inspect results and verify cleanup | Next; see GDB-HANDOFF.md |
 
 ## Design boundaries
 
