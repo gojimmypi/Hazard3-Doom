@@ -42,6 +42,44 @@
 .h3-copy-status { font-size: 0.85rem; overflow-wrap: anywhere; }
 .h3-copy-fallback { position: fixed; top: 0; left: -9999px; width: 1px; height: 1px; }
 
+/* Keep date expansion independent of RTD's current-section tracking.
+ * Enhance the What's New branch on every page; keep the branch itself
+ * under the stock RTD open/close control. */
+@media screen {
+    .wy-menu-vertical .h3-history-controls {
+        display: none; flex-wrap: wrap; gap: 5px; padding: 6px 12px;
+        background: #e3e3e3; color: #404040;
+    }
+    .wy-menu-vertical .h3-history-branch.current > .h3-history-controls {
+        display: flex;
+    }
+    .wy-menu-vertical .h3-history-controls button,
+    .wy-menu-vertical .h3-history-toggle {
+        border: 1px solid currentColor; border-radius: 3px;
+        font: inherit; font-size: 12px; line-height: 1.2;
+        background: transparent; color: inherit; cursor: pointer;
+    }
+    .wy-menu-vertical .h3-history-controls button { padding: 4px 6px; }
+    .wy-menu-vertical .h3-history-date { position: relative; }
+    .wy-menu-vertical .h3-history-date > a { padding-left: 2.65em; }
+    .wy-menu-vertical .h3-history-date > a .toctree-expand { display: none !important; }
+    .wy-menu-vertical .h3-history-date > .h3-history-toggle {
+        position: absolute; z-index: 1; top: 5px; left: 1.1em;
+        width: 1.35em; height: 1.35em; padding: 0;
+        color: #404040; background: #e3e3e3;
+    }
+    .wy-menu-vertical .h3-history-date > ul { display: block !important; }
+    .wy-menu-vertical .h3-history-date.h3-history-closed > ul { display: none !important; }
+    .wy-menu-vertical .h3-history-controls button:focus-visible,
+    .wy-menu-vertical .h3-history-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    html[data-h3-theme="dark"] .wy-menu-vertical .h3-history-controls,
+    html[data-h3-theme="dark"] .wy-menu-vertical .h3-history-date > .h3-history-toggle {
+        background: #2b3642; color: #b9d0e4;
+    }
+    html[data-h3-theme="dark"] .wy-menu-vertical .h3-history-controls button:hover,
+    html[data-h3-theme="dark"] .wy-menu-vertical .h3-history-toggle:hover { background: #3e5265; color: #fff; }
+}
+
 /* Screen-only dark palette. The stock RTD light theme remains the print theme. */
 @media screen {
     html[data-h3-theme="dark"] {
@@ -78,17 +116,21 @@
        at every depth; keep the stock styling in light mode and on paper. */
     html[data-h3-theme="dark"] .wy-menu-vertical li.current,
     html[data-h3-theme="dark"] .wy-menu-vertical li.current :is(ul,li,a) {
-        background-color: #343c46 !important;
-        color: var(--h3-text) !important;
+        background-color: #2b3642 !important;
+        color: #b9d0e4 !important;
         border-color: var(--h3-border);
     }
+    /* Selected entries remain brighter than the unselected expanded links. */
     html[data-h3-theme="dark"] .wy-menu-vertical li.current > a,
-    html[data-h3-theme="dark"] .wy-menu-vertical li.current a.current,
+    html[data-h3-theme="dark"] .wy-menu-vertical li.current a.current {
+        background-color: #485767 !important;
+        color: #fff !important;
+    }
     html[data-h3-theme="dark"] .wy-menu-vertical a:hover,
     html[data-h3-theme="dark"] .wy-menu-vertical a:focus-visible,
     html[data-h3-theme="dark"] .wy-menu-vertical li.current a:hover,
     html[data-h3-theme="dark"] .wy-menu-vertical li.current a:focus-visible {
-        background-color: #485767 !important;
+        background-color: #3e5265 !important;
         color: #fff !important;
     }
     html[data-h3-theme="dark"] .wy-menu-vertical a:focus-visible {
@@ -160,5 +202,6 @@
     }
 }
 @media print {
-    .h3-appearance, .h3-code-toolbar, .h3-copy-fallback, .glossary-tooltip { display: none !important; }
+    .h3-appearance, .h3-code-toolbar, .h3-copy-fallback, .glossary-tooltip,
+    .h3-history-controls, .h3-history-toggle { display: none !important; }
 }

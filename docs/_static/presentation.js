@@ -42,6 +42,11 @@
         hr: { appearance: "Izgled", light: "Svijetlo", dark: "Tamno", system: "Sustav",
             copy: "Kopiraj kod", copied: "Kopirano", failed: "Kopiranje nije uspjelo; ozna\u010dite i kopirajte ru\u010dno." }
     };
+    const historyLabels = {
+        en: {expand: "Expand all", collapse: "Collapse all", group: "Documentation history"},
+        fr: {expand: "Tout d\u00e9velopper", collapse: "Tout r\u00e9duire", group: "Historique de la documentation"},
+        hr: {expand: "Pro\u0161iri sve", collapse: "Sa\u017emi sve", group: "Povijest dokumentacije"}
+    };
     const labels = translations[(root.lang || "en").toLowerCase().split(/[-_]/)[0]] || translations.en;
     const icons = {
         light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
@@ -154,7 +159,81 @@
             pre.dataset.h3Copy = "true";
         }
     }
-    function initialize() { addAppearance(); addCopyButtons(); }
+    function addHistoryNavigation() {
+        // Recognize the history by stable date links, not translated titles
+        // or anchors in the body of the current page. Sphinx emits relative
+        // links on other pages and fragment-only links on What's New.
+        const nav = document.querySelector(".wy-menu-vertical");
+        if (!nav || nav.querySelector(".h3-history-controls")) return;
+        const groups = [];
+        for (const branch of nav.querySelectorAll("li.toctree-l1")) {
+            const branchLink = branch.querySelector(":scope > a");
+            const list = branch.querySelector(":scope > ul");
+            if (!branchLink || !list) continue;
+            const isHistoryPath = path => /(?:^|\/)whats-new\.html$/.test(path);
+            const branchPath = (branchLink.getAttribute("href") || "").split("#")[0];
+            // On the history page RTD uses a fragment-only branch link.
+            if (branchPath && !isHistoryPath(branchPath)) continue;
+            const dates = Array.from(list.querySelectorAll(":scope > li.toctree-l2"));
+            if (!dates.length) continue;
+            const valid = dates.every(item => {
+                const link = item.querySelector(":scope > a");
+                const day = link && link.textContent.trim();
+                if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+                    !item.querySelector(":scope > ul")) return false;
+                const [path, fragment] = (link.getAttribute("href") || "").split("#");
+                if (fragment !== "whats-new-" + day) return false;
+                return path ? isHistoryPath(path) :
+                    Boolean(document.getElementById(fragment));
+            });
+            if (!valid) continue;
+            const words = historyLabels[(root.lang || "en").toLowerCase().split(/[-_]/)[0]] || historyLabels.en;
+            branch.classList.add("h3-history-branch");
+            const controls = document.createElement("div");
+            controls.className = "h3-history-controls";
+            controls.setAttribute("role", "group");
+            controls.setAttribute("aria-label", words.group);
+            for (const item of dates) {
+                const link = item.querySelector(":scope > a");
+                const day = link.textContent.trim();
+                const list = item.querySelector(":scope > ul");
+                list.id = "h3-history-menu-" + day;
+                const toggle = document.createElement("button");
+                toggle.type = "button";
+                toggle.className = "h3-history-toggle";
+                toggle.setAttribute("aria-label", day);
+                toggle.setAttribute("aria-controls", list.id);
+                item.classList.add("h3-history-date");
+                const setExpanded = expanded => {
+                    item.classList.toggle("h3-history-closed", !expanded);
+                    toggle.setAttribute("aria-expanded", String(expanded));
+                    toggle.textContent = expanded ? "-" : "+";
+                };
+                toggle.addEventListener("click", event => {
+                    // Independent of RTD's current class, which tracks the
+                    // selected anchor and may change when scrolling/clicking.
+                    event.stopPropagation();
+                    setExpanded(toggle.getAttribute("aria-expanded") !== "true");
+                });
+                item.insertBefore(toggle, link);
+                setExpanded(true);
+                groups.push(setExpanded);
+            }
+            for (const [label, expanded] of [[words.expand, true], [words.collapse, false]]) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = label;
+                button.addEventListener("click", event => {
+                    event.stopPropagation();
+                    groups.forEach(setExpanded => setExpanded(expanded));
+                });
+                controls.appendChild(button);
+            }
+            branch.insertBefore(controls, list);
+            break;
+        }
+    }
+    function initialize() { addAppearance(); addCopyButtons(); addHistoryNavigation(); }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize);
     else initialize();
 })();

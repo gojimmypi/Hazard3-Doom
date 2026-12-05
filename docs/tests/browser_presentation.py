@@ -358,15 +358,34 @@ def fixture_tests(browser, base, release_image):
     history_expansion_tests(browser)
 
 
+def generated_history_navigation(page):
+    """Use the real RTD branch toggle on pages outside the history itself."""
+    branch = page.locator(".wy-menu-vertical .h3-history-branch")
+    expect(branch).to_have_count(1)
+    groups = branch.locator(".h3-history-date")
+    assert groups.count() > 0, "Expected history dates on this page"
+    controls = branch.locator(".h3-history-controls")
+    was_open = controls.is_visible()
+    if not was_open:
+        branch.locator(":scope > a .toctree-expand").click()
+    expect(controls).to_be_visible()
+    assert groups.evaluate_all("items => items.every(e => e.querySelector(':scope > ul').getClientRects().length > 0)"), "Expected all history dates expanded"
+    if not was_open:
+        branch.locator(":scope > a .toctree-expand").click()
+        expect(controls).to_be_hidden()
+
+
 def site_tests(browser, base):
     context = browser.new_context(color_scheme="light", permissions=["clipboard-read", "clipboard-write"])
     errors = []
     page = open_document(context, base, "/index.html", errors)
     theme(page, "light", "system")
+    generated_history_navigation(page)
     page.locator(".h3-appearance button").nth(1).click()
     theme(page, "dark", "dark")
     page = open_document(context, base, "/walkthroughs/renode.html", errors, previous=page)
     theme(page, "dark", "dark")
+    generated_history_navigation(page)
     sidebar_contrast(page)
     count = expected_count(page)
     assert count > 0, "Renode walkthrough must contain code samples"
@@ -404,8 +423,8 @@ def history_expansion_tests(browser):
         .wy-menu-vertical a {display:block;padding:6px 12px}
         </style></head><body><nav class="wy-menu-vertical"><ul>
         <li class="toctree-l1 current"><a href="#">What's New</a><ul>
-        <li class="toctree-l2 current"><a href="#one"><span class="toctree-expand"></span>2026-12-04</a><ul><li class="toctree-l3"><a href="#topic1">Renode</a></li></ul></li>
-        <li class="toctree-l2"><a href="#two">2026-12-03</a><ul><li class="toctree-l3"><a href="#topic2">Inspector</a></li></ul></li>
+        <li class="toctree-l2 current"><a href="#whats-new-2026-12-04"><span class="toctree-expand"></span>2026-12-04</a><ul><li class="toctree-l3"><a href="#topic1">Renode</a></li></ul></li>
+        <li class="toctree-l2"><a href="#whats-new-2026-12-03">2026-12-03</a><ul><li class="toctree-l3"><a href="#topic2">Inspector</a></li></ul></li>
         </ul></li><li class="toctree-l1"><a href="#other">Other</a><ul><li class="toctree-l2"><a>Untouched</a></li></ul></li>
         </ul></nav><main class="rst-content"><span id="whats-new-2026-12-04"></span><span id="whats-new-2026-12-03"></span><div id="topic1"></div><div id="topic2"></div></main></body></html>""")
         page.add_style_tag(content=css)
@@ -437,6 +456,50 @@ def history_expansion_tests(browser):
             expect(groups.nth(i).locator(":scope > ul")).to_be_visible()
         expect(page.locator(".wy-menu-vertical > ul > li").nth(1).locator(":scope > ul")).to_be_hidden()
         print("[PASS] What's New date expansion, independent selection, keyboard and all-group controls")
+        # Regression: on the home page and nested pages, the generated menu
+        # contains links to What's New, but no corresponding body anchors.
+        # Keep the entire history branch closed until the stock RTD toggle
+        # opens it. Date expansion must then work independently of RTD.
+        for lang, title, prefix, expand, collapse in (
+            ("en", "What's New", "", "Expand all", "Collapse all"),
+            ("fr", "Nouveaut\u00e9s", "../", "Tout d\u00e9velopper", "Tout r\u00e9duire"),
+            ("hr", "Novosti", "../../", "Pro\u0161iri sve", "Sa\u017emi sve"),
+        ):
+            other = context.new_page()
+            other.set_content(f"""<!doctype html><html lang="{lang}"><head><style>
+            .wy-menu-vertical li ul {{display:none}}
+            .wy-menu-vertical li.current > ul {{display:block}}
+            .wy-menu-vertical a {{display:block;padding:6px 12px}}
+            </style></head><body><nav class="wy-menu-vertical"><ul>
+            <li class="toctree-l1"><a href="{prefix}whats-new.html">{title}</a><ul>
+            <li class="toctree-l2"><a href="{prefix}whats-new.html#whats-new-2026-12-04">2026-12-04</a><ul><li class="toctree-l3"><a href="{prefix}whats-new.html#renode">Renode</a></li></ul></li>
+            <li class="toctree-l2"><a href="{prefix}whats-new.html#whats-new-2026-12-03">2026-12-03</a><ul><li class="toctree-l3"><a href="{prefix}whats-new.html#inspector">Inspector</a></li></ul></li>
+            </ul></li><li class="toctree-l1 current"><a href="other.html">Other</a><ul>
+            <li class="toctree-l2"><a href="other.html#whats-new-2026-12-04">2026-12-04</a><ul><li><a>Untouched</a></li></ul></li>
+            </ul></li></ul></nav><main class="rst-content">No history anchors here.</main></body></html>""")
+            other.add_style_tag(content=css)
+            other.add_script_tag(content=js)
+            branch = other.locator(".h3-history-branch")
+            expect(branch).to_have_count(1)
+            expect(other.locator(".h3-history-date")).to_have_count(2)
+            expect(branch.locator(".h3-history-controls")).to_be_hidden()
+            expect(branch.locator(".toctree-l3").first).to_be_hidden()
+            branch.evaluate("e => e.classList.add('current')")
+            expect(branch.locator(".h3-history-controls")).to_be_visible()
+            for topic in branch.locator(".toctree-l3").all():
+                expect(topic).to_be_visible()
+            other.get_by_role("button", name=collapse, exact=True).click()
+            expect(branch.locator(".toctree-l3").first).to_be_hidden()
+            other.get_by_role("button", name=expand, exact=True).click()
+            expect(branch.locator(".toctree-l3").first).to_be_visible()
+            branch.evaluate("e => e.classList.remove('current')")
+            expect(branch.locator(".h3-history-controls")).to_be_hidden()
+            expect(branch.locator(".toctree-l3").first).to_be_hidden()
+            branch.evaluate("e => e.classList.add('current')")
+            expect(branch.locator(".toctree-l3").first).to_be_visible()
+            expect(other.locator(".wy-menu-vertical > ul > li").nth(1).locator(".h3-history-toggle")).to_have_count(0)
+            other.close()
+        print("[PASS] What's New on other pages: home, nested paths, all languages, branch open/close and unrelated navigation")
     finally:
         context.close()
 
