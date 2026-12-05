@@ -77,7 +77,7 @@ extlinks = {
 }
 
 extlinks_detect_hardcoded_links = True
-templates_path = []
+templates_path = ["_templates"]
 language = os.environ.get("READTHEDOCS_LANGUAGE", "en").lower().replace("-", "_")
 
 # The special case exists because Sphinx has Croatian support for the generated
@@ -157,7 +157,7 @@ def setup(app):
 
 html_theme = "sphinx_rtd_theme"
 html_static_path = ["_static"]
-html_css_files = ["custom.css"]
+html_css_files = ["custom.css", "presentation.css"]
 html_baseurl = os.environ.get("READTHEDOCS_CANONICAL_URL", "/")
 
 html_theme_options = {

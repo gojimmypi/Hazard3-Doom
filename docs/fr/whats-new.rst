@@ -13,6 +13,9 @@ non les versions du logiciel.
   virtuel sans matériel, installation, builds reproductibles, rapports et CI ;
   glossaire correspondant dans les trois langues.
 
+* **Mise à jour :** :doc:`index` - Modes clair, sombre et système, boutons
+  de copie du code localisés et tests de régression de la présentation.
+
 2026-12-03
 ----------
 

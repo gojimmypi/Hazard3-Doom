@@ -12,6 +12,9 @@ odabrane verzije dokumentacije. Ovo je dnevnik dokumentacije, ne izdanja softver
   GPIO bez hardvera, instalacija, ponovljiva izgradnja, regresijski izvještaji i
   CI; odgovarajući pojmovi na sva tri jezika.
 
+* **Ažurirano:** :doc:`index` - Svijetli, tamni i sustavski način prikaza,
+  lokalizirane tipke za kopiranje koda i regresijski testovi prikaza.
+
 2026-12-03
 ----------
 

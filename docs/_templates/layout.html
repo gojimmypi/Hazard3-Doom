@@ -1,0 +1,7 @@
+{# SPDX-License-Identifier: Apache-2.0 #}
+{% extends "!layout.html" %}
+{% block extrahead %}
+{{ super() }}
+{# Resolve the saved/system appearance before the body is rendered. #}
+<script src="{{ pathto('_static/presentation.js', 1) }}"></script>
+{% endblock %}

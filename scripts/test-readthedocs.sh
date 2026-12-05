@@ -37,6 +37,7 @@ RUN_LINKCHECK=0
 CLEAN_OUTPUT=0
 RECREATE_VENV=0
 REQUIRE_RTD_PYTHON=0
+RUN_BROWSER=0
 
 usage() {
     cat <<'EOF'
@@ -49,6 +50,7 @@ documentation locally. Fail on test errors or Sphinx warnings.
 Options:
   --language LANG       Build en, fr, hr, or all (default: all)
   --linkcheck           Also check external links after the HTML build
+  --browser             Also test presentation with Playwright Chromium (optional)
   --clean               Remove previous HTML, doctrees, and linkcheck output
   --recreate-venv       Recreate the local documentation virtual environment
   --require-rtd-python  Require the Python major/minor from .readthedocs.yaml
@@ -59,6 +61,7 @@ Examples:
   ./scripts/test-readthedocs.sh --language en
   ./scripts/test-readthedocs.sh --clean
   ./scripts/test-readthedocs.sh --language en --linkcheck
+  ./scripts/test-readthedocs.sh --browser
   ./scripts/test-readthedocs.sh --require-rtd-python
 
 Normal mode is intended as a fast local preflight check. If the local Python
@@ -69,7 +72,10 @@ Documentation regression tests run once before the HTML builds, including
 when --language selects a single language. Glossary and translation parity
 checks cover all languages. Each selected language is built from docs/ with
 python -m sphinx, explicit language selection, and both serial and parallel
-reading/writing, matching the hosted build invocation.
+reading/writing, matching the hosted build invocation. Generated HTML is
+checked for appearance and copy-code assets after every build. --browser
+adds real browser checks (requires Playwright and Chromium in the docs venv;
+see docs/README.md).
 
 Use --require-rtd-python when Read the Docs Python major/minor and pinned
 package parity are required. The Python patch version may differ.
@@ -108,6 +114,10 @@ while (($# > 0)); do
             ;;
         --linkcheck)
             RUN_LINKCHECK=1
+            shift
+            ;;
+        --browser)
+            RUN_BROWSER=1
             shift
             ;;
         --clean)
@@ -340,6 +350,11 @@ run_documentation_tests() {
     fi
 
     pass "Documentation regression tests"
+    if ((RUN_BROWSER)); then
+        "${VENV_PYTHON}" -c 'import playwright' >/dev/null 2>&1 ||
+            die "Install Playwright and Chromium in the documentation venv; see docs/README.md."
+        "${VENV_PYTHON}" "${DOCS_DIR}/tests/browser_presentation.py"
+    fi
 }
 
 build_language() {
@@ -369,7 +384,11 @@ build_language() {
                 -d "${doctree_dir}" -D "language=${lang}" . "${output_dir}"
         )
         pass "HTML build: ${lang} (-j ${jobs})"
+        "${VENV_PYTHON}" "${DOCS_DIR}/tests/test_presentation.py" --html-dir "${output_dir}"
     done
+    if ((RUN_BROWSER)); then
+        "${VENV_PYTHON}" "${DOCS_DIR}/tests/browser_presentation.py" --html-dir "${output_dir}"
+    fi
     info "Open: ${output_dir}/index.html"
 }
 

@@ -12,6 +12,10 @@ processeur RISC-V open source Hazard3 et des familles FPGA ECP5 ULX3S et ULX4M.
 
 :doc:`glossary` - Définitions et aperçus terminologiques dans la documentation.
 
+**Lecture et copie :** Choisissez Clair, Sombre ou Système dans l’en-tête
+de navigation (ouvrez le menu sur petit écran). Sélectionnez l’icône de copie
+au-dessus d’un exemple de code. Vérifiez les commandes copiées avant de les exécuter.
+
 .. admonition:: Le même CPU Hazard3 que dans le Raspberry Pi RP2350
    :class: important
 

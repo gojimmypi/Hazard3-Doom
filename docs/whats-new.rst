@@ -13,6 +13,9 @@ not a list of software releases.
   CPU and virtual GPIO exercises, installation, deterministic builds, regression
   reports and CI; corresponding glossary entries in all three languages.
 
+* **Updated:** :doc:`index` - Light, Dark and System appearance controls,
+  localized copy-code buttons, and presentation regression tests.
+
 2026-12-03
 ----------
 

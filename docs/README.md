@@ -48,6 +48,77 @@ root from the Python import path while retaining the `_ext/` directory.
 The existing `fr/` and `hr/` translation source paths are unchanged.
 
 
+## Appearance and code samples
+
+The navigation header has three appearance buttons: Light, Dark, and System
+(the default). System follows the browser/OS color preference, including live
+changes. An explicit selection overrides it and is stored in local storage for
+this browser and site origin, including language/version pages on the same
+origin. Separate Read the Docs hostnames have separate preferences. If storage
+is blocked, the controls still work for the current page. Local `file://`
+behavior is browser-dependent. On narrow screens, open the navigation menu to
+find the controls. Printed pages use the light theme and omit the controls.
+
+Every rendered block-level code sample has a copy icon above its scrollable
+area. Click it or focus it and press Enter/Space. A confirmation appears only
+if copying succeeds. The copy preserves the rendered sample's whitespace,
+indentation, blank lines, prompts and output, but excludes decorative line
+numbers. Inline code is unchanged. Review copied commands before running them;
+some examples intentionally include prompts, output, or multiple commands.
+If the browser denies clipboard access and the local fallback also fails,
+select the sample manually. JavaScript-disabled pages remain readable and
+manually selectable with the original light theme. No external service or
+additional documentation-build package is needed.
+
+The shared implementation is in `_templates/layout.html`,
+`_static/presentation.css`, and `_static/presentation.js`. The template loads
+JavaScript in the head to resolve the preference before the body is rendered.
+The language of the rendered HTML selects English, French, or Croatian labels.
+The stock RTD theme and existing glossary integration are retained.
+
+### Presentation regression tests
+
+The normal local test command automatically checks the configuration and
+verifies that every generated HTML page loads both local assets exactly once,
+including nested pages and the search page, in each serial/parallel build.
+This adds no browser dependency to the standard build or publishing workflow.
+
+For interaction tests, install Playwright and its Chromium browser into the
+existing documentation virtual environment. Run these commands from the
+repository root in WSL/Ubuntu Bash. Substitute the Python executable printed
+by `test-readthedocs.sh` (the example below uses local Python 3.10):
+
+```bash
+./scripts/test-readthedocs.sh --language en
+VENV_PYTHON=build/readthedocs/.venv-python3.10/bin/python
+"$VENV_PYTHON" -m pip install playwright
+"$VENV_PYTHON" -m playwright install --with-deps chromium
+./scripts/test-readthedocs.sh --browser --clean
+```
+
+`--browser` requires the optional browser installation and fails if a browser
+check fails. It runs the fixture suite once and a generated-site smoke test
+for each selected language after its parallel build. The fixture checks
+appearance, keyboard controls, saved preference, language labels, print mode,
+real clipboard contents, fallback/failure handling, blocked storage and
+JavaScript-disabled readability. The site test checks the Renode walkthrough,
+glossary, compatibility table, nested paths and mobile navigation. The tests
+serve the files on a temporary loopback HTTP port (no external server).
+
+To test the shared assets alone in an environment with HTTP or clipboard
+restrictions, the optional `--in-memory` mode uses mocked storage and
+clipboard APIs. It is not a replacement for the real-site/clipboard test.
+
+```bash
+"$VENV_PYTHON" docs/tests/browser_presentation.py --in-memory
+```
+
+A manual visual check is still recommended: compare light and dark views on
+Read the Docs, open a glossary tooltip, inspect warnings, highlighted code,
+tables, long scrollable samples and the mobile menu, and copy a sample into
+a plain text editor. The RTD-hosted flyout is independently styled by the
+hosting service; the project controls do not modify its internals.
+
 ## Localization
 
 Hazard3-Doom uses Read the Docs projects with [multiple languages](https://docs.readthedocs.com/platform/latest/localization.html):

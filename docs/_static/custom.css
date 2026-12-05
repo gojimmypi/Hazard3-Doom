@@ -22,6 +22,37 @@
     max-width: 1100px;
 }
 
+/* Compact document rhythm in both appearance modes. Keep line height and
+ * list-item, definition-list, table and figure paragraph spacing intact. */
+@media screen {
+    .rst-content p:not(.admonition-title, .caption, li p, table p, dl p, .figure p, figure p) {
+        margin-bottom: 16px;
+    }
+
+    .rst-content :is(h2, h3, h4, h5, h6) {
+        margin-bottom: 16px;
+    }
+
+    .rst-content :is(.admonition, .topic) {
+        margin-bottom: 16px;
+    }
+}
+
+/* Preserve the stock navigation hit areas on small/touch displays. */
+@media screen and (min-width: 769px) and (pointer: fine) {
+    .wy-menu-vertical p.caption {
+        height: auto;
+        line-height: 1.5;
+        margin-top: 8px;
+        margin-bottom: 2px;
+    }
+
+    .wy-menu-vertical a {
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+}
+
 .rst-content code.literal,
 .rst-content tt.literal {
     white-space: nowrap;
@@ -62,7 +93,7 @@
 .compat-table th,
 .compat-table td {
     border: 1px solid #d6d6d6;
-    padding: 0.45em 0.6em;
+    padding: 0.4em 0.55em;
     text-align: center;
     vertical-align: middle;
 }
@@ -86,3 +117,20 @@
 .compat-no { background: #c43d3d; }
 .compat-na { background: #7f8c8d; }
 
+
+/* The outer status columns contain short labels in all three languages.
+ * Keep the dot and label together; the wider middle column may wrap. */
+.compat-table :is(th, td):nth-child(2),
+.compat-table :is(th, td):last-child {
+    white-space: nowrap;
+}
+
+/* On narrow layouts, scroll the matrix rather than the entire document.
+ * The table's normal row/cell layout remains intact inside the scroll box. */
+@media screen and (max-width: 1100px) {
+    .compat-table {
+        display: block;
+        overflow-x: auto;
+        max-width: 100%;
+    }
+}

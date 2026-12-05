@@ -1,0 +1,164 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Shared controls. Keep code toolbars outside horizontal scroll containers. */
+.h3-appearance {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 8px;
+}
+.h3-appearance button,
+.h3-copy-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 30px;
+    padding: 4px 7px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 1.2;
+    cursor: pointer;
+}
+.h3-appearance button { color: #fff; background: #205a80; font-size: 12px; }
+.h3-appearance button[aria-pressed="true"] { background: #123e59; border-color: #fff; }
+.h3-appearance button:hover { background: #174b6c; }
+.h3-appearance button:focus-visible,
+.h3-copy-button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.h3-appearance svg, .h3-copy-button svg { width: 16px; height: 16px; flex: none; }
+.h3-code-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 0 0 3px;
+    color: #404040;
+}
+.h3-copy-button { min-width: 32px; background: #f3f3f3; border-color: #777; }
+.h3-copy-button:hover { background: #e2e2e2; }
+.h3-copy-status { font-size: 0.85rem; overflow-wrap: anywhere; }
+.h3-copy-fallback { position: fixed; top: 0; left: -9999px; width: 1px; height: 1px; }
+
+/* Screen-only dark palette. The stock RTD light theme remains the print theme. */
+@media screen {
+    html[data-h3-theme="dark"] {
+        color-scheme: dark;
+        --h3-page: #1d2127;
+        --h3-panel: #272d35;
+        --h3-code: #14181e;
+        --h3-text: #e3e7ed;
+        --h3-muted: #b8c2ce;
+        --h3-border: #59636f;
+        --h3-link: #8bcaff;
+        --h3-visited: #d7b6ff;
+        background: var(--h3-page);
+        color: var(--h3-text);
+    }
+    html[data-h3-theme="dark"] body,
+    html[data-h3-theme="dark"] .wy-body-for-nav,
+    html[data-h3-theme="dark"] .wy-nav-content-wrap,
+    html[data-h3-theme="dark"] .wy-nav-content {
+        background: var(--h3-page); color: var(--h3-text);
+    }
+    html[data-h3-theme="dark"] .wy-side-nav-search,
+    html[data-h3-theme="dark"] .wy-nav-top { background: #205a80; }
+    html[data-h3-theme="dark"] .wy-side-nav-search > div.version { color: #d4e4ef; }
+    html[data-h3-theme="dark"] .wy-side-nav-search input,
+    html[data-h3-theme="dark"] .rst-content input {
+        background: var(--h3-code); color: var(--h3-text); border-color: var(--h3-border);
+    }
+    html[data-h3-theme="dark"] .wy-nav-side { background: #252a31; }
+    html[data-h3-theme="dark"] .wy-menu-vertical a { color: #e0e6ed; }
+    html[data-h3-theme="dark"] .wy-menu-vertical p.caption { color: var(--h3-link); }
+    /* RTD assigns light backgrounds to individual toctree levels, including
+       descendants of the active branch. Override those depth-specific rules
+       at every depth; keep the stock styling in light mode and on paper. */
+    html[data-h3-theme="dark"] .wy-menu-vertical li.current,
+    html[data-h3-theme="dark"] .wy-menu-vertical li.current :is(ul,li,a) {
+        background-color: #343c46 !important;
+        color: var(--h3-text) !important;
+        border-color: var(--h3-border);
+    }
+    html[data-h3-theme="dark"] .wy-menu-vertical li.current > a,
+    html[data-h3-theme="dark"] .wy-menu-vertical li.current a.current,
+    html[data-h3-theme="dark"] .wy-menu-vertical a:hover,
+    html[data-h3-theme="dark"] .wy-menu-vertical a:focus-visible,
+    html[data-h3-theme="dark"] .wy-menu-vertical li.current a:hover,
+    html[data-h3-theme="dark"] .wy-menu-vertical li.current a:focus-visible {
+        background-color: #485767 !important;
+        color: #fff !important;
+    }
+    html[data-h3-theme="dark"] .wy-menu-vertical a:focus-visible {
+        outline: 2px solid var(--h3-link);
+        outline-offset: -2px;
+    }
+    html[data-h3-theme="dark"] .wy-menu-vertical a :is(span,button).toctree-expand {
+        color: #d4dce5;
+    }
+    html[data-h3-theme="dark"] .wy-nav-content a { color: var(--h3-link); }
+    html[data-h3-theme="dark"] .wy-nav-content a:visited { color: var(--h3-visited); }
+    html[data-h3-theme="dark"] .wy-nav-content a:hover { color: #bce3ff; }
+    html[data-h3-theme="dark"] .rst-content .headerlink { color: var(--h3-link); }
+    html[data-h3-theme="dark"] .rst-content .caption-text,
+    html[data-h3-theme="dark"] footer,
+    html[data-h3-theme="dark"] .rst-content .code-block-caption { color: var(--h3-muted); }
+    html[data-h3-theme="dark"] hr { border-color: var(--h3-border); }
+    html[data-h3-theme="dark"] .rst-content code,
+    html[data-h3-theme="dark"] .rst-content tt { background: var(--h3-code); color: #ffb3a7; border-color: var(--h3-border); }
+    html[data-h3-theme="dark"] .rst-content pre,
+    html[data-h3-theme="dark"] .rst-content div.highlight,
+    html[data-h3-theme="dark"] .rst-content div[class^="highlight-"] {
+        background: var(--h3-code); color: var(--h3-text); border-color: var(--h3-border);
+    }
+    html[data-h3-theme="dark"] .rst-content pre.literal-block { border-color: var(--h3-border); }
+    html[data-h3-theme="dark"] .rst-content .highlight .hll { background: #354454; }
+    html[data-h3-theme="dark"] .rst-content .highlight .linenos,
+    html[data-h3-theme="dark"] .rst-content .highlighttable .linenos,
+    html[data-h3-theme="dark"] .rst-content .highlighttable .linenos .normal { color: var(--h3-muted); background: var(--h3-code); }
+    html[data-h3-theme="dark"] .rst-content .highlight .linenos.special,
+    html[data-h3-theme="dark"] .rst-content .highlighttable .linenos .special { color: #fff; background: #354454; }
+    /* Override Pygments light-token colors without changing the light/print CSS. */
+    html[data-h3-theme="dark"] .rst-content .highlight span { color: inherit; }
+    html[data-h3-theme="dark"] .rst-content .highlight :is(.c,.ch,.cm,.cp,.cpf,.c1,.cs) { color: #a4b3c2; }
+    html[data-h3-theme="dark"] .rst-content .highlight :is(.k,.kc,.kd,.kn,.kp,.kr,.kt,.o,.ow) { color: #ffab9b; }
+    html[data-h3-theme="dark"] .rst-content .highlight :is(.s,.sa,.sb,.sc,.dl,.sd,.s2,.se,.sh,.si,.sx,.sr,.s1,.ss) { color: #b0dfa2; }
+    html[data-h3-theme="dark"] .rst-content .highlight :is(.m,.mb,.mf,.mh,.mi,.mo,.il,.l,.ld) { color: #a5d6ff; }
+    html[data-h3-theme="dark"] .rst-content .highlight :is(.na,.nb,.nc,.nd,.ne,.nf,.fm,.nn,.nt,.bp,.nv,.vc,.vg,.vi,.vm) { color: #d6b9ff; }
+    html[data-h3-theme="dark"] .rst-content .highlight :is(.gp,.gh,.gu,.go,.w) { color: #b8c2ce; }
+    html[data-h3-theme="dark"] .rst-content .highlight :is(.err,.gr,.gt,.gd) { color: #ffb3ad; background: #402526; border-color: #ffb3ad; }
+    html[data-h3-theme="dark"] .rst-content .highlight .gi { color: #b0dfa2; background: #223d2b; }
+    html[data-h3-theme="dark"] .rst-content table.docutils,
+    html[data-h3-theme="dark"] .rst-content table.docutils :is(td,th),
+    html[data-h3-theme="dark"] .rst-content .compat-table :is(td,th) { border-color: var(--h3-border); color: var(--h3-text); }
+    html[data-h3-theme="dark"] .rst-content table.docutils tbody tr:nth-child(2n-1) td,
+    html[data-h3-theme="dark"] .rst-content table.docutils th,
+    html[data-h3-theme="dark"] .rst-content .compat-table th { background: var(--h3-panel); color: var(--h3-text); }
+    html[data-h3-theme="dark"] .rst-content table.docutils tbody tr:nth-child(2n) td,
+    html[data-h3-theme="dark"] .rst-content .compat-table td { background: var(--h3-page); }
+    html[data-h3-theme="dark"] .rst-content :is(.admonition,.topic,.sidebar) { background: var(--h3-panel); color: var(--h3-text); border-color: var(--h3-border); }
+    html[data-h3-theme="dark"] .rst-content .admonition-title { background: #245b80; color: #fff; }
+    html[data-h3-theme="dark"] .rst-content :is(.warning,.caution,.attention,.important,.todo) .admonition-title { background: #80511d; color: #fff; }
+    html[data-h3-theme="dark"] .rst-content :is(.danger,.error) .admonition-title { background: #873b3b; color: #fff; }
+    html[data-h3-theme="dark"] .rst-content :is(.tip,.hint) .admonition-title { background: #31674a; color: #fff; }
+    html[data-h3-theme="dark"] .rst-content dl:not(.docutils) dt { background: var(--h3-panel); color: var(--h3-text); border-color: var(--h3-border); }
+    html[data-h3-theme="dark"] .rst-content :is(.guilabel,.kbd,kbd) { background: var(--h3-panel); color: var(--h3-text); border-color: var(--h3-border); }
+    html[data-h3-theme="dark"] .rst-content .btn-neutral { background: var(--h3-panel) !important; color: var(--h3-text) !important; }
+    html[data-h3-theme="dark"] .rst-content .btn-neutral:hover { background: #485767 !important; }
+    html[data-h3-theme="dark"] .glossary-tooltip { background: var(--h3-panel); color: var(--h3-text); border-color: var(--h3-border); }
+    html[data-h3-theme="dark"] .h3-code-toolbar { color: var(--h3-text); }
+    html[data-h3-theme="dark"] .h3-copy-button { background: var(--h3-panel); border-color: #8796a6; }
+    html[data-h3-theme="dark"] .h3-copy-button:hover { background: #485767; }
+    /* Sphinx search highlighting also adds a yellow box-shadow in the
+       stock theme. Override it without changing the light-mode highlight. */
+    html[data-h3-theme="dark"] .rst-content .highlighted {
+        background: #e6c36b;
+        color: #1d2127;
+        box-shadow: 0 0 0 1px #e6c36b;
+    }
+}
+@media print {
+    .h3-appearance, .h3-code-toolbar, .h3-copy-fallback, .glossary-tooltip { display: none !important; }
+}

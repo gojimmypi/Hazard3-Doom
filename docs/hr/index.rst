@@ -11,6 +11,10 @@ RISC-V procesora te ULX3S i ULX4M ECP5 FPGA obitelji.
 
 :doc:`glossary` - Definicije i prikazi pojmova u dokumentaciji.
 
+**Čitanje i kopiranje:** Odaberite Svijetlo, Tamno ili Sustav u zaglavlju
+navigacije (otvorite izbornik na malom zaslonu). Odaberite ikonu za kopiranje
+iznad primjera koda. Provjerite kopirane naredbe prije izvršavanja.
+
 .. admonition:: Isti Hazard3 CPU koji se koristi u Raspberry Pi RP2350
    :class: important
 
