@@ -1,12 +1,15 @@
 name: Documentation
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - ".readthedocs.yaml"
       - "docs/**"
       - ".github/workflows/docs.yml"
       - "scripts/test-readthedocs.sh"
+      - "scripts/preview-docs.sh"
+      - "scripts/preview-docs-server.py"
       - "scripts/inventory.sh"
   pull_request:
     paths:
@@ -14,6 +17,8 @@ on:
       - "docs/**"
       - ".github/workflows/docs.yml"
       - "scripts/test-readthedocs.sh"
+      - "scripts/preview-docs.sh"
+      - "scripts/preview-docs-server.py"
       - "scripts/inventory.sh"
 
 permissions:
