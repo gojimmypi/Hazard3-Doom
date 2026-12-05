@@ -396,6 +396,8 @@ build_language() {
         # with Python's safe-path option or a different working directory.
         (
             cd -- "${DOCS_DIR}"
+            # Local outputs are sibling language directories without version folders.
+            H3_DOCS_LOCAL_LAYOUT=1 \
             READTHEDOCS=True \
             READTHEDOCS_LANGUAGE="${lang}" \
             READTHEDOCS_VERSION="${READTHEDOCS_VERSION:-latest}" \
@@ -426,6 +428,7 @@ linkcheck_language() {
 
     (
         cd -- "${DOCS_DIR}"
+        H3_DOCS_LOCAL_LAYOUT=1 \
         READTHEDOCS=True \
         READTHEDOCS_LANGUAGE="${lang}" \
         READTHEDOCS_VERSION="${READTHEDOCS_VERSION:-latest}" \

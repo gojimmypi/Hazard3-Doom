@@ -304,6 +304,52 @@ def fixture_spacing(page):
     print("[PASS] Shared spacing, status alignment, narrow table scrolling, search highlighting and print")
 
 
+def shared_language_button_tests(browser):
+    """Render the shared template with the native version selector intact."""
+    from jinja2 import DictLoader, Environment
+
+    css = (DOCS / "_static/presentation.css").read_text(encoding="utf-8")
+    template = (DOCS / "_templates/layout.html").read_text(encoding="utf-8")
+    # Simulate the populated RTD version selector; language links must also
+    # render and remain usable with JavaScript disabled.
+    parent = ('<html lang="{{ language }}" data-h3-theme="{{ mode }}"><head>'
+              '<style>{{ css|safe }}</style>{% block extrahead %}{% endblock %}</head>'
+              '<body><div class="wy-side-nav-search" style="width:300px;background:#2980b9">'
+              '{% block sidebartitle %}<div class="switch-menus">'
+              '<div class="version-switch"><select aria-label="Version">'
+              '<option>latest</option><option>stable</option></select></div>'
+              '<div class="language-switch"></div></div>{% endblock %}</div></body></html>')
+    env = Environment(loader=DictLoader({"layout.html": template, "!layout.html": parent}),
+                      autoescape=True)
+    context = browser.new_context(java_script_enabled=False)
+    try:
+        page = context.new_page()
+        for lang in ("en", "fr", "hr"):
+            for mode in ("light", "dark"):
+                page.set_content(env.get_template("layout.html").render(
+                    language=lang, mode=mode, css=css, pagename="walkthroughs/renode",
+                    h3_language_version="stable", pathto=lambda *args: args[0],
+                ))
+                expect(page.get_by_role("combobox", name="Version")).to_be_visible()
+                expect(page.locator(".language-switch")).to_be_hidden()
+                links = page.locator(".h3-language-buttons a")
+                expect(links).to_have_count(3)
+                for code in ("en", "fr", "hr"):
+                    link = page.locator(f'.h3-language-buttons a[hreflang="{code}"]')
+                    expect(link).to_be_visible()
+                    expect(link).to_have_attribute("href", f"/{code}/stable/walkthroughs/renode.html")
+                    expect(link).to_have_css("color", "rgb(255, 255, 255)")
+                current = page.locator('.h3-language-buttons a[aria-current="page"]')
+                expect(current).to_have_count(1)
+                expect(current).to_have_attribute("hreflang", lang)
+                expect(current).to_have_css("background-color", "rgb(18, 62, 89)")
+        page.emulate_media(media="print")
+        expect(page.locator(".h3-language-buttons")).to_be_hidden()
+        print("[PASS] Shared language buttons, both themes, no JavaScript, native version selector")
+    finally:
+        context.close()
+
+
 def fixture_tests(browser, base, release_image):
     context = browser.new_context(color_scheme="light", permissions=["clipboard-read", "clipboard-write"])
     errors = []
@@ -408,6 +454,7 @@ def fixture_tests(browser, base, release_image):
     print("[PASS] Browser navigation: presentation ready before delayed image")
     history_expansion_tests(browser)
     hosted_selector_tests(browser)
+    shared_language_button_tests(browser)
 
 
 def generated_history_navigation(page):
@@ -646,6 +693,7 @@ def memory_tests(browser):
     print("[PASS] In-memory browser: DOM, theme CSS, keyboard, print, localization, mocked storage/clipboard, fallback and failure")
     history_expansion_tests(browser)
     hosted_selector_tests(browser)
+    shared_language_button_tests(browser)
 
 
 def main():

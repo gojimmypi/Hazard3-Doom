@@ -168,6 +168,10 @@ html_theme_options = {
     "navigation_depth": 4,
     "includehidden": True,
     "titles_only": False,
+    # The shared template supplies language links. Keep RTD's native version
+    # selector and flyout; only the duplicate header language select is disabled.
+    "version_selector": True,
+    "language_selector": False,
 }
 
 
@@ -201,6 +205,10 @@ _build_time = datetime.now(timezone.utc).replace(microsecond=0)
 _build_revision, _build_state = _build_identity(os.path.dirname(_docs_dir))
 
 html_context = {
+    # The local test runner stores sibling languages under /<lang>/, whereas
+    # hosted RTD uses /<lang>/<version>/. Only link destinations differ; the
+    # same Sphinx template renders the controls in both environments.
+    "h3_language_version": "" if os.environ.get("H3_DOCS_LOCAL_LAYOUT") == "1" else release,
     "h3_build_time": _build_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
     "h3_build_date": _build_time.strftime("%Y-%m-%d %H:%M:%S UTC"),
     "h3_build_revision": _build_revision,

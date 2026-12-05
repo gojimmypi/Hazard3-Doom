@@ -1,70 +1,31 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Local-only HTTP preview, including language navigation on existing HTML."""
-import html
-import io
+"""Serve generated documentation unchanged over loopback HTTP."""
 import os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
-LANGUAGES = {"en": "English", "fr": "Fran\u00e7ais", "hr": "Hrvatski"}
-HEADER = re.compile(r'<div\b[^>]*\bclass=["\'][^"\']*\bwy-side-nav-search\b[^"\']*["\'][^>]*>', re.I)
-SEARCH = re.compile(r'<div\b[^>]*\brole=["\']search["\'][^>]*>', re.I)
-STYLE = """<style id="h3-local-preview-style">
-.h3-local-languages {display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:8px 0;color:#fff;font-size:12px}
-.wy-side-nav-search .h3-local-languages a,.h3-local-languages span {display:inline-block;margin:0;padding:3px 6px;border:1px solid #b9d0e4;border-radius:3px;color:#fff;background:#205a80}
-.wy-side-nav-search .h3-local-languages a:hover,.wy-side-nav-search .h3-local-languages a:focus-visible {background:#485767;color:#fff}
-.h3-local-languages [aria-current=page] {background:#123e59;font-weight:bold}
-.h3-local-languages [aria-disabled=true] {background:transparent;color:#d0dbe4;border-color:transparent;text-decoration:line-through}
-.h3-local-preview-note {width:100%;text-align:center;color:#e0e6ed}
-@media print {.h3-local-languages {display:none!important}}
-</style>"""
+LANGUAGES = ("en", "fr", "hr")
 
 
 def available_languages(root):
     return tuple(lang for lang in LANGUAGES if (root / lang / "index.html").is_file())
 
 
-def language_markup(root, relative):
-    lang, *parts = relative.parts
-    items = []
-    for code, label in LANGUAGES.items():
-        label = html.escape(label)
-        if code == lang:
-            items.append(f'<span lang="{code}" aria-current="page">{label}</span>')
-        elif code in available_languages(root):
-            target = Path(code, *parts)
-            if not (root / target).is_file():
-                target = Path(code, "index.html")
-            items.append(f'<a lang="{code}" hreflang="{code}" href="/{quote(target.as_posix())}">{label}</a>')
-        else:
-            items.append(f'<span lang="{code}" aria-disabled="true" title="Not built locally">{label}</span>')
-    return ('<nav class="h3-local-languages" aria-label="Local preview languages">' + ''.join(items)
-            + '<small class="h3-local-preview-note">Local preview</small></nav>')
-
-
-def decorate_html(source, root, relative):
-    """Inject only local preview UI; never change the generated files on disk."""
-    match = HEADER.search(source)
-    if not match or 'id="h3-local-preview-style"' in source:
-        return source
-    search = SEARCH.search(source, match.end())
-    # A stock RTD header contains the search form shortly after the project name.
-    index = search.start() if search and search.start() - match.end() < 5000 else match.end()
-    source = source[:index] + language_markup(root, relative) + source[index:]
-    return re.sub(r'</head\s*>', lambda m: STYLE + m.group(), source, count=1, flags=re.I)
-
-
 class PreviewHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
+
+    def list_directory(self, path):
+        # A directory without a generated index is not a documentation page.
+        self.send_error(404, "No generated index")
+        return None
 
     def send_head(self):
         # Ignore old cache validators, including files manually copied into output.
@@ -78,19 +39,8 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return None
-        root = Path(self.directory).resolve()
-        file = Path(self.translate_path(self.path)).resolve()
-        if file.is_dir() and path.endswith("/"):
-            file = file / "index.html"
-        if file.is_file() and file.suffix == ".html" and file.is_relative_to(root):
-            relative = file.relative_to(root)
-            if relative.parts[0] in LANGUAGES:
-                data = decorate_html(file.read_text(encoding="utf-8"), root, relative).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                return io.BytesIO(data)
+        # Delegate every file response to the standard library. In particular,
+        # never inject HTML, CSS or JavaScript that is absent from the build.
         return super().send_head()
 
 

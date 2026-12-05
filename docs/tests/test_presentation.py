@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from test_whats_new import check_navigation
 
@@ -30,6 +30,10 @@ class Page(HTMLParser):
         self.build_info = []
         self.build_times = []
         self.build_revisions = []
+        self.language = None
+        self.language_navs = 0
+        self.in_language_nav = False
+        self.language_links = []
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
@@ -38,6 +42,13 @@ class Page(HTMLParser):
         if tag == "footer":
             self.in_footer = True
         attrs = dict(attrs)
+        if tag == "html":
+            self.language = attrs.get("lang")
+        if tag == "nav" and "h3-language-buttons" in attrs.get("class", "").split():
+            self.language_navs += 1
+            self.in_language_nav = True
+        if self.in_language_nav and tag == "a":
+            self.language_links.append(attrs)
         if attrs.get("id") == "h3-build-info":
             self.build_info.append((self.in_footer, attrs))
         if self.in_footer and tag == "time" and attrs.get("datetime"):
@@ -53,6 +64,8 @@ class Page(HTMLParser):
                 self.assets[name].append((value, self.in_head, attrs))
 
     def handle_endtag(self, tag):
+        if tag == "nav" and self.in_language_nav:
+            self.in_language_nav = False
         if tag == "head":
             self.in_head = False
         if tag == "footer":
@@ -71,6 +84,24 @@ def check_page(path, output):
             raise AssertionError(f"{path}: invalid local asset URL {url}")
         if not in_head or (name.endswith(".js") and ("defer" in attrs or "async" in attrs)):
             raise AssertionError(f"{path}: {name} must load in the head before rendering")
+
+
+def check_language_links(path, output, version=""):
+    page = Page(path.read_text(encoding="utf-8"))
+    assert page.language_navs == 1, f"{path}: expected exactly one language navigation"
+    lang = (page.language or "").lower().replace("_", "-").split("-")[0]
+    assert lang in ("en", "fr", "hr"), f"{path}: invalid HTML language"
+    links = page.language_links
+    assert [link.get("hreflang") for link in links] == ["en", "fr", "hr"], f"{path}: missing or duplicate languages"
+    suffix = quote(path.relative_to(output).as_posix())
+    # Compare actual targets, not just labels: a nested page must remain the
+    # same page, and hosted URLs must retain the selected version segment.
+    for link in links:
+        code = link["hreflang"]
+        expected = f"/{code}/" + (quote(version) + "/" if version else "") + suffix
+        assert link.get("href") == expected, f"{path}: invalid language link {link.get('href')} (expected {expected})"
+        assert link.get("lang") == code, f"{path}: missing link language"
+        assert link.get("aria-current") == ("page" if code == lang else None), f"{path}: incorrect current language"
 
 
 def check_build_info(path):
@@ -104,8 +135,10 @@ def check_output(output):
     identities = set()
     for path in pages:
         check_page(path, output)
+        check_language_links(path, output)
         identities.add(check_build_info(path))
     assert len(identities) == 1, f"{output}: inconsistent build metadata across pages"
+    print(f"[PASS] Shared language links in {len(pages)} generated pages: {output}")
     print(f"[PASS] Build identification in {len(pages)} generated pages: {output}")
     print(f"[PASS] Presentation assets in {len(pages)} generated pages: {output}")
     check_navigation(output)
@@ -188,6 +221,58 @@ class PresentationTests(unittest.TestCase):
             self.assertIn("Commit: unavailable", rendered)
             page.write_text(rendered, encoding="utf-8")
             self.assertEqual(check_build_info(page), ("2026-12-05T19:00:00Z", "", "unknown"))
+
+    def test_shared_language_template(self):
+        # Render the actual project template with the RTD header block contract.
+        # The stock version selector must survive unchanged; the buttons are
+        # usable without scripts or any preview-server HTML transformation.
+        from jinja2 import DictLoader, Environment, StrictUndefined
+
+        source = (DOCS / "_templates/layout.html").read_text(encoding="utf-8")
+        parent = ('<html lang="{{ language }}"><head>{% block extrahead %}{% endblock %}</head>'
+                  '<body><div class="wy-side-nav-search">{% block sidebartitle %}'
+                  '<div class="switch-menus"><div class="version-switch"></div>'
+                  '<div class="language-switch"></div></div><div role="search"></div>'
+                  '{% endblock %}</div></body></html>')
+        env = Environment(loader=DictLoader({"layout.html": source, "!layout.html": parent}),
+                          autoescape=True, undefined=StrictUndefined)
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            for lang in ("en", "fr", "hr"):
+                for version in ("", "latest", "stable", "v0.2.1"):
+                    for name in ("index", "walkthroughs/renode", "search", "genindex"):
+                        with self.subTest(lang=lang, version=version, page=name):
+                            rendered = env.get_template("layout.html").render(
+                                language=lang, h3_language_version=version, pagename=name,
+                                pathto=lambda *args: args[0],
+                            )
+                            self.assertIn('class="version-switch"', rendered)
+                            self.assertIn('role="search"', rendered)
+                            page = output / (name + ".html")
+                            page.parent.mkdir(parents=True, exist_ok=True)
+                            page.write_text(rendered, encoding="utf-8")
+                            check_language_links(page, output, version)
+            # Wrong page/version, duplicate or missing links, and wrong active
+            # language are genuine failures, even if the visible labels match.
+            for bad in (rendered.replace('/fr/v0.2.1/genindex.html', '/fr/latest/index.html'),
+                        rendered.replace('hreflang="fr"', 'hreflang="en"'),
+                        rendered.replace(' aria-current="page"', ''),
+                        rendered.replace('h3-language-buttons', 'other-nav')):
+                page.write_text(bad, encoding="utf-8")
+                with self.assertRaises(AssertionError):
+                    check_language_links(page, output, version)
+
+    def test_language_url_configuration(self):
+        old_path = sys.path[:]
+        try:
+            for local, expected in (("1", ""), ("0", "stable")):
+                with patch.dict(os.environ, {"H3_DOCS_LOCAL_LAYOUT": local, "READTHEDOCS_VERSION": "stable"}):
+                    config = runpy.run_path(str(DOCS / "conf.py"))
+                self.assertEqual(config["html_context"]["h3_language_version"], expected)
+                self.assertIs(config["html_theme_options"]["version_selector"], True)
+                self.assertIs(config["html_theme_options"]["language_selector"], False)
+        finally:
+            sys.path[:] = old_path
 
     def test_configuration(self):
         # conf.py intentionally modifies sys.path; restore it after the check.

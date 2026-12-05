@@ -5,3 +5,20 @@
 {# Resolve the saved/system appearance before the body is rendered. #}
 <script src="{{ pathto('_static/presentation.js', 1) }}"></script>
 {% endblock %}
+
+{% block sidebartitle %}
+{{ super() }}
+{# Extend, rather than replace, the RTD header: keep the project link,
+   native version selector and search. Language buttons are ordinary links. #}
+{% set language_code = (language or 'en')|lower|replace('_', '-') %}
+{% set language_code = language_code.split('-')[0] %}
+{% set labels = {'en': 'Documentation language', 'fr': 'Langue de la documentation', 'hr': 'Jezik dokumentacije'} %}
+<nav class="h3-language-buttons" aria-label="{{ labels.get(language_code, labels.en)|e }}">
+  {% for code, label in [('en', 'English'), ('fr', 'Fran&#231;ais'), ('hr', 'Hrvatski')] %}
+  {# All supported languages use the same document paths. Omit fragments:
+     translated section IDs can differ, even when the page path is identical. #}
+  <a href="/{{ code }}/{% if h3_language_version %}{{ h3_language_version|urlencode }}/{% endif %}{{ pagename|urlencode }}.html"
+     lang="{{ code }}" hreflang="{{ code }}"{% if code == language_code %} aria-current="page"{% endif %}>{{ label|safe }}</a>
+  {% endfor %}
+</nav>
+{% endblock %}
