@@ -104,6 +104,28 @@
     html[data-h3-theme="dark"] .wy-side-nav-search,
     html[data-h3-theme="dark"] .wy-nav-top { background: #205a80; }
     html[data-h3-theme="dark"] .wy-side-nav-search > div.version { color: #d4e4ef; }
+    /* RTD 3.x fills these native selects after page load. Its stock option
+       text is black, which becomes unreadable on the dark native popup.
+       Set both colors explicitly; the OS/browser owns the selection highlight. */
+    html[data-h3-theme="dark"] .wy-side-nav-search > .switch-menus {
+        color: #e3e7ed;
+    }
+    html[data-h3-theme="dark"] .wy-side-nav-search > .switch-menus select {
+        color: #fff;
+        background: #205a80;
+    }
+    html[data-h3-theme="dark"] .wy-side-nav-search > .switch-menus select:is(:hover,:focus,:active) {
+        color: #fff;
+        background: #386c8b;
+    }
+    html[data-h3-theme="dark"] .wy-side-nav-search > .switch-menus select:focus-visible {
+        outline: 2px solid #e3e7ed;
+        outline-offset: 2px;
+    }
+    html[data-h3-theme="dark"] .wy-side-nav-search > .switch-menus select option {
+        color: #e3e7ed;
+        background: #2b3642;
+    }
     html[data-h3-theme="dark"] .wy-side-nav-search input,
     html[data-h3-theme="dark"] .rst-content input {
         background: var(--h3-code); color: var(--h3-text); border-color: var(--h3-border);

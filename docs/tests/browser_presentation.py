@@ -202,6 +202,57 @@ def fixture_sidebar(page):
     print("[PASS] Expanded navigation: six levels, contrast, hover and light-mode restoration")
 
 
+def hosted_selector_tests(browser):
+    """Reproduce RTD 3.1's native selectors, including late addon insertion."""
+    css = (DOCS / "_static/presentation.css").read_text(encoding="utf-8")
+    context = browser.new_context(color_scheme="light")
+    try:
+        page = context.new_page()
+        # Match the stock theme's low-opacity labels and black option text.
+        # The actual host populates the empty switch containers asynchronously.
+        page.set_content("""<!doctype html><html><head><style>
+        .wy-side-nav-search {background:#2980b9}
+        .wy-side-nav-search > div.switch-menus {color:rgba(255,255,255,.3)}
+        .wy-side-nav-search > div.switch-menus > div select {color:rgba(255,255,255,.3);background:none}
+        .wy-side-nav-search > div.switch-menus > div select:hover {color:rgba(255,255,255,.5)}
+        .wy-side-nav-search > div.switch-menus > div select option {color:black;background:white}
+        </style></head><body><div class="wy-side-nav-search"><div class="switch-menus">
+        <div class="version-switch"></div><div class="language-switch"></div>
+        </div></div><select id="unrelated"><option>Other</option></select></body></html>""")
+        page.add_style_tag(content=css)
+        page.evaluate("""() => {
+            document.documentElement.dataset.h3Theme = 'dark';
+            document.querySelector('.version-switch').innerHTML = '<select aria-label="Version"><option>latest</option><option>stable</option></select>';
+            document.querySelector('.language-switch').innerHTML = '<select aria-label="Language"><option>Croatian</option><option selected>English</option><option>French</option></select>';
+        }""")
+        for name in ("Version", "Language"):
+            select = page.get_by_role("combobox", name=name)
+            expect(select).to_have_css("color", "rgb(255, 255, 255)")
+            expect(select).to_have_css("background-color", "rgb(32, 90, 128)")
+            for option in select.locator("option").all():
+                expect(option).to_have_css("color", "rgb(227, 231, 237)")
+                expect(option).to_have_css("background-color", "rgb(43, 54, 66)")
+            select.focus()
+            expect(select).to_have_css("color", "rgb(255, 255, 255)")
+            expect(select).to_have_css("background-color", "rgb(56, 108, 139)")
+            # Keep native keyboard selection working; do not replace the menu.
+            select.select_option(index=1)
+            assert select.evaluate("e => e.selectedIndex") == 1
+            select.blur()
+        page.mouse.move(900, 600)
+        for mode in ("light", "dark"):
+            page.evaluate("mode => document.documentElement.dataset.h3Theme = mode", mode)
+            if mode == "dark":
+                page.emulate_media(media="print")
+            for select in page.locator(".switch-menus select").all():
+                expect(select.locator("option").first).to_have_css("color", "rgb(0, 0, 0)")
+        page.emulate_media(media="screen")
+        expect(page.locator("#unrelated option")).not_to_have_css("background-color", "rgb(43, 54, 66)")
+        print("[PASS] Native RTD language/version colors, late insertion, selection, light and print")
+    finally:
+        context.close()
+
+
 def fixture_spacing(page):
     """Check shared screen rhythm, status wrapping, and search colors."""
     def value(selector, prop):
@@ -356,6 +407,7 @@ def fixture_tests(browser, base, release_image):
         context.close()
     print("[PASS] Browser navigation: presentation ready before delayed image")
     history_expansion_tests(browser)
+    hosted_selector_tests(browser)
 
 
 def generated_history_navigation(page):
@@ -593,6 +645,7 @@ def memory_tests(browser):
     context.close()
     print("[PASS] In-memory browser: DOM, theme CSS, keyboard, print, localization, mocked storage/clipboard, fallback and failure")
     history_expansion_tests(browser)
+    hosted_selector_tests(browser)
 
 
 def main():
