@@ -11,8 +11,7 @@ board-revision notes. Their purpose is different: connect the physical hardware
 to the Verilog, constraints, memory controllers, firmware, and debugging tools
 used by this project.
 
-Why a hardware guide?
----------------------
+.. _why-a-hardware-guide:
 
 A board name alone hides several important layers. A useful FPGA design must
 know which FPGA package is fitted, which memory device is populated, which pin
@@ -31,3 +30,4 @@ rather than silently choosing one source.
    ulx3s/index
    ulx4m/index
    ulx5m/index
+

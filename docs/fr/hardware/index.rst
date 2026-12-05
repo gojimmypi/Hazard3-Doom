@@ -12,15 +12,7 @@ révision. Leur objectif est de relier le matériel physique au Verilog, aux
 contraintes, aux contrôleurs mémoire, au firmware et aux outils de débogage du
 projet.
 
-.. toctree::
-   :maxdepth: 2
-
-   ulx3s/index
-   ulx4m/index
-   ulx5m/index
-
-Pourquoi un guide matériel ?
-----------------------------
+.. _pourquoi-un-guide-materiel:
 
 Le seul nom d'une carte masque plusieurs couches importantes. Une conception
 FPGA doit connaître le boîtier exact du FPGA, la mémoire montée, la broche de
@@ -32,3 +24,11 @@ la carte mémoire et ce qui a réellement été validé sur une carte physique.
 Lorsqu'une page publique, un schéma amont et une carte assemblée ne concordent
 pas, le guide conserve cette différence au lieu de choisir silencieusement une
 source.
+
+.. toctree::
+   :maxdepth: 2
+
+   ulx3s/index
+   ulx4m/index
+   ulx5m/index
+

@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import quote, unquote, urlsplit
 
-from test_whats_new import check_navigation
+from test_whats_new import Navigation, check_navigation, navigation_title
 
 DOCS = Path(__file__).resolve().parents[1]
 ASSETS = {"presentation.css": "link", "presentation.js": "script"}
@@ -124,6 +124,35 @@ def check_build_info(path):
     return stamp, revision, state
 
 
+def check_hardware_navigation(output):
+    """Require board guides directly under Hardware Guides, not an intro section."""
+    path = output / "hardware/index.html"
+    nav = Navigation(path.read_text(encoding="utf-8"))
+    # Use the language-specific landing-page title and legacy anchor. The
+    # board paths are shared across translations, so compare destinations
+    # and hierarchy rather than translated board titles.
+    title, anchor = {
+        "en": ("Hardware Guides", "why-a-hardware-guide"),
+        "fr": ("Guides mat\u00e9riels", "pourquoi-un-guide-materiel"),
+        "hr": ("Hardverski vodi\u010di", "zasto-hardverski-vodic"),
+    }[nav.language]
+    assert anchor in nav.ids, f"{path}: missing legacy anchor {anchor}"
+    for board in ("ulx3s", "ulx4m", "ulx5m"):
+        target = path.parent / board / "index.html"
+        assert target.is_file(), f"{path}: missing board page {target}"
+        # The local body toctree starts at level 1; the sidebar's direct
+        # board links must be level 2 under the hardware landing page.
+        assert any(
+            level == 2 and parent is not None
+            and navigation_title(parent) == navigation_title(title)
+            and not urlsplit(href).scheme and not urlsplit(href).netloc
+            and not urlsplit(href).fragment
+            and (path.parent / unquote(urlsplit(href).path)).resolve() == target.resolve()
+            for level, _, href, parent in nav.items
+        ), f"{path}: {board} is not a direct child of {title}"
+    print(f"[PASS] Direct hardware board navigation and legacy anchor: {path}")
+
+
 def check_output(output):
     output = output.resolve()
     for required in ("index.html", "walkthroughs/renode.html", "glossary.html", "search.html"):
@@ -142,9 +171,45 @@ def check_output(output):
     print(f"[PASS] Build identification in {len(pages)} generated pages: {output}")
     print(f"[PASS] Presentation assets in {len(pages)} generated pages: {output}")
     check_navigation(output)
+    check_hardware_navigation(output)
 
 
 class PresentationTests(unittest.TestCase):
+    def test_hardware_navigation(self):
+        # Exercise the generated-HTML checker with the same RTD toctree levels
+        # used by the site. The old extra heading must cause a failure.
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            path = output / "hardware/index.html"
+            path.parent.mkdir()
+            for board in ("ulx3s", "ulx4m", "ulx5m"):
+                target = path.parent / board / "index.html"
+                target.parent.mkdir()
+                target.touch()
+            for lang, title, anchor in (
+                ("en", "Hardware Guides", "why-a-hardware-guide"),
+                ("fr", "Guides mat\u00e9riels", "pourquoi-un-guide-materiel"),
+                ("hr", "Hardverski vodi\u010di", "zasto-hardverski-vodic"),
+            ):
+                with self.subTest(language=lang):
+                    links = "".join(
+                        f'<li class="toctree-l2"><a href="{board}/index.html">{board}</a></li>'
+                        for board in ("ulx3s", "ulx4m", "ulx5m")
+                    )
+                    start = (f'<html lang="{lang}"><body><ul><li class="toctree-l1">'
+                             f'<a href="#">{title}</a><ul>')
+                    end = f'</ul></li></ul><p id="{anchor}">Introduction</p></body></html>'
+                    good = start + links + end
+                    path.write_text(good, encoding="utf-8")
+                    check_hardware_navigation(output)
+                    nested = (f'<li class="toctree-l2"><a href="#{anchor}">Intro</a><ul>'
+                              + links.replace("toctree-l2", "toctree-l3") + '</ul></li>')
+                    for bad in (start + nested + end, good.replace(f'id="{anchor}"', ''),
+                                good.replace('href="ulx4m/index.html"', 'href="missing.html"')):
+                        path.write_text(bad, encoding="utf-8")
+                        with self.assertRaises(AssertionError):
+                            check_hardware_navigation(output)
+
     def test_build_identity(self):
         old_path = sys.path[:]
         try:
