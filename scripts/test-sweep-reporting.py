@@ -347,7 +347,8 @@ class TestMonthlyCompletion(unittest.TestCase):
                     'SWEEP_TARGETS': 'ulx3s-85f ulx5m-gs', 'GITHUB_REPOSITORY_ID': '7',
                     'GITHUB_SERVER_URL': 'https://github.com', 'SEED_FIRST': '1', 'SEED_LAST': '260'}
         self.ids = {'ulx3s-85f': '1', 'ulx5m-gs': '2'}
-        self.states = {board: dict(run(int(run_id), board=board), event='workflow_dispatch')
+        self.states = {board: dict(run(int(run_id), board=board), event='workflow_dispatch',
+                                   path='.github/workflows/ulx4m-ld-seed-sweep.yml')
                        for board, run_id in self.ids.items()}
         self.row = {'recommended_seed': '17', 'highest_margin_seed': '31', 'fastest_pass_seed': '17',
                     'pass_count': '200', 'seeds': '260', 'timing_fail_count': '60',
@@ -390,7 +391,9 @@ class TestMonthlyCompletion(unittest.TestCase):
 
     def test_wait_refuses_wrong_identity(self):
         for wrong in (dict(self.states['ulx3s-85f'], id=99),
-                      dict(self.states['ulx3s-85f'], head_branch='main'), self.states['ulx5m-gs']):
+                      dict(self.states['ulx3s-85f'], head_branch='main'),
+                      dict(self.states['ulx3s-85f'], path='.github/workflows/other.yml'),
+                      self.states['ulx5m-gs']):
             with patch.dict(MODULE['wait_for_runs'].__globals__, {'api': lambda endpoint: wrong}):
                 self.assertEqual(MODULE['wait_for_runs']('owner/repo', 'develop', '7', {'ulx3s-85f': '1'}), {})
 
@@ -453,6 +456,81 @@ class TestMonthlyCompletion(unittest.TestCase):
                             {'ulx3s-85f': '1', 'ulx5m-gs': '1'}):
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                     MODULE['completion_report'](invalid, [])
+
+
+    def test_collection_map_parsing(self):
+        parse = MODULE['collection_run_ids']
+        self.assertEqual(parse('{"ulx3s-85f":1,"ulx5m-gs":"2"}'), self.ids)
+        for invalid in ('{}', '[]', 'null', '{', '{"ulx3s-85f":1,"ulx3s-85f":2}'):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                parse(invalid)
+        with patch.dict(os.environ, self.env):
+            for invalid in ('{"ulx3s-85f":true}', '{"ulx3s-85f":1.0}', '{"ulx3s-85f":0}',
+                            '{"ulx3s-85f":[]}', '{"unknown":1}', '{"ulx3s-85f":1,"ulx5m-gs":1}'):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    MODULE['completion_report'](parse(invalid), [], collection_only=True)
+            with self.assertRaises(ValueError):
+                MODULE['completion_report']({}, [], collection_only=True)
+
+    def test_collection_subset_and_mixed_seed_ranges(self):
+        # Collection uses each run's own range, ignoring the dispatch defaults.
+        states = dict(self.states)
+        states['ulx5m-gs'] = dict(states['ulx5m-gs'], display_title='FPGA seed sweep - ulx5m-gs - GateMate -\n12 MHz -\nseeds 750-799')
+        custom = dict(self.row, seeds='50', pass_count='40', seed_first='750', seed_last='799',
+                      recommended_seed='750', highest_margin_seed='799', fastest_pass_seed='750')
+        calls = []
+        def result(repo, branch, board, candidate):
+            calls.append(board)
+            return (custom if board == 'ulx5m-gs' else self.row), 'Compact history'
+        with patch.dict(os.environ, dict(self.env, SEED_FIRST='ignored', SEED_LAST='')), patch.dict(MODULE['completion_report'].__globals__, {
+            'wait_for_runs': lambda *args: {board: states[board] for board in args[3]},
+            'get_result': result,
+        }):
+            rows = []
+            output, failed = MODULE['completion_report']({'ulx5m-gs': '2'}, rows, collection_only=True)
+            self.assertFalse(failed)
+            self.assertEqual(calls, ['ulx5m-gs'])
+            self.assertEqual(rows[0]['requested_seed_first'], '750')
+            self.assertIn('Collection IDs supplied: 1 / 1', output)
+            self.assertIn('40 / 50 (80.0%)', output)
+            self.assertNotIn('ulx3s-85f', output)
+            rows = []
+            output, failed = MODULE['completion_report'](self.ids, rows, collection_only=True)
+            self.assertFalse(failed)
+            self.assertIn('Requested seeds across known run ranges: 310 (2 / 2 boards)', output)
+            self.assertIn('240 / 310 (77.4%)', output)
+            self.assertEqual([row['requested_seed_last'] for row in rows], ['260', '799'])
+
+    def test_custom_dispatch_range(self):
+        board = 'ulx3s-85f'
+        state = dict(self.states[board], display_title='FPGA seed sweep - monthly - ulx3s-85f - 25 MHz - seeds 501-600')
+        row = dict(self.row, seeds='100', pass_count='90', seed_first='501', seed_last='600',
+                   recommended_seed='501', highest_margin_seed='600', fastest_pass_seed='501')
+        with patch.dict(os.environ, dict(self.env, SWEEP_TARGETS=board, SEED_FIRST='501', SEED_LAST='600')), patch.dict(MODULE['completion_report'].__globals__, {
+            'wait_for_runs': lambda *args: {board: state}, 'get_result': lambda *args: (row, 'Compact history'),
+        }):
+            output, failed = MODULE['completion_report']({board: '1'}, [])
+            self.assertFalse(failed)
+            self.assertIn('Requested seed range: 501-600; total requested: 100', output)
+            self.assertIn('90 / 100 (90.0%)', output)
+
+    def test_same_count_wrong_range_rejected(self):
+        # A matching count is insufficient if either endpoint is wrong.
+        board = 'ulx3s-85f'
+        row = dict(self.row, seed_first='261', seed_last='520')
+        with patch.dict(os.environ, dict(self.env, SWEEP_TARGETS=board)), patch.dict(MODULE['completion_report'].__globals__, {
+            'wait_for_runs': lambda *args: {board: self.states[board]}, 'get_result': lambda *args: (row, 'Compact history'),
+        }):
+            for collection_only in (False, True):
+                output, failed = MODULE['completion_report']({board: '1'}, [], collection_only=collection_only)
+                self.assertTrue(failed)
+                self.assertIn('Completion status: INCOMPLETE / FAILED', output)
+        state = dict(self.states[board], display_title='FPGA seed sweep - ulx3s-85f - 25 MHz - seeds 261-520')
+        with patch.dict(os.environ, dict(self.env, SWEEP_TARGETS=board)), patch.dict(MODULE['completion_report'].__globals__, {
+            'wait_for_runs': lambda *args: {board: state}, 'get_result': lambda *args: (row, 'Compact history'),
+        }):
+            output, failed = MODULE['completion_report']({board: '1'}, [])
+            self.assertTrue(failed)
 
 
 if __name__ == '__main__':

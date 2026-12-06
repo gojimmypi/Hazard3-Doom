@@ -1,4 +1,6 @@
 name: Monthly FPGA seed sweeps
+# The Actions list shows the requested mode, not the eventual run outcome.
+run-name: "Monthly FPGA seed sweeps - ${{ inputs.report_only && inputs.collection_run_ids && 'Invalid mode (conflicting inputs)' || inputs.collection_run_ids && 'Collection only (existing run IDs)' || inputs.report_only && 'Report only (latest jobs)' || 'New sweeps requested' }}"
 
 on:
   schedule:
@@ -9,16 +11,39 @@ on:
         description: Generate the latest seed report without dispatching sweeps
         type: boolean
         default: false
+      collection_run_ids:
+        description: 'Collection only: JSON object of board names and existing run IDs (blank to dispatch)'
+        type: string
+        default: ''
+      seed_first:
+        description: First seed for a new sweep (positive 32-bit integer)
+        type: string
+        default: '1'
+      seed_count:
+        description: Number of consecutive seeds per board (1-512)
+        type: string
+        default: '260'
+      sweep_target:
+        description: Board(s) to dispatch for a new sweep
+        type: choice
+        default: all
+        options:
+          - all
+          - ulx3s-85f
+          - ulx3s-12f
+          - ulx3s-45f
+          - ulx4m-ld-85f
+          - ulx5m-gs
 
 permissions:
   actions: write
   contents: read
 
-# Both jobs must use the same target branch, board list and seed range.
+# Both jobs must use the same target branch and board list. The dispatcher validates the seed range.
 env:
   TARGET_REF: develop
-  SEED_FIRST: '1'
-  SEED_LAST: '260'
+  SEED_FIRST: ${{ inputs.seed_first || '1' }}
+  SEED_COUNT: ${{ inputs.seed_count || '260' }}
   SWEEP_TARGETS: ulx3s-85f ulx3s-12f ulx3s-45f ulx4m-ld-85f ulx5m-gs
 
 concurrency:
@@ -32,6 +57,9 @@ jobs:
     outputs:
       sweep_runs: ${{ steps.launch.outputs.sweep_runs }}
       reporting_sha: ${{ steps.reporting_checkout.outputs.commit }}
+      mode: ${{ steps.configuration.outputs.mode }}
+      targets: ${{ steps.configuration.outputs.targets }}
+      seed_last: ${{ steps.configuration.outputs.seed_last }}
     env:
       GH_TOKEN: ${{ github.token }}
       SWEEP_WORKFLOW: ulx4m-ld-seed-sweep.yml
@@ -39,10 +67,59 @@ jobs:
       MAX_PARALLEL: '4'
       SEEDS_PER_JOB: '2'
     steps:
+      - name: Validate monthly workflow inputs
+        id: configuration
+        env:
+          REPORT_ONLY: ${{ inputs.report_only }}
+          COLLECTION_RUN_IDS: ${{ inputs.collection_run_ids }}
+          SWEEP_TARGET: ${{ inputs.sweep_target || 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # A nonempty collection map always disables dispatch. Reject conflicting
+          # modes rather than silently launching or collecting the wrong jobs.
+          if [[ -n "${COLLECTION_RUN_IDS}" ]]; then
+              if [[ "${REPORT_ONLY}" == true ]]; then
+                  echo '::error::report_only and collection_run_ids are mutually exclusive.'
+                  exit 1
+              fi
+              printf 'mode=collect\ntargets=%s\n' "${SWEEP_TARGETS}" >> "${GITHUB_OUTPUT}"
+              exit 0
+          fi
+          if [[ "${REPORT_ONLY}" == true ]]; then
+              printf 'mode=report\n' >> "${GITHUB_OUTPUT}"
+              exit 0
+          fi
+
+          # Restrict input to canonical decimal digits before Bash arithmetic:
+          # leading zeros would imply octal, and long integers could overflow.
+          # All boards support 512 seeds with two seeds per job (256 matrix jobs).
+          if [[ ! "${SEED_FIRST}" =~ ^[1-9][0-9]{0,9}$ || ! "${SEED_COUNT}" =~ ^[1-9][0-9]{0,2}$ ]]; then
+              echo '::error::seed_first and seed_count must be positive decimal integers without leading zeros.'
+              exit 1
+          fi
+          seed_last=$((SEED_FIRST + SEED_COUNT - 1))
+          if (( SEED_COUNT > 512 || seed_last > 2147483647 )); then
+              echo '::error::seed_count must be 1-512 and the last seed must not exceed 2147483647.'
+              exit 1
+          fi
+          targets="${SWEEP_TARGETS}"
+          if [[ "${SWEEP_TARGET}" != all ]]; then
+              # Match a complete board token in the fixed allowlist.
+              if [[ " ${SWEEP_TARGETS} " != *" ${SWEEP_TARGET} "* || "${SWEEP_TARGET}" == *[[:space:]]* ]]; then
+                  echo '::error::Unknown sweep_target.'
+                  exit 1
+              fi
+              targets="${SWEEP_TARGET}"
+          fi
+          printf 'mode=dispatch\ntargets=%s\nseed_last=%s\n' "${targets}" "${seed_last}" >> "${GITHUB_OUTPUT}"
+
       # Scheduled workflows run from the default branch; the reporting helper
       # must come from the same target branch used for the new sweep dispatches.
       - name: Check out reporting script
         id: reporting_checkout
+        if: ${{ steps.configuration.outputs.mode != 'collect' }}
         uses: actions/checkout@v7
         continue-on-error: true
         with:
@@ -51,6 +128,7 @@ jobs:
           persist-credentials: false
 
       - name: Latest best seeds and previous sweep results
+        if: ${{ steps.configuration.outputs.mode != 'collect' }}
         # Reporting is informational. An unavailable or expired result must
         # never prevent the scheduled FPGA sweeps from being dispatched.
         continue-on-error: true
@@ -59,7 +137,7 @@ jobs:
         run: python3 scripts/report-monthly-sweep-history.py
 
       - name: Upload monthly sweep report
-        if: ${{ always() }}
+        if: ${{ always() && (steps.configuration.outputs.mode == 'dispatch' || steps.configuration.outputs.mode == 'report') }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -69,12 +147,19 @@ jobs:
           retention-days: 90
 
       - name: Report-only mode
-        if: ${{ inputs.report_only }}
+        if: ${{ steps.configuration.outputs.mode == 'report' }}
         run: echo "Report-only mode; no FPGA sweeps dispatched." | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Collection-only mode
+        if: ${{ steps.configuration.outputs.mode == 'collect' }}
+        run: echo "Collection-only mode; no FPGA sweeps dispatched." | tee -a "${GITHUB_STEP_SUMMARY}"
 
       - name: Resolve latest OSS CAD Suite and launch sweeps
         id: launch
-        if: ${{ !inputs.report_only }}
+        if: ${{ steps.configuration.outputs.mode == 'dispatch' }}
+        env:
+          SEED_LAST: ${{ steps.configuration.outputs.seed_last }}
+          SWEEP_TARGETS: ${{ steps.configuration.outputs.targets }}
         shell: bash
         run: |
           set -euo pipefail
@@ -95,7 +180,7 @@ jobs:
               printf '## New monthly sweep dispatches\n\n'
               printf -- '- OSS CAD Suite: [%s](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/%s)\n' "${version}" "${version}"
               printf -- '- Target branch: `%s`\n' "${TARGET_REF}"
-              printf -- '- Seed range per board: %s-%s\n' "${SEED_FIRST}" "${SEED_LAST}"
+              printf -- '- Seed range per board: %s-%s (%s seeds)\n' "${SEED_FIRST}" "${SEED_LAST}" "${SEED_COUNT}"
               printf -- '- Maximum parallel jobs per sweep: %s\n' "${MAX_PARALLEL}"
               printf -- '- Seeds per job: %s; retain bitstreams: false\n' "${SEEDS_PER_JOB}"
               printf -- '- [FPGA sweep workflow](%s/%s/actions/workflows/%s)\n\n' "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${SWEEP_WORKFLOW}"
@@ -166,7 +251,8 @@ jobs:
     needs: dispatch
     # A partial dispatch still deserves a report. Do not start a collector for
     # report-only runs or when the parent workflow was explicitly cancelled.
-    if: ${{ !cancelled() && !inputs.report_only }}
+    # Invalid configuration must not start a collector or a dispatch.
+    if: ${{ !cancelled() && (needs.dispatch.outputs.mode == 'dispatch' || needs.dispatch.outputs.mode == 'collect') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     permissions:
@@ -175,7 +261,11 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       MONTHLY_REPORT_DIR: monthly-sweep-completion
-      MONTHLY_DISPATCH_RUNS: ${{ needs.dispatch.outputs.sweep_runs || '{}' }}
+      MONTHLY_DISPATCH_RUNS: ${{ inputs.collection_run_ids || needs.dispatch.outputs.sweep_runs || '{}' }}
+      MONTHLY_COLLECTION_ONLY: ${{ needs.dispatch.outputs.mode == 'collect' }}
+      SWEEP_TARGETS: ${{ needs.dispatch.outputs.targets }}
+      SEED_LAST: ${{ needs.dispatch.outputs.seed_last }}
+      SWEEP_WORKFLOW: ulx4m-ld-seed-sweep.yml
     steps:
       - name: Check out reporting script
         uses: actions/checkout@v7

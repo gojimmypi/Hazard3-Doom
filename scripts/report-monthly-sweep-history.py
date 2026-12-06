@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Report the latest completed sweep for each board without changing defaults."""
+"""Report historical or explicitly selected sweeps without changing defaults."""
 import csv
 import json
 import math
@@ -256,7 +256,8 @@ def wait_for_runs(repo, branch, repo_id, run_ids, wait_seconds=330*60, poll_seco
             try:
                 run = api(f'repos/{repo}/actions/runs/{run_id}')
                 if (str(run.get('id')) != run_id or not matches_board(run, board, repo_id, branch)
-                        or run.get('event') != 'workflow_dispatch'):
+                        or run.get('event') != 'workflow_dispatch'
+                        or run.get('path') != '.github/workflows/' + os.environ.get('SWEEP_WORKFLOW', 'ulx4m-ld-seed-sweep.yml')):
                     warning(f'Unexpected identity for {board}, run {run_id}; refusing its results.')
                     states.pop(board, None)
                     del pending[board]
@@ -288,7 +289,34 @@ def pass_rate(row):
     return f'{100 * passing / seeds:.1f}%' if seeds and passing is not None and passing <= seeds else 'N/A'
 
 
-def completion_report(run_ids, csv_rows):
+def run_seed_range(run):
+    # The normalized sweep title ends with the requested inclusive range.
+    # Collection-only runs can have different ranges; never assume 1-260.
+    match = re.search(r' - seeds ([0-9]+)-([0-9]+)$', ' '.join((run.get('display_title') or '').split()))
+    if match:
+        first, last = map(int, match.groups())
+        if 1 <= first <= last <= 2**31 - 1:
+            return first, last
+    return None
+
+
+def collection_run_ids(raw):
+    # Reject duplicate JSON keys instead of silently replacing a board's ID.
+    def unique_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f'Duplicate collection board: {key}')
+            result[key] = value
+        return result
+    run_ids = json.loads(raw, object_pairs_hook=unique_keys)
+    if not isinstance(run_ids, dict) or not run_ids:
+        raise ValueError('collection_run_ids must be a nonempty JSON object of board names and run IDs')
+    # Accept JSON integer IDs or decimal strings, but not booleans or floats.
+    return {board: str(value) if type(value) is int else value for board, value in run_ids.items()}
+
+
+def completion_report(run_ids, csv_rows, collection_only=False):
     repo = os.environ['GITHUB_REPOSITORY']
     branch = os.environ['TARGET_REF']
     boards = os.environ['SWEEP_TARGETS'].split()
@@ -300,24 +328,39 @@ def completion_report(run_ids, csv_rows):
             or any(not isinstance(value, str) or not re.fullmatch(r'[1-9][0-9]*', value)
                    for value in run_ids.values()) or len(set(run_ids.values())) != len(run_ids)):
         raise ValueError('Invalid monthly dispatch run ID map')
-    seed_first, seed_last = int(os.environ['SEED_FIRST']), int(os.environ['SEED_LAST'])
-    expected = seed_last - seed_first + 1
+    if collection_only:
+        if not run_ids:
+            raise ValueError('No collection run IDs supplied')
+        # A deliberately selected subset is not a partial dispatch failure.
+        boards = [board for board in boards if board in run_ids]
+        requested_range = None
+    else:
+        seed_first, seed_last = int(os.environ['SEED_FIRST']), int(os.environ['SEED_LAST'])
+        requested_range = (seed_first, seed_last)
     states = wait_for_runs(repo, branch, repo_id, run_ids)
     with ThreadPoolExecutor(max_workers=5) as pool:
         results = list(pool.map(lambda board: get_result(repo, branch, board, states[board])
                                 if states.get(board, {}).get('status') == 'completed'
                                 else ({}, 'Unavailable'), boards))
-    lines = ['## Consolidated monthly sweep results (new dispatches)', '',
-             f'Source: `{branch}`; exact run IDs returned by this monthly dispatch. No historical fallback.', '',
+    title = 'existing run IDs' if collection_only else 'new dispatches'
+    origin = 'supplied for collection' if collection_only else 'returned by this monthly dispatch'
+    lines = [f'## Consolidated monthly sweep results ({title})', '',
+             f'Source: `{branch}`; exact run IDs {origin}. No historical fallback.', '',
              '| Board | Child run / status | Recommended CI/default | Highest margin | Fastest PASS | PASS / seeds | PASS rate | Source |',
              '| --- | --- | --- | --- | --- | --- | --- | --- |']
     details = []
-    complete = successful = measured = passing_total = seed_total = 0
+    complete = successful = measured = passing_total = seed_total = requested_total = known_ranges = 0
     failed = False
     for board, (row, source) in zip(boards, results):
         run = states.get(board, {})
         run_id = run_ids.get(board, '')
         status = run.get('status', 'Status unavailable' if run_id else 'Dispatch failed / untracked')
+        actual_range = run_seed_range(run)
+        expected_range = actual_range if collection_only else requested_range
+        expected = expected_range[1] - expected_range[0] + 1 if expected_range else None
+        if expected is not None:
+            known_ranges += 1
+            requested_total += expected
         conclusion = run.get('conclusion') or ''
         terminal = status == 'completed'
         complete += terminal
@@ -326,8 +369,17 @@ def completion_report(run_ids, csv_rows):
         # but it must fail the parent completion job after the report is saved.
         passing, seeds = count(row, 'pass_count'), count(row, 'seeds')
         valid_counts = passing is not None and seeds is not None and 0 <= passing <= seeds and seeds > 0
-        has_result = (valid_counts and seeds == expected
+        # Check both endpoints, not merely the count: disjoint ranges may have
+        # equal lengths. Legacy log rows may omit endpoints; the run title still
+        # provides the requested range in that case.
+        row_first, row_last = count(row, 'seed_first'), count(row, 'seed_last')
+        range_matches = (expected_range is not None and actual_range == expected_range
+                         and (not row.get('seed_first') or row_first == expected_range[0])
+                         and (not row.get('seed_last') or row_last == expected_range[1]))
+        has_result = (valid_counts and seeds == expected and range_matches
                       and all(row.get(prefix + '_seed') for prefix in SELECTIONS.values()))
+        if terminal and not range_matches:
+            warning(f'Seed range mismatch or unavailable for {board}, run {run_id}.')
         failed |= not (terminal and conclusion == 'success' and has_result)
         if valid_counts:
             measured += 1
@@ -347,23 +399,30 @@ def completion_report(run_ids, csv_rows):
                              run_attempt=str(run.get('run_attempt', '')), status=status,
                              conclusion=conclusion, created_at=run.get('created_at', ''),
                              updated_at=run.get('updated_at', ''), source=source,
-                             pass_rate=pass_rate(row), head_sha=run.get('head_sha', '')))
+                             pass_rate=pass_rate(row), head_sha=run.get('head_sha', ''),
+                             requested_seed_first=str(expected_range[0]) if expected_range else '',
+                             requested_seed_last=str(expected_range[1]) if expected_range else ''))
         suite, route_suite = row.get('suite_version', ''), row.get('route_suite_version', '')
         toolchain = suite if suite == route_suite else f'{suite or "N/A"} / {route_suite or "N/A"}'
         seed_range = f'{row["seed_first"]}-{row["seed_last"]}' if row.get('seed_first') and row.get('seed_last') else 'N/A'
+        if seed_range == 'N/A' and actual_range:
+            seed_range = f'{actual_range[0]}-{actual_range[1]} (run title)'
         fmax = ' / '.join(md(row.get(f'clk_sys_{key}_mhz')) for key in ('median', 'max'))
         details.append([board, md(row.get('device')), md(row.get('clk_sys_required_mhz')), md(toolchain), seed_range, fmax,
                         md(row.get('synthesis_seconds')), md(row.get('median_route_seconds')),
                         md(row.get('timing_fail_count')), md(row.get('timeout_count')), md(row.get('tool_error_count')),
                         md(row.get('missing_count')), md((row.get('git_sha') or run.get('head_sha') or '')[:12])])
-    lines += ['', f'- Dispatch IDs recorded: {len(run_ids)} / {len(boards)}',
+    range_summary = (f'- Requested seeds across known run ranges: {requested_total} ({known_ranges} / {len(boards)} boards)'
+                     if collection_only else f'- Requested seed range: {seed_first}-{seed_last}; total requested: {requested_total}')
+    id_label = 'Collection IDs supplied' if collection_only else 'Dispatch IDs recorded'
+    lines += ['', f'- {id_label}: {len(run_ids)} / {len(boards)}',
               f'- Child workflows completed: {complete} / {len(boards)}; successful: {successful}',
-              f'- Requested seed range: {seed_first}-{seed_last}; total requested: {expected * len(boards)}',
+              range_summary,
               f'- Timing counts available: {measured} / {len(boards)} boards',
               f'- Timing PASS across reported boards only: {passing_total} / {seed_total} ({100 * passing_total / seed_total:.1f}%)'
               if seed_total else '- Timing PASS: N/A',
               '- Completion status: INCOMPLETE / FAILED' if failed else '- Completion status: SUCCESS', '',
-              '### Newly completed sweep configuration and performance', '',
+              '### Collected sweep configuration and performance' if collection_only else '### Newly completed sweep configuration and performance', '',
               '| Board | FPGA | Required sys MHz | OSS CAD synth / route | Seed range | Sys Fmax median / max MHz | Synthesis (s) | Median route (s) | Timing misses | Timeouts | Tool errors | Missing | Commit |',
               '| --- | --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |']
     lines += ['| ' + ' | '.join(row) + ' |' for row in details]
@@ -378,7 +437,10 @@ if __name__ == '__main__':
     completion = 'MONTHLY_DISPATCH_RUNS' in os.environ
     failed = False
     if completion:
-        output, failed = completion_report(json.loads(os.environ['MONTHLY_DISPATCH_RUNS']), csv_rows)
+        collection_only = os.environ.get('MONTHLY_COLLECTION_ONLY') == 'true'
+        raw_ids = os.environ['MONTHLY_DISPATCH_RUNS']
+        run_ids = collection_run_ids(raw_ids) if collection_only else json.loads(raw_ids)
+        output, failed = completion_report(run_ids, csv_rows, collection_only=collection_only)
     else:
         output = report(csv_rows)
     print(output, end='')
