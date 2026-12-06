@@ -4,11 +4,13 @@
 import csv
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -221,7 +223,9 @@ class ReportingTests(unittest.TestCase):
             expected = dict(seeds='7', completed='2', pass_count='1', timing_fail_count='1',
                             timeout_count='1', missing_count='1', tool_error_count='3',
                             clk_sys_min_mhz='20.00', clk_sys_median_mhz='25.00',
-                            clk_sys_max_mhz='30.00', median_route_seconds='110.0')
+                            clk_sys_max_mhz='30.00', median_route_seconds='110.0',
+                            recommended_seed='1', highest_margin_seed='1', fastest_pass_seed='1',
+                            recommended_worst_ratio='1.200000', recommended_route_seconds='100')
             for key, value in expected.items():
                 self.assertEqual(row[key], value, key)
             history = root / 'toolchain-history.csv'
@@ -229,6 +233,112 @@ class ReportingTests(unittest.TestCase):
                             '--output', str(history), str(performance), str(performance)], check=True)
             with history.open(newline='') as handle:
                 self.assertEqual(len(list(csv.DictReader(handle))), 1)
+
+
+MODULE = runpy.run_path(str(SCRIPT_DIR / 'report-monthly-sweep-history.py'))
+
+
+def run(id=1, board='ulx3s-85f', branch='develop', repo_id=7, attempt=1):
+    return {'id': id, 'head_repository': {'id': repo_id}, 'head_branch': branch,
+            'status': 'completed', 'created_at': f'2026-12-{id:02d}T00:00:00Z',
+            'display_title': f'FPGA seed sweep - monthly - {board} - LFE5U-85F-6 - 25 MHz - seeds 1-260',
+            'run_number': id, 'run_attempt': attempt, 'conclusion': 'success', 'head_sha': 'a'*40}
+
+
+class TestMonthlyReport(unittest.TestCase):
+    def test_latest_run(self):
+        candidates = [run(), run(2), run(3, branch='main'), run(4, repo_id=8), run(5, board='ulx3s-12f')]
+        candidates.append(dict(run(6), status='in_progress'))
+        candidates.append(dict(run(7, board='ulx3s-12f'), display_title='FPGA seed sweep - ulx3s-85f - ulx3s-12f - 40 MHz - seeds 1-260'))
+        self.assertEqual(MODULE['latest_run'](candidates, 'ulx3s-85f', '7', 'develop')['id'], 2)
+        self.assertIsNone(MODULE['latest_run'](candidates, 'ulx5m-gs', '7', 'develop'))
+
+    def test_multiline_api_titles(self):
+        # GitHub returns newlines in actual run names even though the web UI
+        # displays them as spaces. Cover the December 6 API title formats.
+        profiles = [
+            ('ulx3s-85f', 'LFE5U-85F-6', 25),
+            ('ulx3s-12f', 'LFE5U-12F-6', 40),
+            ('ulx3s-45f', 'LFE5U-45F-6', 40),
+            ('ulx4m-ld-85f', 'LFE5UM-85F-8', 40),
+            ('ulx5m-gs', 'GateMate', 12),
+        ]
+        candidates = [run()]
+        for number, (board, device, clock) in enumerate(profiles, 2):
+            candidate = run(number, board=board)
+            candidate['display_title'] = (
+                f'FPGA seed sweep - monthly - {board} - {device} -\n'
+                f'{clock} MHz -\nseeds 1-260')
+            candidates.append(candidate)
+        for number, (board, _, _) in enumerate(profiles, 2):
+            with self.subTest(board=board):
+                self.assertEqual(MODULE['latest_run'](candidates, board, '7', 'develop')['id'], number)
+
+    def test_latest_usable_result(self):
+        candidates = [run(3), run(2), run(1)]
+        full = {'recommended_seed': '17', 'highest_margin_seed': '31',
+                'fastest_pass_seed': '17'}
+        def result(repo, branch, board, candidate):
+            if candidate['id'] == 3:
+                return {'pass_count': '2'}, 'Compact history'
+            return full, 'Compact history'
+        with patch.dict(MODULE['latest_result'].__globals__, {'get_result': result}):
+            chosen, row, source = MODULE['latest_result']('owner/repo', 'develop', 'ulx3s-85f', candidates)
+        self.assertEqual(chosen['id'], 2)
+        self.assertEqual(row, full)
+        self.assertEqual(source, 'Compact history')
+
+    def test_history_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'history.csv'
+            path.write_text('board,run_id,run_attempt,ref,recommended_seed\nulx3s-85f,1,1,refs/heads/develop,99\nulx3s-85f,1,2,refs/heads/develop,17\nulx3s-85f,1,2,refs/heads/main,88\n', encoding='utf-8')
+            row = MODULE['history_row'](path, 'ulx3s-85f', run(attempt=2), 'develop')
+            self.assertEqual(row['recommended_seed'], '17')
+            self.assertEqual(MODULE['history_row'](path, 'ulx3s-85f', run(attempt=3), 'develop'), {})
+
+    def test_legacy(self):
+        log = 'timestamp | Recommended CI/default | 17 | clk_sys | 1.123x | 12.3% | 1:25 |\n- Timing-passing seeds: 20\n- Seeds expected: 260\n| Highest timing margin | 31 | clk_sys | 1.30x | 30.0% | 2:00 |\n| Fastest timing PASS | none | - | - | - | - |'
+        row = MODULE['legacy_selections'](log)
+        self.assertEqual(MODULE['seed_cell'](row, 'recommended'), '17 (12.3%, 1:25)')
+        self.assertEqual(MODULE['seed_cell'](row, 'fastest_pass'), 'none')
+        self.assertEqual(row['pass_count'], '20')
+        self.assertEqual(MODULE['seed_cell']({}, 'recommended'), 'N/A')
+
+    def test_legacy_history_keeps_structured_values(self):
+        # The legacy log supplies fields missing from an older CSV, but must
+        # not replace authoritative counts already recorded by the summarizer.
+        with patch.dict(MODULE['get_result'].__globals__, {
+            'gh': lambda *args: '',
+            'history_row': lambda *args: {'pass_count': '2', 'recommended_seed': ''},
+            'legacy_log': lambda *args: {'pass_count': '1', 'recommended_seed': '17'},
+        }):
+            row, source = MODULE['get_result']('owner/repo', 'develop', 'ulx3s-85f', run())
+        self.assertEqual(row['pass_count'], '2')
+        self.assertEqual(row['recommended_seed'], '17')
+        self.assertEqual(source, 'History + summary log')
+
+    def test_compact(self):
+        self.assertEqual(MODULE['seed_cell']({'recommended_seed': '17', 'recommended_worst_ratio': '1.123', 'recommended_route_seconds': '85'}, 'recommended'), '17 (12.3%, 85s)')
+        self.assertEqual(MODULE['seed_cell']({'recommended_seed': '17', 'recommended_worst_ratio': 'invalid'}, 'recommended'), '17')
+        self.assertEqual(MODULE['seed_cell']({'recommended_seed': '17', 'recommended_worst_ratio': 'NaN'}, 'recommended'), '17')
+
+    def test_report(self):
+        env = {'GITHUB_REPOSITORY': 'owner/repo', 'TARGET_REF': 'develop', 'SWEEP_WORKFLOW': 'sweep.yml', 'SWEEP_TARGETS': 'ulx3s-85f ulx5m-gs', 'GITHUB_REPOSITORY_ID': '7', 'GITHUB_SERVER_URL': 'https://github.com'}
+        # Mock API and downloads so these checks never dispatch or require a token.
+        with patch.dict(os.environ, env), patch.dict(MODULE['report'].__globals__, {
+            'api': lambda *args: [{'workflow_runs': []}, {'workflow_runs': [run()]}],
+            'get_result': lambda repo, branch, board, r: ({'recommended_seed': '17', 'pass_count': '1', 'seeds': '260'}, 'Compact history') if r else ({}, 'Unavailable')
+        }):
+            csv_rows = []
+            output = MODULE['report'](csv_rows)
+        self.assertEqual(len(csv_rows), 2)
+        self.assertEqual(csv_rows[0]['run_id'], '1')
+        self.assertEqual(csv_rows[1]['source'], 'Unavailable')
+        self.assertIn('17 |', output)
+        self.assertIn('1 / 260', output)
+        self.assertIn('No matching run', output)
+        self.assertIn('/actions/runs/1/attempts/1', output)
+
 
 
 if __name__ == '__main__':

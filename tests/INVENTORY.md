@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 25
+Files inventoried: 26
 
-Total bytes: 161277
+Total bytes: 164999
 
 ## Verification
 
@@ -47,6 +47,7 @@ should be identified before a public release.
 | `tb_ulx3s_fast_tag_ram.v` | 7496 | `a69d37a4a653dcf40df7bf9f68c1b952c6a02b61c4545e993c159b8ef2e6ac43` | REVIEW | File |
 | `tb_ulx3s_sram_dualport.v` | 5083 | `8404898390ab5300aa25031846a727bb69136d6869df61f3cf63a96c2a3bc946` | REVIEW | File |
 | `test-ecp5-seed-policy.sh` | 5584 | `99e4de1295cb5dfde4ff8d682315a48837309729018fbba05cda58fc848f9f37` | REVIEW | Shell script |
+| `test-monthly-sweep-history.py` | 3722 | `10ba2b2afa6adf4d1f0643f66696c66f3693070caf6cac42448ded6be3966413` | REVIEW | File |
 | `test-ulx3s-85f-sweep-timing.sh` | 6146 | `3cfe757b75c9158998e08ddd1e61686b7ae180d4458d4d2e2361fed0753c955c` | REVIEW | Shell script |
 | `test_host_tools.py` | 11216 | `a366d848a6a755411247a0eb3d5da4fe89e80106b4f54dd7a254d7aedd8ad3c1` | REVIEW | File |
 | `texture-verify/README.md` | 1939 | `7fcb52ce681009b52894ce8eed4c132642fb54aa132b60bfe140f65e50787bd5` | REVIEW | Markdown documentation |

@@ -362,6 +362,18 @@ def main() -> int:
         if preferred_by_speed else (passing_by_margin[0] if passing_by_margin else None)
     )
 
+    # Persist the exact selections shown in the Markdown summary. The compact
+    # history can then report them without downloading per-seed route artifacts.
+    performance = performance_row(args, metadata, configuration, rows)
+    for prefix, selected in (
+        ("recommended", recommended),
+        ("highest_margin", passing_by_margin[0] if passing_by_margin else None),
+        ("fastest_pass", passing_by_speed[0] if passing_by_speed else None),
+    ):
+        performance[f"{prefix}_seed"] = selected["seed"] if selected else "none"
+        performance[f"{prefix}_worst_ratio"] = selected["worst_required_ratio"] if selected else ""
+        performance[f"{prefix}_route_seconds"] = selected["route_seconds"] if selected else ""
+    write_performance(args.output_dir / "toolchain-performance.csv", performance)
     pass_seeds = ", ".join(str(row["seed"]) for row in passing)
     clock_pass_counts = {
         column: sum(

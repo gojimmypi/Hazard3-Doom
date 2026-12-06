@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '23 8 1 * *'
   workflow_dispatch:
+    inputs:
+      report_only:
+        description: Generate the latest seed report without dispatching sweeps
+        type: boolean
+        default: false
 
 permissions:
   actions: write
@@ -12,7 +17,6 @@ permissions:
 concurrency:
   group: monthly-fpga-seed-sweeps
   cancel-in-progress: false
-
 jobs:
   dispatch:
     name: Dispatch all board seed sweeps
@@ -22,12 +26,47 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TARGET_REF: develop
       SWEEP_WORKFLOW: ulx4m-ld-seed-sweep.yml
+      MONTHLY_REPORT_DIR: monthly-sweep-report
       SEED_FIRST: '1'
       SEED_LAST: '260'
       MAX_PARALLEL: '4'
       SEEDS_PER_JOB: '2'
+      SWEEP_TARGETS: ulx3s-85f ulx3s-12f ulx3s-45f ulx4m-ld-85f ulx5m-gs
     steps:
+      # Scheduled workflows run from the default branch; the reporting helper
+      # must come from the same target branch used for the new sweep dispatches.
+      - name: Check out reporting script
+        uses: actions/checkout@v7
+        continue-on-error: true
+        with:
+          ref: ${{ env.TARGET_REF }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Latest best seeds and previous sweep results
+        # Reporting is informational. An unavailable or expired result must
+        # never prevent the scheduled FPGA sweeps from being dispatched.
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: bash
+        run: python3 scripts/report-monthly-sweep-history.py
+
+      - name: Upload monthly sweep report
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: monthly-sweep-report
+          path: monthly-sweep-report/
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Report-only mode
+        if: ${{ inputs.report_only }}
+        run: echo "Report-only mode; no FPGA sweeps dispatched." | tee -a "${GITHUB_STEP_SUMMARY}"
+
       - name: Resolve latest OSS CAD Suite and launch sweeps
+        if: ${{ !inputs.report_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -42,13 +81,25 @@ jobs:
           echo "Target branch: ${TARGET_REF}"
           echo "Seed range: ${SEED_FIRST}-${SEED_LAST}"
 
+          # Write the requested configuration before dispatching, then append
+          # each board outcome so a partial dispatch remains visible.
+          {
+              printf '## New monthly sweep dispatches\n\n'
+              printf -- '- OSS CAD Suite: [%s](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/%s)\n' "${version}" "${version}"
+              printf -- '- Target branch: `%s`\n' "${TARGET_REF}"
+              printf -- '- Seed range per board: %s-%s\n' "${SEED_FIRST}" "${SEED_LAST}"
+              printf -- '- Maximum parallel jobs per sweep: %s\n' "${MAX_PARALLEL}"
+              printf -- '- Seeds per job: %s; retain bitstreams: false\n' "${SEEDS_PER_JOB}"
+              printf -- '- [FPGA sweep workflow](%s/%s/actions/workflows/%s)\n\n' "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${SWEEP_WORKFLOW}"
+              printf '| Board | Dispatch status |\n| --- | --- |\n'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
           # Read the target workflow to verify its current input schema.
           # Support both the existing dual-version interface and the newer
           # single-version interface without selecting different toolchains.
           workflow_yaml="$(gh api --method GET \
               "repos/${GITHUB_REPOSITORY}/contents/.github/workflows/${SWEEP_WORKFLOW}" \
               -f ref="${TARGET_REF}" --jq '.content' | base64 --decode)"
-
           version_args=()
           if grep -Eq '^      oss_cad_suite_version:' <<< "${workflow_yaml}"; then
               version_args=(-f "oss_cad_suite_version=${version}")
@@ -61,7 +112,10 @@ jobs:
               exit 1
           fi
 
-          targets=(ulx3s-85f ulx3s-12f ulx3s-45f ulx4m-ld-85f ulx5m-gs)
+          # Use the same board list as the historical report to avoid drift.
+          # read -a splits the fixed whitespace-separated list into Bash array
+          # elements without pathname expansion.
+          read -r -a targets <<< "${SWEEP_TARGETS}"
           failures=0
           for target in "${targets[@]}"; do
               echo "Dispatching ${target} (${SEEDS_PER_JOB} seeds/job)"
@@ -77,11 +131,16 @@ jobs:
                   -f retain_bitstreams=false \
                   "${version_args[@]}"; then
                   echo "Dispatched ${target} using ${version}"
+                  printf '| %s | Accepted |\n' "${target}" >> "${GITHUB_STEP_SUMMARY}"
               else
                   echo "::error::Dispatch failed for ${target}"
+                  printf '| %s | FAILED |\n' "${target}" >> "${GITHUB_STEP_SUMMARY}"
+
+                  # Count all independent dispatch failures before failing CI.
                   failures=$((failures + 1))
               fi
           done
+          printf '\nDispatch acceptance does not mean routing or timing has passed.\n' >> "${GITHUB_STEP_SUMMARY}"
           if (( failures > 0 )); then
               exit 1
           fi
