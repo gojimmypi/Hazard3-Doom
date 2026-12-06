@@ -1,5 +1,189 @@
 # ulx4m-ld-85f seed sweep
 
+## OSS CAD Suite 2026-12-05
+
+From: https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555006125
+
+Default routing settings: `scripts/ecp5-board-defaults.sh`.
+
+## Generated ulx4m-ld-85f seed sweep summary
+
+- Synthesis duration: 0:46 (46 seconds)
+- Seeds expected: 260
+- Routes completed: 260
+- Timed-out seeds: 0
+- TIMEOUT seed values: none
+- Timing-passing seeds: 239
+- PASS seed values: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 131, 132, 133, 134, 135, 137, 138, 139, 141, 142, 144, 145, 146, 147, 148, 149, 151, 152, 153, 154, 155, 156, 157, 158, 159, 161, 162, 163, 164, 165, 166, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 179, 180, 181, 182, 183, 184, 185, 186, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 217, 218, 219, 220, 221, 222, 223, 226, 227, 228, 229, 230, 231, 232, 233, 235, 236, 237, 238, 239, 240, 241, 242, 244, 245, 246, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260
+- Best combined-margin PASS seed: 95
+- Fastest timing-passing seed: 1
+- Completed routes with timing failure: 21
+- Route/tool failures: 0
+- Missing seed results: 0
+
+## Recommended seeds
+
+Preferred worst-clock margin: 10% (selection policy, not a timing requirement).
+
+A CI/default seed favors short routing time while meeting the preferred margin.
+Only timing-passing seeds are considered. If none meets the margin preference,
+the highest-margin passing seed is reported as a fallback.
+
+| Selection | Seed | Limiting clock | Worst ratio | Margin | Route time |
+| :--- | ---: | :--- | ---: | ---: | ---: |
+| Recommended CI/default | 80 | clk_sys | 1.101x | 10.1% | 1:53 |
+| Highest timing margin | 95 | clk_sys | 1.129x | 12.9% | 2:22 |
+| Fastest timing PASS | 1 | clk_sys | 1.089x | 8.9% | 1:47 |
+| Fastest PASS with >= 10% margin | 80 | clk_sys | 1.101x | 10.1% | 1:53 |
+
+## Required clocks
+
+
+Frozen netlist SHA-256: `d6a9388a453c71791c334b50f0ddba711a66b41336e38f689a5f6cb7e35edace`
+- clk_sys: 40.00 MHz
+- LiteDRAM user: 60.01 MHz
+- video pixel: 50.00 MHz
+- TMDS x5: 250.00 MHz
+- init_clk: 25.00 MHz
+
+## Per-clock closure
+
+- clk_sys: 244/260
+- LiteDRAM user: 256/260
+- video pixel: 260/260
+- TMDS x5: 260/260
+- init_clk: 260/260
+
+## Workflow configuration
+
+- experiment_init_target_mhz: 25.00
+- experiment_litedram_target_mhz: 60.01
+- experiment_sys_target_mhz: board-default
+- experiment_tmds_target_mhz: board-default
+- experiment_video_target_mhz: board-default
+- git_sha: 104a32d67872a7055154556fef28a03e8b7fd5bb
+- hdmi_output_resolution: 1024x600
+- heap_critexp: 2
+- heap_timingweight: 30
+- max_parallel: 4
+- netlist: build/fpga_ulx4m_ld.json
+- nextpnr_extra_args: (none)
+- nextpnr_version: "nextpnr-ecp5" -- Next Generation Place and Route (Version nextpnr-0.11.1-146-gff473630)
+- packer_name: ecppack
+- packer_sha256: 3485a54d9015b8f08a6ed1c22155ddc9b8b2d1f210997dd1c9a7c7e95ce86aec
+- placer: heap
+- retain_bitstreams: false
+- route_constraint: third_party/Hazard3/example_soc/synth/fpga_ulx4m_ld.lpf
+- route_kill_after_seconds: 30
+- route_oss_cad_suite_version: 2026-12-05
+- route_timeout_seconds: 7200
+- router: router1
+- router2_alt_weights: false
+- seed_first: 1
+- seed_kill_after_seconds: 30
+- seed_last: 260
+- seed_timeout_seconds: 7600
+- seeds_per_job: 2
+- sweep_dir: build/ulx4m-ld-seed-sweep/40mhz-serv-tw30
+- synth_oss_cad_suite_version: 2026-12-05
+- target: ulx4m-ld-85f
+- timing_constraint: (none)
+- tmg_ripup: false
+- ulx3s_12f_memory_profile: 32m
+- ulx3s_85f_cache_addr_pipeline: 0
+- ulx3s_85f_cache_tag_pipeline: 0
+- ulx3s_85f_extended_modes: 0
+- ulx3s_85f_registered_read_hits: 0
+- ulx3s_85f_sram_dual_port_rw: 0
+- ulx3s_85f_sram_write_buffer: 1
+- ulx3s_85f_tag_ram_mode: 0
+- ulx4m_litedram_cpu: serv
+- ulx4m_sys_clk_mhz: 40
+- ulx5m_heap_beta: 0.6
+- ulx5m_sys_clk_mhz: 12
+- yosys_version: Yosys 0.71+207 (git sha1 1813f7b2b, Release, Clang /usr/bin/clang++ 21.1.8)
+
+## Closest to full timing closure
+
+| Seed | Result | clk_sys | LiteDRAM user | video pixel | TMDS x5 | init_clk | Limiting | Worst ratio | Route time |
+| ---: | :---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: | ---: |
+| 95 | PASS | 45.18 | 75.83 | 59.40 | 346.50 | 346.62 | clk_sys_mhz | 1.129x | 2:22 |
+| 145 | PASS | 45.10 | 72.17 | 66.62 | 336.47 | 370.51 | clk_sys_mhz | 1.127x | 2:44 |
+| 96 | PASS | 44.99 | 68.39 | 60.12 | 364.83 | 359.32 | clk_sys_mhz | 1.125x | 2:56 |
+| 155 | PASS | 44.92 | 70.26 | 61.29 | 300.03 | 339.33 | clk_sys_mhz | 1.123x | 2:48 |
+| 33 | PASS | 44.91 | 68.13 | 68.12 | 353.48 | 338.18 | clk_sys_mhz | 1.123x | 3:05 |
+| 172 | PASS | 44.87 | 68.45 | 72.90 | 326.80 | 340.25 | clk_sys_mhz | 1.122x | 2:25 |
+| 110 | PASS | 44.86 | 67.84 | 67.78 | 344.00 | 380.37 | clk_sys_mhz | 1.121x | 3:40 |
+| 39 | PASS | 44.81 | 72.52 | 59.71 | 351.12 | 361.27 | clk_sys_mhz | 1.120x | 2:59 |
+| 171 | PASS | 44.77 | 72.45 | 64.53 | 356.25 | 339.79 | clk_sys_mhz | 1.119x | 2:32 |
+| 16 | PASS | 44.75 | 71.33 | 65.86 | 324.25 | 348.55 | clk_sys_mhz | 1.119x | 3:13 |
+| 50 | PASS | 44.72 | 73.04 | 60.13 | 335.91 | 359.97 | clk_sys_mhz | 1.118x | 2:37 |
+| 146 | PASS | 45.26 | 67.00 | 65.87 | 347.10 | 302.21 | litedram_user_mhz | 1.116x | 3:25 |
+| 76 | PASS | 44.61 | 73.60 | 70.39 | 337.95 | 337.72 | clk_sys_mhz | 1.115x | 3:09 |
+| 42 | PASS | 44.60 | 69.70 | 63.79 | 375.23 | 316.66 | clk_sys_mhz | 1.115x | 3:06 |
+| 64 | PASS | 44.59 | 70.17 | 65.77 | 301.48 | 305.25 | clk_sys_mhz | 1.115x | 3:30 |
+| 118 | PASS | 44.59 | 67.63 | 66.51 | 365.76 | 315.36 | clk_sys_mhz | 1.115x | 3:06 |
+| 169 | PASS | 44.59 | 69.08 | 70.87 | 377.79 | 307.69 | clk_sys_mhz | 1.115x | 3:06 |
+| 37 | PASS | 44.47 | 72.30 | 72.99 | 340.25 | 359.45 | clk_sys_mhz | 1.112x | 2:55 |
+| 233 | PASS | 45.75 | 66.65 | 70.96 | 340.48 | 313.48 | litedram_user_mhz | 1.111x | 2:49 |
+| 86 | PASS | 44.41 | 67.50 | 61.09 | 369.41 | 303.58 | clk_sys_mhz | 1.110x | 2:58 |
+
+## Timing-passing seeds by combined margin
+
+| Seed | Result | clk_sys | LiteDRAM user | video pixel | TMDS x5 | init_clk | Limiting | Worst ratio | Route time |
+| ---: | :---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: | ---: |
+| 95 | PASS | 45.18 | 75.83 | 59.40 | 346.50 | 346.62 | clk_sys_mhz | 1.129x | 2:22 |
+| 145 | PASS | 45.10 | 72.17 | 66.62 | 336.47 | 370.51 | clk_sys_mhz | 1.127x | 2:44 |
+| 96 | PASS | 44.99 | 68.39 | 60.12 | 364.83 | 359.32 | clk_sys_mhz | 1.125x | 2:56 |
+| 155 | PASS | 44.92 | 70.26 | 61.29 | 300.03 | 339.33 | clk_sys_mhz | 1.123x | 2:48 |
+| 33 | PASS | 44.91 | 68.13 | 68.12 | 353.48 | 338.18 | clk_sys_mhz | 1.123x | 3:05 |
+| 172 | PASS | 44.87 | 68.45 | 72.90 | 326.80 | 340.25 | clk_sys_mhz | 1.122x | 2:25 |
+| 110 | PASS | 44.86 | 67.84 | 67.78 | 344.00 | 380.37 | clk_sys_mhz | 1.121x | 3:40 |
+| 39 | PASS | 44.81 | 72.52 | 59.71 | 351.12 | 361.27 | clk_sys_mhz | 1.120x | 2:59 |
+| 171 | PASS | 44.77 | 72.45 | 64.53 | 356.25 | 339.79 | clk_sys_mhz | 1.119x | 2:32 |
+| 16 | PASS | 44.75 | 71.33 | 65.86 | 324.25 | 348.55 | clk_sys_mhz | 1.119x | 3:13 |
+| 50 | PASS | 44.72 | 73.04 | 60.13 | 335.91 | 359.97 | clk_sys_mhz | 1.118x | 2:37 |
+| 146 | PASS | 45.26 | 67.00 | 65.87 | 347.10 | 302.21 | litedram_user_mhz | 1.116x | 3:25 |
+| 76 | PASS | 44.61 | 73.60 | 70.39 | 337.95 | 337.72 | clk_sys_mhz | 1.115x | 3:09 |
+| 42 | PASS | 44.60 | 69.70 | 63.79 | 375.23 | 316.66 | clk_sys_mhz | 1.115x | 3:06 |
+| 64 | PASS | 44.59 | 70.17 | 65.77 | 301.48 | 305.25 | clk_sys_mhz | 1.115x | 3:30 |
+| 118 | PASS | 44.59 | 67.63 | 66.51 | 365.76 | 315.36 | clk_sys_mhz | 1.115x | 3:06 |
+| 169 | PASS | 44.59 | 69.08 | 70.87 | 377.79 | 307.69 | clk_sys_mhz | 1.115x | 3:06 |
+| 37 | PASS | 44.47 | 72.30 | 72.99 | 340.25 | 359.45 | clk_sys_mhz | 1.112x | 2:55 |
+| 233 | PASS | 45.75 | 66.65 | 70.96 | 340.48 | 313.48 | litedram_user_mhz | 1.111x | 2:49 |
+| 86 | PASS | 44.41 | 67.50 | 61.09 | 369.41 | 303.58 | clk_sys_mhz | 1.110x | 2:58 |
+
+## Fastest timing-passing seeds
+
+| Seed | Result | clk_sys | LiteDRAM user | video pixel | TMDS x5 | init_clk | Limiting | Worst ratio | Route time |
+| ---: | :---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: | ---: |
+| 1 | PASS | 43.57 | 66.93 | 68.40 | 343.52 | 330.80 | clk_sys_mhz | 1.089x | 1:47 |
+| 141 | PASS | 43.43 | 66.45 | 70.81 | 341.30 | 354.61 | clk_sys_mhz | 1.086x | 1:47 |
+| 38 | PASS | 43.26 | 67.32 | 71.06 | 344.23 | 335.68 | clk_sys_mhz | 1.081x | 1:53 |
+| 80 | PASS | 44.02 | 72.31 | 66.81 | 350.88 | 269.25 | clk_sys_mhz | 1.101x | 1:53 |
+| 71 | PASS | 42.67 | 71.98 | 59.12 | 358.04 | 321.65 | clk_sys_mhz | 1.067x | 1:58 |
+| 210 | PASS | 42.48 | 70.74 | 72.74 | 384.47 | 335.23 | clk_sys_mhz | 1.062x | 1:58 |
+| 81 | PASS | 42.20 | 67.97 | 71.86 | 309.98 | 358.55 | clk_sys_mhz | 1.055x | 2:00 |
+| 90 | PASS | 41.50 | 64.44 | 69.87 | 375.94 | 351.25 | clk_sys_mhz | 1.038x | 2:02 |
+| 164 | PASS | 42.65 | 68.22 | 70.10 | 338.29 | 338.87 | clk_sys_mhz | 1.066x | 2:02 |
+| 54 | PASS | 42.59 | 71.84 | 71.65 | 332.67 | 291.12 | clk_sys_mhz | 1.065x | 2:03 |
+| 70 | PASS | 43.90 | 67.49 | 68.52 | 339.10 | 363.64 | clk_sys_mhz | 1.097x | 2:04 |
+| 57 | PASS | 41.57 | 66.89 | 62.11 | 343.88 | 335.80 | clk_sys_mhz | 1.039x | 2:05 |
+| 132 | PASS | 42.95 | 68.05 | 70.89 | 347.71 | 362.71 | clk_sys_mhz | 1.074x | 2:06 |
+| 63 | PASS | 42.58 | 63.25 | 72.12 | 369.82 | 332.23 | litedram_user_mhz | 1.054x | 2:09 |
+| 181 | PASS | 42.69 | 67.28 | 67.61 | 341.06 | 308.93 | clk_sys_mhz | 1.067x | 2:09 |
+| 189 | PASS | 42.47 | 71.98 | 69.97 | 350.88 | 299.04 | clk_sys_mhz | 1.062x | 2:09 |
+| 121 | PASS | 44.09 | 73.31 | 67.70 | 338.29 | 358.42 | clk_sys_mhz | 1.102x | 2:11 |
+| 208 | PASS | 43.81 | 66.20 | 69.45 | 369.82 | 357.53 | clk_sys_mhz | 1.095x | 2:13 |
+| 6 | PASS | 43.36 | 78.81 | 69.66 | 339.44 | 342.82 | clk_sys_mhz | 1.084x | 2:14 |
+| 31 | PASS | 43.22 | 65.92 | 71.10 | 313.48 | 377.22 | clk_sys_mhz | 1.081x | 2:14 |
+
+The complete per-seed data is in `summary.csv`. Timing PASS/FAIL is
+recomputed from the required clocks in the frozen sweep metadata.
+`toolchain-performance.csv` records distributions and run provenance for comparison.
+
+## Historical sweep (OSS CAD Suite 2026-07-20)
+
 Apply updates to default ECP5 seeds in `scripts/ecp5-board-defaults.sh`.
 
 From: https://github.com/gojimmypi/Hazard3-Doom/actions/runs/38184822196

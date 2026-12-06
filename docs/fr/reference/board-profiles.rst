@@ -75,6 +75,63 @@ Voir :doc:`timing-sweeps` pour les options et la découverte d’horloges commun
 Validation FPGA actuelle
 ------------------------
 
+Les résultats routés suivants utilisent OSS CAD Suite ``2026-12-05`` (Yosys
+``0.71+207`` / ``1813f7b2b``, nextpnr ``0.11.1-146-gff473630``).
+Chaque carte utilise un netlist figé et les seeds 1 à 260. Les 1 300
+routages ont abouti ; 1 042 satisfont toutes les horloges requises. Les
+seeds sont sélectionnés selon :doc:`timing-sweeps`. Les rapports détaillés,
+avec les hash des netlists et la configuration du workflow, sont liés ci-dessous.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 8 18 25 13 16
+
+   * - Carte
+     - Seed
+     - Sys cible / routée (MHz)
+     - Autres horloges routées (MHz)
+     - PASS / total
+     - Marge / durée
+   * - `ULX3S 12F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555000792>`_
+     - 43
+     - 40 / 42.54
+     - pixel 88.17; TMDS 284.50
+     - 149/260 (57.3%)
+     - 6.3% / 0:54
+   * - `ULX3S 45F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555003575>`_
+     - 23
+     - 40 / 42.44
+     - pixel 92.61; TMDS 283.37
+     - 134/260 (51.5%)
+     - 6.1% / 1:09
+   * - `ULX3S 85F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47554998615>`_
+     - 111
+     - 25 / 29.18
+     - pixel 52.94; TMDS 264.48
+     - 260/260 (100.0%)
+     - 16.7% / 1:20
+   * - `ULX4M-LD 85F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555006125>`_
+     - 80
+     - 40 / 44.02
+     - utilisateur LiteDRAM 72.31; pixel 66.81; TMDS 350.88; init 269.25
+     - 239/260 (91.9%)
+     - 10.1% / 1:53
+   * - `ULX5M-GS <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555008189>`_
+     - 5
+     - 12 / 16.52
+     - n/a
+     - 260/260 (100.0%)
+     - 37.7% / 1:17
+
+Ces résultats de timing statique ne constituent pas une nouvelle qualification
+matérielle. Les seeds 12F et 45F sont des choix de repli à marge maximale :
+aucun PASS n’atteint la marge préférée de 10 %. Le résultat 85F concerne
+uniquement 25 MHz, le 45F reste un profil de sweep et le résultat GateMate
+concerne le moniteur sans vidéo à 12 MHz, non le chargeur SERV.
+
+Points de contrôle historiques
+------------------------------
+
 Les valeurs routées ci-dessous sont des points de contrôle de régression issus
 des builds du projet. Les révisions exactes, le SHA256 du netlist, les versions
 des outils CAD et les paramètres du sweep doivent être lus dans l'artifact

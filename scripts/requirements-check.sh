@@ -50,8 +50,10 @@ QUALIFIED_YOSYS_VERSION="Yosys 0.67+47"
 QUALIFIED_YOSYS_COMMIT="5f29546d8"
 QUALIFIED_NEXTPNR_VERSION="nextpnr-0.10-95-gddc6c8c8"
 QUALIFIED_TRELLIS_VERSION="Project Trellis ecppack Version 1.4-76-g73bd411"
-QUALIFIED_OSS_CAD_SUITE_VERSION="2026-07-20"
-QUALIFIED_OSS_CAD_TRELLIS_VERSION="Project Trellis ecppack Version 1.4-79-g56bb170"
+QUALIFIED_OSS_CAD_SUITE_VERSION="2026-12-05"
+QUALIFIED_OSS_CAD_YOSYS_VERSION="Yosys 0.71+207 (git sha1 1813f7b2b"
+QUALIFIED_OSS_CAD_NEXTPNR_VERSION="nextpnr-0.11.1-146-gff473630"
+QUALIFIED_OSS_CAD_TRELLIS_VERSION="Project Trellis ecppack Version 1.4-88-g2d12005"
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 if REPO_ROOT="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel 2>/dev/null)"; then
@@ -211,41 +213,6 @@ check_tool()
     return 0
 }
 
-check_qualified_tool()
-{
-    local command_name="$1"
-    local description="$2"
-    local install_hint="$3"
-    local expected_description="$4"
-    local expected_fragment_1="$5"
-    local expected_fragment_2="$6"
-    shift 6
-
-    local path=""
-    local output=""
-    local display_output=""
-
-    if ! path="$(command -v "${command_name}" 2>/dev/null)"; then
-        fail "Missing required tool: ${command_name} (${description})"
-        printf '       Install: %s\n' "${install_hint}"
-        return 0
-    fi
-
-    output="$("${path}" "$@" 2>&1 || true)"
-    display_output="$(normalize_first_line "${output}")"
-
-    if [[ "${output}" == *"${expected_fragment_1}"* ]] &&
-       { [[ -z "${expected_fragment_2}" ]] ||
-         [[ "${output}" == *"${expected_fragment_2}"* ]]; }; then
-        pass "${description}: ${display_output} (${path})"
-        return 0
-    fi
-
-    fail "${description} is not the qualified Hazard3-Doom version"
-    printf '       Found:    %s (%s)\n' "${display_output:-unknown}" "${path}"
-    printf '       Required: %s\n' "${expected_description}"
-    printf '       Install:  %s\n' "${install_hint}"
-}
 
 check_qualified_tool_two_versions()
 {
@@ -1021,21 +988,23 @@ else
 fi
 
 section "ECP5 FPGA build tools"
-check_qualified_tool \
+check_qualified_tool_two_versions \
     yosys \
     "Yosys synthesis" \
     "./scripts/install-yosys.sh" \
-    "${QUALIFIED_YOSYS_VERSION}, commit ${QUALIFIED_YOSYS_COMMIT}" \
-    "${QUALIFIED_YOSYS_VERSION}" \
-    "${QUALIFIED_YOSYS_COMMIT}" \
+    "${QUALIFIED_YOSYS_VERSION}, commit ${QUALIFIED_YOSYS_COMMIT} (pinned source build)" \
+    "${QUALIFIED_YOSYS_VERSION} (git sha1 ${QUALIFIED_YOSYS_COMMIT}" \
+    "${QUALIFIED_OSS_CAD_YOSYS_VERSION} (OSS CAD Suite ${QUALIFIED_OSS_CAD_SUITE_VERSION})" \
+    "${QUALIFIED_OSS_CAD_YOSYS_VERSION}" \
     -V
-check_qualified_tool \
+check_qualified_tool_two_versions \
     nextpnr-ecp5 \
     "nextpnr ECP5 place-and-route" \
     "./scripts/install-nextpnr-ecp5.sh" \
+    "${QUALIFIED_NEXTPNR_VERSION} (pinned source build)" \
     "${QUALIFIED_NEXTPNR_VERSION}" \
-    "${QUALIFIED_NEXTPNR_VERSION}" \
-    "" \
+    "${QUALIFIED_OSS_CAD_NEXTPNR_VERSION} (OSS CAD Suite ${QUALIFIED_OSS_CAD_SUITE_VERSION})" \
+    "${QUALIFIED_OSS_CAD_NEXTPNR_VERSION}" \
     --version
 check_qualified_tool_two_versions \
     ecppack \

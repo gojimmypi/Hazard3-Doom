@@ -41,7 +41,7 @@ EXPECTED_TRELLIS_VERSION="1.4-76-g73bd411"
 INSTALL_PREFIX="/usr/local"
 NEXTPNR_BUILD_DIR_NAME="build-hazard3-ecp5"
 
-DEFAULT_OSS_CAD_SUITE_VERSION="2026-07-20"
+DEFAULT_OSS_CAD_SUITE_VERSION="2026-12-05"
 OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-${DEFAULT_OSS_CAD_SUITE_VERSION}}"
 INSTALL_METHOD="release"
 
@@ -56,7 +56,7 @@ Usage:
 
 Options:
     --oss-cad-suite-version VERSION
-                       OSS CAD Suite release. Default: 2026-07-20.
+                       OSS CAD Suite release. Default: 2026-12-05.
     --from-source      Build the existing pinned nextpnr/Trellis revisions.
     --workspace DIR    Source mode only. Parent workspace.
     --jobs N           Source mode only. Parallel build jobs. Default: 2.

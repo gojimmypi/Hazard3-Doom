@@ -75,6 +75,63 @@ shared clock discovery and validation rules.
 Current FPGA validation
 -----------------------
 
+The following routed results use OSS CAD Suite ``2026-12-05`` (Yosys
+``0.71+207`` / ``1813f7b2b``, nextpnr ``0.11.1-146-gff473630``).
+Each board used one frozen netlist and seeds 1 through 260. All 1,300
+routes completed; 1,042 met every required clock. The selected seeds
+use the policy described in :doc:`timing-sweeps`. The detailed reports,
+including netlist hashes and workflow configuration, are linked below.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 8 18 25 13 16
+
+   * - Board
+     - Seed
+     - Target sys / routed sys (MHz)
+     - Other routed clocks (MHz)
+     - PASS / total
+     - Margin / route time
+   * - `ULX3S 12F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555000792>`_
+     - 43
+     - 40 / 42.54
+     - pixel 88.17; TMDS 284.50
+     - 149/260 (57.3%)
+     - 6.3% / 0:54
+   * - `ULX3S 45F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555003575>`_
+     - 23
+     - 40 / 42.44
+     - pixel 92.61; TMDS 283.37
+     - 134/260 (51.5%)
+     - 6.1% / 1:09
+   * - `ULX3S 85F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47554998615>`_
+     - 111
+     - 25 / 29.18
+     - pixel 52.94; TMDS 264.48
+     - 260/260 (100.0%)
+     - 16.7% / 1:20
+   * - `ULX4M-LD 85F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555006125>`_
+     - 80
+     - 40 / 44.02
+     - LiteDRAM user 72.31; pixel 66.81; TMDS 350.88; init 269.25
+     - 239/260 (91.9%)
+     - 10.1% / 1:53
+   * - `ULX5M-GS <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555008189>`_
+     - 5
+     - 12 / 16.52
+     - n/a
+     - 260/260 (100.0%)
+     - 37.7% / 1:17
+
+These are static timing results, not new hardware qualifications. The 12F
+and 45F defaults are highest-margin fallbacks because no passing seed reached
+the preferred 10% margin. The 85F result applies only to 25 MHz, the 45F
+remains a sweep-only profile, and the GateMate result applies to the headless
+12 MHz monitor, not the SERV bootloader.
+
+Historical routed checkpoints
+-----------------------------
+
 The routed values below are regression checkpoints collected from project
 builds. Exact source revisions, netlist hashes, CAD-tool versions, memory-device
 profile, and nextpnr settings are part of the result; seed numbers are not
@@ -104,7 +161,7 @@ portable timing guarantees.
 These rows record specific routes. The ULX4M-LD seed-8 result used frozen
 netlist SHA256 ``9403efe0ff3fb55866be8afbfed0261a5769dd98e4c150fa81aa3520f5ea3173``.
 The older seed-83 route passed a previous netlist but failed at 38.06 MHz on
-the current netlist with HeAP weight 30. Seed 8 has not yet been confirmed by
+the October 2026 netlist with HeAP weight 30. Seed 8 has not yet been confirmed by
 a normal production rebuild or hardware test.
 
 The hardware-qualified ULX4M-LD checkpoint is substantially stronger than the

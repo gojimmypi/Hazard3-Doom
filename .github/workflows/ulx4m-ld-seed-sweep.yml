@@ -284,7 +284,7 @@ on:
       oss_cad_suite_version:
         description: OSS CAD Suite snapshot used for synthesis and routing
         required: true
-        default: "2026-07-20"
+        default: "2026-12-05"
         type: string
 
 permissions:

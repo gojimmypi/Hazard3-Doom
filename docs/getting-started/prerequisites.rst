@@ -61,6 +61,11 @@ expected OSS CAD Suite automatically. You may instead install an OSS CAD Suite
 release yourself and activate its environment so its tools are available on
 ``PATH``.
 
+The default prebuilt release for the main FPGA builds is ``2026-12-05``.
+It includes Yosys ``0.71+207``, nextpnr ``0.11.1-146-gff473630``,
+and Project Trellis/ecppack ``1.4-88-g2d12005``.
+Separate bootloader workflows retain their own qualified toolchain pins.
+
 For advanced development or reproducibility work, the installation scripts also
 provide source-build options that build selected FPGA tools from specific
 upstream GitHub commits. Building the FPGA tools from source is not required for

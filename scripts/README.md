@@ -9,11 +9,13 @@ their own location, so they also work when launched from another directory.
 
 See the full Quick Start overview at https://ulx3s.github.io/ulx-doom/
 
-Sweep summaries:
+Sweep summaries (latest: OSS CAD Suite `2026-12-05`; older reports are retained):
 
 - [ULX3S-12F](./build-ulx3s-12f-sweep_summary.md)
+- [ULX3S-45F](./build-ulx3s-45f-sweep_summary.md)
 - [ULX3S-85F](./build-ulx3s-85f-sweep_summary.md)
 - [ULX4M-LD](./build-ulx4m-ld-sweep_summary.md)
+- [ULX5M-GS](./build-ulx5m-gs-sweep_summary.md)
 
 ## Quick Start
 
@@ -439,7 +441,7 @@ From the repository root in Ubuntu/WSL Bash:
 
 The default mode includes the existing `test-scripts.sh` checks, runner self-tests, Git whitespace checks, and `actionlint` when installed (otherwise a warning). Workflow structure is checked with `actionlint -shellcheck=` as a required check; a second pass with `actionlint -shellcheck=shellcheck` checks embedded shell code and reports nonzero results as warnings only. If ShellCheck is unavailable, the embedded shell check is skipped. The two logs are `actionlint.log` and `actionlint-shellcheck.log`. `--synthesis` prepares the five board targets using the canonical sweep dispatcher, including ECP5 clock discovery. `--route` adds one representative seed per target; `--full` adds alternate ECP5 parts, physical clock profiles, VexRiscv LiteDRAM, and all three documentation languages. A valid timing FAIL is a warning unless `--require-timing-pass` is specified; missing clocks, malformed results, timeouts, packing errors, and other failed required checks are failures. The ECP5 routing mode packs even timing-failing routes for diagnostic purposes; these images are not qualified for programming. GateMate retains its existing PASS-only packing behavior. No hardware is programmed.
 
-The manual GitHub Actions workflow **FPGA regression checks** (`.github/workflows/fpga-regression.yml`) calls the same runner. Select `fast`, `synthesis`, `route`, or `full`, the OSS CAD Suite release (default `2026-07-20`), optional documentation, and optional strict timing (`route`/`full` only). Fast mode does not install FPGA tools. Extended modes use one OSS CAD Suite release and the pinned xPack RISC-V GCC. ULX4M and ULX5M monitor preloads are rebuilt to match each tested clock and memory profile before synthesis. The workflow publishes the summary and retains logs for 14 days, including on ordinary failures. The 300-minute regression watchdog bounds serial runs; a timeout is a failure and partial results may be available. A new manual workflow must exist on the repository's default branch to be dispatchable.
+The manual GitHub Actions workflow **FPGA regression checks** (`.github/workflows/fpga-regression.yml`) calls the same runner. Select `fast`, `synthesis`, `route`, or `full`, the OSS CAD Suite release (default `2026-12-05`), optional documentation, and optional strict timing (`route`/`full` only). Fast mode does not install FPGA tools. Extended modes use one OSS CAD Suite release and the pinned xPack RISC-V GCC. ULX4M and ULX5M monitor preloads are rebuilt to match each tested clock and memory profile before synthesis. The workflow publishes the summary and retains logs for 14 days, including on ordinary failures. The 300-minute regression watchdog bounds serial runs; a timeout is a failure and partial results may be available. A new manual workflow must exist on the repository's default branch to be dispatchable.
 
 Each execution retains individual logs, copied route CSVs and available metadata, and a `summary.tsv` in `build/fpga-regression/run.*`. A required failure returns exit code 1; invalid options return 2. Normal sweep artifacts are reused or overwritten in the existing build directories, so do not run other builds concurrently. Prepare honors normal Makefile dependency tracking and may reuse existing netlists. For toolchain comparisons, select one OSS CAD Suite on PATH and use separate clean checkouts/build directories for each version. The runner does not change Git staging, install toolchains, or dispatch GitHub Actions. Documentation builds may create or update the existing local Sphinx environment.
 
@@ -895,7 +897,7 @@ The current `.github/workflows/ulx4m-ld-seed-sweep.yml` defines these 25 inputs.
 | `sweep_litedram_target_mhz` | `60.01` | `60.01` |
 | `sweep_init_target_mhz` | `25.00` | `25.00` |
 | `placer` | `heap` | `heap`, `sa` |
-| `oss_cad_suite_version` | `2026-07-20` | — |
+| `oss_cad_suite_version` | `2026-12-05` | — |
 
 ECP5 reserves the first seed for preflight; at most 256 remaining groups
 are permitted. GateMate uses at most 256 groups without preflight.

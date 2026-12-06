@@ -34,7 +34,7 @@ REPO_URL="https://github.com/ulx3s/Hazard3-Doom.git"
 REPO_DIR="${PWD}/Hazard3-Doom"
 EXISTING_REPO_DIR=""
 REUSE_EXISTING_REPO=0
-DEFAULT_OSS_CAD_SUITE_VERSION="2026-07-20"
+DEFAULT_OSS_CAD_SUITE_VERSION="2026-12-05"
 OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-${DEFAULT_OSS_CAD_SUITE_VERSION}}"
 FPGA_TOOLS_FROM_SOURCE=0
 FORCE_OSS_CAD_SUITE=0
@@ -48,7 +48,7 @@ Usage:
 Options:
     --oss-cad-suite-version VERSION
                        OSS CAD Suite release used when the managed suite is
-                       needed. Default: 2026-07-20.
+                       needed. Default: 2026-12-05.
     --install-oss-cad-suite
                        Force installation/selection of the managed OSS CAD
                        Suite even when qualified FPGA tools are already on PATH.
@@ -155,14 +155,20 @@ fpga_tools_are_qualified()
         return 1
     fi
 
-    if [[ "${yosys_output}" != *"Yosys 0.67+47"* ]]; then
+    # Preserve the explicitly supported source-build toolchain as a separate pair.
+    if [[ "${yosys_output}" == *"Yosys 0.67+47 (git sha1 5f29546d8"* &&
+          "${nextpnr_output}" == *"nextpnr-0.10-95-gddc6c8c8"* &&
+          "${ecppack_output}" == *"Project Trellis ecppack Version 1.4-76-g73bd411"* ]]; then
+        return 0
+    fi
+    if [[ "${yosys_output}" != *"Yosys 0.71+207 (git sha1 1813f7b2b"* ]]; then
         return 1
     fi
-    if [[ "${nextpnr_output}" != *"nextpnr-0.10-95-gddc6c8c8"* ]]; then
+    if [[ "${nextpnr_output}" != *"nextpnr-0.11.1-146-gff473630"* ]]; then
         return 1
     fi
-    if [[ "${ecppack_output}" != *"Project Trellis ecppack Version 1.4-76-g73bd411"* ]] &&
-       [[ "${ecppack_output}" != *"Project Trellis ecppack Version 1.4-79-g56bb170"* ]]; then
+    # Match the Trellis version reported by the installed December suite.
+    if [[ "${ecppack_output}" != *"Project Trellis ecppack Version 1.4-88-g2d12005"* ]]; then
         return 1
     fi
 
@@ -466,7 +472,7 @@ elif (( FORCE_OSS_CAD_SUITE == 1 )); then
     printf '\nManaged OSS CAD Suite explicitly requested.\n'
     ./scripts/install-oss-cad-suite.sh --version "${OSS_CAD_SUITE_VERSION}"
     export PATH="${HOME}/.local/oss-cad-suite/current/oss-cad-suite/bin:${PATH}"
-elif fpga_tools_are_qualified; then
+elif [[ "${OSS_CAD_SUITE_VERSION}" == "${DEFAULT_OSS_CAD_SUITE_VERSION}" ]] && fpga_tools_are_qualified; then
     printf '\nQualified FPGA tools already available on PATH; reusing them.\n'
 else
     printf '\nQualified FPGA tools are missing or incompatible; installing OSS CAD Suite %s.\n' \

@@ -18,7 +18,7 @@ on:
         description: OSS CAD Suite release (YYYY-MM-DD; used for extended modes)
         type: string
         required: true
-        default: '2026-07-20'
+        default: '2026-12-05'
       docs:
         description: Also build English, French and Croatian documentation
         type: boolean

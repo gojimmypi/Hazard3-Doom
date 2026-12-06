@@ -56,6 +56,12 @@ attendue par le projet. Vous pouvez également installer vous-même une version
 d'OSS CAD Suite et activer son environnement afin que ses outils soient
 disponibles dans ``PATH``.
 
+La version précompilée par défaut pour les builds FPGA principaux est
+``2026-12-05``, avec Yosys ``0.71+207`` et nextpnr
+``0.11.1-146-gff473630``, ainsi que Project Trellis/ecppack
+``1.4-88-g2d12005``. Les workflows des chargeurs conservent leurs
+propres versions qualifiées.
+
 Pour les travaux avancés de développement ou de reproductibilité, les scripts
 d'installation proposent également des options de compilation depuis les
 sources qui construisent certains outils FPGA à partir de commits GitHub amont

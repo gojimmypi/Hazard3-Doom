@@ -11,6 +11,8 @@ GitHub workflow inputs, board and FPGA part defaults, physical clocks,
 preflight, monthly dispatch, and toolchain history. See the
 [scripts README](../scripts/README.md) for local Bash commands and overrides.
 The [SERV bootloader sweep](bootloader-sweep.md) is a separate workflow.
+The [board profiles](reference/board-profiles.rst) include the current routed
+results for OSS CAD Suite `2026-12-05` across all five FPGA sweep targets.
 
 ## Local build
 

@@ -39,7 +39,7 @@ possible user bitstream.
   and `wslpath`. USB operations run in Windows while FPGA builds run in WSL.
 - **Either Linux environment:** `git`, `make`, `gcc`, `python3`, `iverilog`,
   `vvp`, `yosys`, `nextpnr-himbaechel`, and `gmpack`.
-- **OSS CAD Suite 2026-07-20** (the hardware-tested toolchain) and RISC-V GCC
+- **OSS CAD Suite 2026-12-05** (the hardware-tested toolchain) and RISC-V GCC
   **12.2.0** with matching `objcopy`. Do not silently substitute a newer CAD
   suite or RISC-V compiler for a reference-hash test.
 - **Optional Tigard/JTAG audit or primary installation:** on native Linux,

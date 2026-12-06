@@ -519,6 +519,10 @@ EOF_MOCK_GCC
 exit 1
 EOF_BAD_GCC
     chmod +x -- "${mock_bin}/riscv-none-elf-gcc"
+    # Shadow both earlier prefixes so an installed RV32 compiler cannot win
+    # the discovery test before the intended compatible RV64 mock.
+    cp -- "${mock_bin}/riscv-none-elf-gcc" "${mock_bin}/riscv32-unknown-elf-gcc"
+    chmod +x -- "${mock_bin}/riscv32-unknown-elf-gcc"
 
     for tool in objcopy objdump size ar nm; do
         cat > "${mock_bin}/riscv-none-elf-${tool}" <<'EOF_MOCK_TOOL'
@@ -526,6 +530,8 @@ EOF_BAD_GCC
 exit 0
 EOF_MOCK_TOOL
         chmod +x -- "${mock_bin}/riscv-none-elf-${tool}"
+        cp -- "${mock_bin}/riscv-none-elf-${tool}" "${mock_bin}/riscv32-unknown-elf-${tool}"
+        chmod +x -- "${mock_bin}/riscv32-unknown-elf-${tool}"
     done
 
     for tool in objcopy objdump size ar nm; do
@@ -545,9 +551,9 @@ EOF_MOCK_TOOL
         export PATH="${mock_bin}:${PATH}"
         # shellcheck disable=SC1091
         source "${SCRIPT_DIR}/riscv-doom-runtime.sh"
-        hazard3_configure_doom_runtime riscv64-unknown-elf-
-        [[ "${HAZARD3_DOOM_RUNTIME_MODE}" == "picolibc" ]]
-        [[ "${HAZARD3_DOOM_RUNTIME_SPECS}" == "${mock_specs}" ]]
+        hazard3_configure_doom_runtime riscv64-unknown-elf- &&
+        [[ "${HAZARD3_DOOM_RUNTIME_MODE}" == "picolibc" ]] &&
+        [[ "${HAZARD3_DOOM_RUNTIME_SPECS}" == "${mock_specs}" ]] &&
         [[ "${HAZARD3_DOOM_RUNTIME_LIBRARIES[*]}" == "-lc -lm -lgcc" ]]
     ); then
         pass 'riscv-doom-runtime.sh: Picolibc specs compile/link detection'
@@ -565,7 +571,7 @@ EOF_MOCK_TOOL
         unset TOOLCHAIN_PREFIX
         # shellcheck disable=SC1091
         source "${SCRIPT_DIR}/riscv-doom-runtime.sh"
-        selected_prefix="$(hazard3_find_compatible_riscv_prefix)"
+        selected_prefix="$(hazard3_find_compatible_riscv_prefix)" &&
         [[ "${selected_prefix}" == "riscv64-unknown-elf-" ]]
     ); then
         pass 'riscv-doom-runtime.sh: skips incompatible earlier toolchain'

@@ -72,6 +72,64 @@ za sve opcije i zajedničko otkrivanje taktova.
 Trenutačna FPGA provjera
 ------------------------
 
+Sljedeći rezultati routanja koriste OSS CAD Suite ``2026-12-05`` (Yosys
+``0.71+207`` / ``1813f7b2b``, nextpnr ``0.11.1-146-gff473630``).
+Za svaku pločicu korišten je jedan zamrznuti netlist i seedovi 1 do 260.
+Svih 1300 routanja završilo je, a 1042 zadovoljavaju sve obavezne taktove.
+Seedovi su odabrani prema pravilima u :doc:`timing-sweeps`. Poveznice na
+detaljne izvještaje, s hash vrijednostima netlista i konfiguracijom
+workflowa, nalaze se ispod.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 8 18 25 13 16
+
+   * - Pločica
+     - Seed
+     - Ciljni / routani sys (MHz)
+     - Ostali routani taktovi (MHz)
+     - PASS / ukupno
+     - Margina / trajanje
+   * - `ULX3S 12F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555000792>`_
+     - 43
+     - 40 / 42.54
+     - piksel 88.17; TMDS 284.50
+     - 149/260 (57.3%)
+     - 6.3% / 0:54
+   * - `ULX3S 45F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555003575>`_
+     - 23
+     - 40 / 42.44
+     - piksel 92.61; TMDS 283.37
+     - 134/260 (51.5%)
+     - 6.1% / 1:09
+   * - `ULX3S 85F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47554998615>`_
+     - 111
+     - 25 / 29.18
+     - piksel 52.94; TMDS 264.48
+     - 260/260 (100.0%)
+     - 16.7% / 1:20
+   * - `ULX4M-LD 85F <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555006125>`_
+     - 80
+     - 40 / 44.02
+     - LiteDRAM korisnički 72.31; piksel 66.81; TMDS 350.88; init 269.25
+     - 239/260 (91.9%)
+     - 10.1% / 1:53
+   * - `ULX5M-GS <https://github.com/gojimmypi/Hazard3-Doom/actions/runs/47555008189>`_
+     - 5
+     - 12 / 16.52
+     - n/a
+     - 260/260 (100.0%)
+     - 37.7% / 1:17
+
+Ovi rezultati statičke timing analize nisu nova hardverska kvalifikacija.
+Seedovi 12F i 45F imaju najveću dostupnu marginu jer nijedan PASS nije
+dosegnuo poželjnih 10 %. Rezultat 85F vrijedi samo za 25 MHz, 45F ostaje
+samo sweep profil, a rezultat GateMate vrijedi za monitor bez videa na
+12 MHz, ne za SERV bootloader.
+
+Povijesne kontrolne točke
+-------------------------
+
 Routed vrijednosti ispod regresijske su kontrolne točke iz projektnih buildova.
 Točne revizije izvora, SHA256 netlista, verzije CAD alata i sweep parametre treba
 uzeti iz odgovarajućeg build/sweep artifacta; ove vrijednosti nisu prijenosna

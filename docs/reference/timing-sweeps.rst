@@ -27,6 +27,14 @@ seed 8 passed at HeAP weight 30: ``clk_sys`` 40.47 MHz, LiteDRAM clocks
 qualification. Seed 8 at weight 10 reached 40.82 MHz on the same sweep
 series; keep routing weights consistent when comparing seeds.
 
+The December 2026 results and selected seeds are listed in
+:doc:`board-profiles`. The recommendation favors the shortest route among
+seeds passing every required clock with at least 10% worst-clock margin.
+Margin is the minimum of (routed Fmax / required frequency - 1) across
+all required clocks. If no passing seed reaches 10%, select the passing
+seed with the highest such margin. The 10% threshold is a preference,
+not a timing requirement.
+
 Why seeds matter
 ----------------
 
@@ -83,6 +91,12 @@ Current nominal timing requirements are:
      - 50 MHz
      - 250 MHz
      - 25 MHz
+   * - ULX5M-GS
+     - 12 MHz
+     - n/a
+     - n/a
+     - n/a
+     - n/a
 
 A line such as ``1 warning, 0 errors`` is not enough to determine timing status.
 Likewise, a route process can exit successfully while the timing result is
@@ -424,7 +438,7 @@ no alternate Router2 weights.
      - ``heap``, ``sa``
      - ECP5 placer; GateMate always uses heap.
    * - ``oss_cad_suite_version``
-     - ``2026-07-20``
+     - ``2026-12-05``
      - Any valid release date
      - One release for both synthesis and routing (YYYY-MM-DD).
 

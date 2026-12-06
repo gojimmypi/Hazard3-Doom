@@ -4,14 +4,15 @@
 # Update the selected seed after a reproducible, timing-clean production build.
 # These values depend on the synthesized netlist and nextpnr version.
 
-ULX3S_12F_DEFAULT_NEXTPNR_SEED=151
+# OSS CAD Suite 2026-12-05: highest-margin PASS (6.3%); no seed reached 10%.
+ULX3S_12F_DEFAULT_NEXTPNR_SEED=43
 ULX3S_12F_DEFAULT_NEXTPNR_HEAP_TIMINGWEIGHT=10
-# Initial, unqualified sweep baseline for the compact 45F implementation.
-ULX3S_45F_DEFAULT_NEXTPNR_SEED=151
+# OSS CAD Suite 2026-12-05: highest-margin PASS (6.1%) for the compact 45F.
+ULX3S_45F_DEFAULT_NEXTPNR_SEED=23
 ULX3S_45F_DEFAULT_NEXTPNR_HEAP_TIMINGWEIGHT=10
-# Seed 11 closed timing at 25 MHz with the correct LFE5U-85F speed grade 6.
+# OSS CAD Suite 2026-12-05: seed 111 passed at 25 MHz (16.7% margin), speed grade 6.
 # All 40/50 MHz profiles need new timing qualification before release.
-ULX3S_85F_DEFAULT_NEXTPNR_SEED=11
+ULX3S_85F_DEFAULT_NEXTPNR_SEED=111
 ULX3S_85F_DEFAULT_NEXTPNR_HEAP_TIMINGWEIGHT=10
 ULX3S_85F_DEFAULT_SYS_CLK_MHZ=25
 
@@ -111,7 +112,8 @@ ecp5_ulx3s_85f_clock_profile()
         return 1
     fi
 }
-ULX4M_LD_85F_DEFAULT_NEXTPNR_SEED=89
+# OSS CAD Suite 2026-12-05: fastest PASS with >= 10% margin (10.1%).
+ULX4M_LD_85F_DEFAULT_NEXTPNR_SEED=80
 ULX4M_LD_85F_DEFAULT_NEXTPNR_HEAP_TIMINGWEIGHT=30
 
 # Export the selected board's defaults into neutral variable names.

@@ -394,12 +394,12 @@ check_file_inventory_signature()
     repo_relative_path="${file_path#"${REPO_ROOT}/"}"
 
     if [[ "${current_hash}" == "${recorded_hash}" ]]; then
-        printf 'File SHA-256: SAME (%s matches %s)\n' \
+        printf 'PASS File SHA-256: SAME (%s matches %s)\n' \
             "${repo_relative_path}" "${inventory_file#"${REPO_ROOT}/"}"
         return 0
     fi
 
-    printf 'File SHA-256: DIFFERENT (%s does not match %s)\n' \
+    printf 'FAIL File SHA-256: DIFFERENT (%s does not match %s)\n' \
         "${repo_relative_path}" "${inventory_file#"${REPO_ROOT}/"}"
     printf '  inventory: %s\n' "${recorded_hash}"
     printf '  current:   %s\n' "${current_hash}"

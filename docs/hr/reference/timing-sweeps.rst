@@ -11,6 +11,13 @@ Sweep nije samo traženje sretnog seeda. To je i reproducibilan eksperiment:
 sintetizirati jedan netlist, routati upravo taj netlist mnogo puta, zabilježiti
 alatni lanac i konfiguraciju te usporediti sve obavezne domene takta.
 
+Rezultati iz prosinca 2026. i odabrani seedovi navedeni su u
+:doc:`board-profiles`. Preporučuje se najkraće routanje među seedovima
+koji zadovoljavaju sve obavezne taktove uz najmanje 10 % margine. Margina
+je minimum izraza (routani Fmax / obavezna frekvencija - 1) za sve
+obavezne taktove. Ako nijedan PASS ne dosegne 10 %, odaberite PASS seed
+s najvećom marginom. Prag od 10 % je preporuka, ne timing zahtjev.
+
 Zašto su seedovi važni
 ----------------------
 
@@ -59,6 +66,12 @@ ograničenja u istom routeu.
      - 50 MHz
      - 250 MHz
      - 25 MHz
+   * - ULX5M-GS
+     - 12 MHz
+     - n/a
+     - n/a
+     - n/a
+     - n/a
 
 Route proces može završiti uspješno, a timing status ipak biti ``FAIL``. Sweep
 namjerno koristi nextpnr način ``timing-allow-fail`` kako bi sačuvao mjerenja i
@@ -397,7 +410,7 @@ Router2 težina.
      - ``heap``, ``sa``
      - ECP5 placer; GateMate uvijek koristi heap.
    * - ``oss_cad_suite_version``
-     - ``2026-07-20``
+     - ``2026-12-05``
      - —
      - Jedna verzija za sintezu i routing (YYYY-MM-DD).
 

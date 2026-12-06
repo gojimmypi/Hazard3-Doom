@@ -13,7 +13,7 @@ set -euo pipefail
 "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/inventory.sh" \
     --check-file "${BASH_SOURCE[0]}" || true
 
-DEFAULT_OSS_CAD_SUITE_VERSION="2026-07-20"
+DEFAULT_OSS_CAD_SUITE_VERSION="2026-12-05"
 OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-${DEFAULT_OSS_CAD_SUITE_VERSION}}"
 INSTALL_ROOT="${HOME}/.local/oss-cad-suite"
 SKIP_PACKAGES=0
@@ -26,7 +26,7 @@ Usage:
     install-oss-cad-suite.sh [options]
 
 Options:
-    --version VERSION   OSS CAD Suite release tag. Default: 2026-07-20.
+    --version VERSION   OSS CAD Suite release tag. Default: 2026-12-05.
     --install-root DIR  Versioned installation root.
                         Default: ~/.local/oss-cad-suite.
     --skip-packages     Do not install curl/CA certificates if missing.

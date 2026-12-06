@@ -3,8 +3,8 @@
 # Source this file from build and sweep scripts; do not execute it directly.
 # These values depend on the synthesized netlist and nextpnr version.
 
-# Selected from the 12 MHz sweep with HeAP beta 0.6 and OSS CAD Suite 2026-07-20.
-ULX5M_GS_DEFAULT_NEXTPNR_SEED=101
+# Selected from the 12 MHz sweep with HeAP beta 0.6 and OSS CAD Suite 2026-12-05.
+ULX5M_GS_DEFAULT_NEXTPNR_SEED=5
 ULX5M_GS_DEFAULT_NEXTPNR_HEAP_BETA=0.6
 
 # Assign the selected board's defaults for use by the sourcing script.

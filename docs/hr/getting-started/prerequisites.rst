@@ -54,6 +54,12 @@ verziju koju projekt očekuje. Umjesto toga možete sami instalirati izdanje OSS
 CAD Suitea i aktivirati njegovo okruženje kako bi alati bili dostupni u
 ``PATH``.
 
+Zadano unaprijed izgrađeno izdanje za glavne FPGA buildove je
+``2026-12-05``, s Yosysom ``0.71+207`` i nextpnr-om
+``0.11.1-146-gff473630`` te Project Trellis/ecppack
+``1.4-88-g2d12005``. Zasebni bootloader workflowi zadržavaju
+vlastite kvalificirane verzije alata.
+
 Za napredni razvoj ili rad na reproducibilnosti instalacijske skripte također
 nude opcije izgradnje iz izvornog koda koje odabrane FPGA alate grade iz
 određenih revizija (commitova) u izvornim GitHub repozitorijima. Izgradnja FPGA alata iz izvornog koda nije

@@ -12,7 +12,7 @@ PYTHON ?= python3
 CC_HOST ?= gcc
 SEED ?= 60
 # Keep this release equal to the workflow_dispatch OSS CAD Suite defaults.
-OSS_CAD_SUITE_VERSION ?= 2026-07-20
+OSS_CAD_SUITE_VERSION ?= 2026-12-05
 EXPECTED_RISCV_GCC_VERSION ?= 12.2.0
 HEAP_BETA ?= 0.6
 # FWTN lacks full-image DFU. Opt in to FWTF explicitly.

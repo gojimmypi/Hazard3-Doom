@@ -214,7 +214,7 @@ Confirm the following prerequisites:
 
 - Python 3, GNU Make, native GCC and Git in WSL; Icarus Verilog (`iverilog`,
   `vvp`) for RTL tests.
-- Pinned GateMate OSS CAD Suite **2026-07-20**, including `yosys`,
+- Pinned GateMate OSS CAD Suite **2026-12-05**, including `yosys`,
   `nextpnr-himbaechel` and `gmpack`, on the WSL `PATH`.
 - RISC-V GCC/objcopy **12.2.0** (the known local installation is under
   `/opt/riscv/bin`). The Makefile checks the compiler version.

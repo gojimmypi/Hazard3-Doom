@@ -12,6 +12,13 @@ expérience reproductible : synthétiser un netlist une seule fois, router
 exactement ce netlist avec plusieurs seeds, enregistrer la chaîne d'outils et la
 configuration, puis comparer tous les domaines d'horloge requis.
 
+Les résultats de décembre 2026 et les seeds retenus figurent dans
+:doc:`board-profiles`. La recommandation privilégie le routage le plus court
+parmi les seeds qui satisfont toutes les horloges avec au moins 10 % de marge
+minimale. La marge est le minimum de (Fmax routée / fréquence requise - 1)
+sur toutes les horloges requises. À défaut, choisir le seed PASS de marge
+maximale. Le seuil de 10 % est une préférence, non une exigence de timing.
+
 Pourquoi les seeds comptent
 ----------------------------
 
@@ -63,6 +70,12 @@ dans le même routage.
      - 50 MHz
      - 250 MHz
      - 25 MHz
+   * - ULX5M-GS
+     - 12 MHz
+     - s/o
+     - s/o
+     - s/o
+     - s/o
 
 Une ligne telle que ``1 warning, 0 errors`` ne suffit pas pour déterminer l'état du timing. Un processus de routage peut se terminer avec succès tout en donnant un statut
 ``FAIL`` de timing. Le sweep utilise volontairement le mode
@@ -411,7 +424,7 @@ ni poids alternatifs Router2.
      - ``heap``, ``sa``
      - Placeur ECP5 ; GateMate utilise toujours heap.
    * - ``oss_cad_suite_version``
-     - ``2026-07-20``
+     - ``2026-12-05``
      - —
      - Une seule version pour synthèse et routage (YYYY-MM-DD).
 
