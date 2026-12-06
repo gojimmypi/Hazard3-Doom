@@ -14,6 +14,13 @@ permissions:
   actions: write
   contents: read
 
+# Both jobs must use the same target branch, board list and seed range.
+env:
+  TARGET_REF: develop
+  SEED_FIRST: '1'
+  SEED_LAST: '260'
+  SWEEP_TARGETS: ulx3s-85f ulx3s-12f ulx3s-45f ulx4m-ld-85f ulx5m-gs
+
 concurrency:
   group: monthly-fpga-seed-sweeps
   cancel-in-progress: false
@@ -22,20 +29,20 @@ jobs:
     name: Dispatch all board seed sweeps
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      sweep_runs: ${{ steps.launch.outputs.sweep_runs }}
+      reporting_sha: ${{ steps.reporting_checkout.outputs.commit }}
     env:
       GH_TOKEN: ${{ github.token }}
-      TARGET_REF: develop
       SWEEP_WORKFLOW: ulx4m-ld-seed-sweep.yml
       MONTHLY_REPORT_DIR: monthly-sweep-report
-      SEED_FIRST: '1'
-      SEED_LAST: '260'
       MAX_PARALLEL: '4'
       SEEDS_PER_JOB: '2'
-      SWEEP_TARGETS: ulx3s-85f ulx3s-12f ulx3s-45f ulx4m-ld-85f ulx5m-gs
     steps:
       # Scheduled workflows run from the default branch; the reporting helper
       # must come from the same target branch used for the new sweep dispatches.
       - name: Check out reporting script
+        id: reporting_checkout
         uses: actions/checkout@v7
         continue-on-error: true
         with:
@@ -66,6 +73,7 @@ jobs:
         run: echo "Report-only mode; no FPGA sweeps dispatched." | tee -a "${GITHUB_STEP_SUMMARY}"
 
       - name: Resolve latest OSS CAD Suite and launch sweeps
+        id: launch
         if: ${{ !inputs.report_only }}
         shell: bash
         run: |
@@ -102,11 +110,11 @@ jobs:
               -f ref="${TARGET_REF}" --jq '.content' | base64 --decode)"
           version_args=()
           if grep -Eq '^      oss_cad_suite_version:' <<< "${workflow_yaml}"; then
-              version_args=(-f "oss_cad_suite_version=${version}")
+              version_args=(-f "inputs[oss_cad_suite_version]=${version}")
           elif grep -Eq '^      synth_oss_cad_suite_version:' <<< "${workflow_yaml}" &&
                grep -Eq '^      route_oss_cad_suite_version:' <<< "${workflow_yaml}"; then
-              version_args=(-f "synth_oss_cad_suite_version=${version}"
-                            -f "route_oss_cad_suite_version=${version}")
+              version_args=(-f "inputs[synth_oss_cad_suite_version]=${version}"
+                            -f "inputs[route_oss_cad_suite_version]=${version}")
           else
               echo '::error::Unrecognized OSS CAD Suite workflow inputs.'
               exit 1
@@ -117,30 +125,76 @@ jobs:
           # elements without pathname expansion.
           read -r -a targets <<< "${SWEEP_TARGETS}"
           failures=0
+          sweep_runs='{}'
           for target in "${targets[@]}"; do
               echo "Dispatching ${target} (${SEEDS_PER_JOB} seeds/job)"
-              if gh workflow run "${SWEEP_WORKFLOW}" \
-                  --repo "${GITHUB_REPOSITORY}" \
-                  --ref "${TARGET_REF}" \
-                  -f "target=${target}" \
-                  -f breadcrumb=monthly \
-                  -f "seed_first=${SEED_FIRST}" \
-                  -f "seed_last=${SEED_LAST}" \
-                  -f "max_parallel=${MAX_PARALLEL}" \
-                  -f "seeds_per_job=${SEEDS_PER_JOB}" \
-                  -f retain_bitstreams=false \
-                  "${version_args[@]}"; then
-                  echo "Dispatched ${target} using ${version}"
-                  printf '| %s | Accepted |\n' "${target}" >> "${GITHUB_STEP_SUMMARY}"
+              # The 2026-03-10 API returns the created run ID directly. Never
+              # infer it from the latest run or retry an ambiguous POST: another
+              # sweep may be dispatched concurrently, or the POST may have succeeded.
+              if run_id="$(gh api --method POST \
+                  -H 'X-GitHub-Api-Version: 2026-03-10' \
+                  "repos/${GITHUB_REPOSITORY}/actions/workflows/${SWEEP_WORKFLOW}/dispatches" \
+                  -f "ref=${TARGET_REF}" \
+                  -f "inputs[target]=${target}" \
+                  -f 'inputs[breadcrumb]=monthly' \
+                  -f "inputs[seed_first]=${SEED_FIRST}" \
+                  -f "inputs[seed_last]=${SEED_LAST}" \
+                  -f "inputs[max_parallel]=${MAX_PARALLEL}" \
+                  -f "inputs[seeds_per_job]=${SEEDS_PER_JOB}" \
+                  -f 'inputs[retain_bitstreams]=false' \
+                  "${version_args[@]}" | jq -er '.workflow_run_id | select(type == "number" and . > 0 and floor == .)')"; then
+                  sweep_runs="$(jq -c --arg board "${target}" --arg id "${run_id}" '. + {($board): $id}' <<< "${sweep_runs}")"
+                  echo "Dispatched ${target} using ${version}: run ${run_id}"
+                  printf '| %s | [Run %s](%s/%s/actions/runs/%s) |\n' "${target}" "${run_id}" "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${run_id}" >> "${GITHUB_STEP_SUMMARY}"
               else
-                  echo "::error::Dispatch failed for ${target}"
-                  printf '| %s | FAILED |\n' "${target}" >> "${GITHUB_STEP_SUMMARY}"
+                  echo "::error::Dispatch failed or no run ID returned for ${target}; check Actions before retrying."
+                  printf '| %s | FAILED / untracked |\n' "${target}" >> "${GITHUB_STEP_SUMMARY}"
 
                   # Count all independent dispatch failures before failing CI.
                   failures=$((failures + 1))
               fi
           done
+          # Publish successful IDs even if another independent dispatch failed.
+          printf 'sweep_runs=%s\n' "${sweep_runs}" >> "${GITHUB_OUTPUT}"
           printf '\nDispatch acceptance does not mean routing or timing has passed.\n' >> "${GITHUB_STEP_SUMMARY}"
           if (( failures > 0 )); then
               exit 1
           fi
+
+  completion:
+    name: Consolidated monthly sweep results
+    needs: dispatch
+    # A partial dispatch still deserves a report. Do not start a collector for
+    # report-only runs or when the parent workflow was explicitly cancelled.
+    if: ${{ !cancelled() && !inputs.report_only }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MONTHLY_REPORT_DIR: monthly-sweep-completion
+      MONTHLY_DISPATCH_RUNS: ${{ needs.dispatch.outputs.sweep_runs || '{}' }}
+    steps:
+      - name: Check out reporting script
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.dispatch.outputs.reporting_sha || env.TARGET_REF }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Wait for dispatched sweeps and generate completion report
+        # The collector has its own bounded wait, leaving time to retrieve
+        # artifacts and publish diagnostics before the hosted job time limit.
+        shell: bash
+        run: python3 scripts/report-monthly-sweep-history.py
+
+      - name: Upload monthly sweep completion report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: monthly-sweep-completion-report
+          path: monthly-sweep-completion/
+          if-no-files-found: error
+          retention-days: 90

@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -27,20 +28,23 @@ def api(endpoint, *args):
     return json.loads(gh('api', '--method', 'GET', endpoint, *args))
 
 
-def matching_runs(runs, board, repo_id, branch):
+def matches_board(run, board, repo_id, branch):
     # Match the exact board token, not a substring of the optional breadcrumb.
     # Anchor the match at the end: the optional breadcrumb can contain a board
     # name, but only the actual target precedes the part, clock and seed range.
     # Older titles may omit the part or clock. LFE5 covers ECP5/5G variants.
     # GitHub returns literal newlines from folded run-name expressions. Normalize
     # whitespace in titles only, leaving the exact target and suffix checks intact.
-    candidates = [run for run in runs
-                  if str((run.get('head_repository') or {}).get('id')) == repo_id
-                  and run.get('head_branch') == branch
-                  and run.get('status') == 'completed'
-                  and re.search(r' - ' + re.escape(board) +
-                                r'(?: - (?:LFE5[\w-]+|GateMate))?(?: - \d+ MHz)? - seeds \d+-\d+$',
-                                ' '.join((run.get('display_title') or '').split()))]
+    return (str((run.get('head_repository') or {}).get('id')) == repo_id
+            and run.get('head_branch') == branch
+            and re.search(r' - ' + re.escape(board) +
+                          r'(?: - (?:LFE5[\w-]+|GateMate))?(?: - \d+ MHz)? - seeds \d+-\d+$',
+                          ' '.join((run.get('display_title') or '').split())))
+
+
+def matching_runs(runs, board, repo_id, branch):
+    candidates = [run for run in runs if run.get('status') == 'completed'
+                  and matches_board(run, board, repo_id, branch)]
     return sorted(candidates, key=lambda r: (r['created_at'], int(r['id'])), reverse=True)
 
 
@@ -240,21 +244,159 @@ def report(csv_rows=None):
     return '\n'.join(lines) + '\n'
 
 
+def wait_for_runs(repo, branch, repo_id, run_ids, wait_seconds=330*60, poll_seconds=60):
+    # Use a monotonic deadline rather than counting polls: API calls consume
+    # part of the hosted runner time budget. Keep the last verified state so
+    # transient API errors cannot erase a previously observed run.
+    deadline = time.monotonic() + wait_seconds
+    states = {}
+    pending = dict(run_ids)
+    while pending:
+        for board, run_id in list(pending.items()):
+            try:
+                run = api(f'repos/{repo}/actions/runs/{run_id}')
+                if (str(run.get('id')) != run_id or not matches_board(run, board, repo_id, branch)
+                        or run.get('event') != 'workflow_dispatch'):
+                    warning(f'Unexpected identity for {board}, run {run_id}; refusing its results.')
+                    states.pop(board, None)
+                    del pending[board]
+                    continue
+                states[board] = run
+                if run.get('status') == 'completed':
+                    del pending[board]
+            except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
+                warning(f'Cannot read status of {board}, run {run_id}; will retry', error)
+        if not pending:
+            break
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            warning('Completion wait expired; unfinished sweeps are not cancelled.')
+            break
+        print('Waiting for: ' + ', '.join(f'{board} ({run_id})' for board, run_id in pending.items()), flush=True)
+        time.sleep(min(poll_seconds, remaining))
+    return states
+
+
+def count(row, key):
+    # Missing and malformed measurements are unknown, never zero.
+    value = str(row.get(key, ''))
+    return int(value) if value.isascii() and value.isdecimal() else None
+
+
+def pass_rate(row):
+    passing, seeds = count(row, 'pass_count'), count(row, 'seeds')
+    return f'{100 * passing / seeds:.1f}%' if seeds and passing is not None and passing <= seeds else 'N/A'
+
+
+def completion_report(run_ids, csv_rows):
+    repo = os.environ['GITHUB_REPOSITORY']
+    branch = os.environ['TARGET_REF']
+    boards = os.environ['SWEEP_TARGETS'].split()
+    repo_id = os.environ['GITHUB_REPOSITORY_ID']
+    server = os.environ['GITHUB_SERVER_URL']
+    # Only accept positive decimal IDs for configured boards. Never query a
+    # caller-provided URL, or silently select a newer unrelated workflow.
+    if (not isinstance(run_ids, dict) or set(run_ids) - set(boards)
+            or any(not isinstance(value, str) or not re.fullmatch(r'[1-9][0-9]*', value)
+                   for value in run_ids.values()) or len(set(run_ids.values())) != len(run_ids)):
+        raise ValueError('Invalid monthly dispatch run ID map')
+    seed_first, seed_last = int(os.environ['SEED_FIRST']), int(os.environ['SEED_LAST'])
+    expected = seed_last - seed_first + 1
+    states = wait_for_runs(repo, branch, repo_id, run_ids)
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        results = list(pool.map(lambda board: get_result(repo, branch, board, states[board])
+                                if states.get(board, {}).get('status') == 'completed'
+                                else ({}, 'Unavailable'), boards))
+    lines = ['## Consolidated monthly sweep results (new dispatches)', '',
+             f'Source: `{branch}`; exact run IDs returned by this monthly dispatch. No historical fallback.', '',
+             '| Board | Child run / status | Recommended CI/default | Highest margin | Fastest PASS | PASS / seeds | PASS rate | Source |',
+             '| --- | --- | --- | --- | --- | --- | --- | --- |']
+    details = []
+    complete = successful = measured = passing_total = seed_total = 0
+    failed = False
+    for board, (row, source) in zip(boards, results):
+        run = states.get(board, {})
+        run_id = run_ids.get(board, '')
+        status = run.get('status', 'Status unavailable' if run_id else 'Dispatch failed / untracked')
+        conclusion = run.get('conclusion') or ''
+        terminal = status == 'completed'
+        complete += terminal
+        successful += terminal and conclusion == 'success'
+        # A failed/cancelled child can still have useful partial observations,
+        # but it must fail the parent completion job after the report is saved.
+        passing, seeds = count(row, 'pass_count'), count(row, 'seeds')
+        valid_counts = passing is not None and seeds is not None and 0 <= passing <= seeds and seeds > 0
+        has_result = (valid_counts and seeds == expected
+                      and all(row.get(prefix + '_seed') for prefix in SELECTIONS.values()))
+        failed |= not (terminal and conclusion == 'success' and has_result)
+        if valid_counts:
+            measured += 1
+            passing_total += passing
+            seed_total += seeds
+        if run_id:
+            url = f'{server}/{repo}/actions/runs/{run_id}'
+            if run.get('run_attempt'):
+                url += f'/attempts/{run["run_attempt"]}'
+            run_cell = f'[#{run_id}]({url}) ({md(conclusion or status)})'
+        else:
+            run_cell = md(status)
+        cells = [board, run_cell, *(seed_cell(row, prefix) for prefix in SELECTIONS.values()),
+                 f'{md(row.get("pass_count"))} / {md(row.get("seeds"))}', pass_rate(row), source]
+        lines.append('| ' + ' | '.join(cells) + ' |')
+        csv_rows.append(dict(row, board=board, run_id=run_id,
+                             run_attempt=str(run.get('run_attempt', '')), status=status,
+                             conclusion=conclusion, created_at=run.get('created_at', ''),
+                             updated_at=run.get('updated_at', ''), source=source,
+                             pass_rate=pass_rate(row), head_sha=run.get('head_sha', '')))
+        suite, route_suite = row.get('suite_version', ''), row.get('route_suite_version', '')
+        toolchain = suite if suite == route_suite else f'{suite or "N/A"} / {route_suite or "N/A"}'
+        seed_range = f'{row["seed_first"]}-{row["seed_last"]}' if row.get('seed_first') and row.get('seed_last') else 'N/A'
+        fmax = ' / '.join(md(row.get(f'clk_sys_{key}_mhz')) for key in ('median', 'max'))
+        details.append([board, md(row.get('device')), md(row.get('clk_sys_required_mhz')), md(toolchain), seed_range, fmax,
+                        md(row.get('synthesis_seconds')), md(row.get('median_route_seconds')),
+                        md(row.get('timing_fail_count')), md(row.get('timeout_count')), md(row.get('tool_error_count')),
+                        md(row.get('missing_count')), md((row.get('git_sha') or run.get('head_sha') or '')[:12])])
+    lines += ['', f'- Dispatch IDs recorded: {len(run_ids)} / {len(boards)}',
+              f'- Child workflows completed: {complete} / {len(boards)}; successful: {successful}',
+              f'- Requested seed range: {seed_first}-{seed_last}; total requested: {expected * len(boards)}',
+              f'- Timing counts available: {measured} / {len(boards)} boards',
+              f'- Timing PASS across reported boards only: {passing_total} / {seed_total} ({100 * passing_total / seed_total:.1f}%)'
+              if seed_total else '- Timing PASS: N/A',
+              '- Completion status: INCOMPLETE / FAILED' if failed else '- Completion status: SUCCESS', '',
+              '### Newly completed sweep configuration and performance', '',
+              '| Board | FPGA | Required sys MHz | OSS CAD synth / route | Seed range | Sys Fmax median / max MHz | Synthesis (s) | Median route (s) | Timing misses | Timeouts | Tool errors | Missing | Commit |',
+              '| --- | --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |']
+    lines += ['| ' + ' | '.join(row) + ' |' for row in details]
+    lines += ['', 'Timing misses are not tool failures. A successful child workflow does not mean every seed passed.',
+              'Recommended favors fast routing with at least 10% worst-clock margin; otherwise highest margin.',
+              'N/A means unavailable; none means no qualifying seed. No default seed is changed.', '']
+    return '\n'.join(lines) + '\n', failed
+
+
 if __name__ == '__main__':
     csv_rows = []
-    output = report(csv_rows)
+    completion = 'MONTHLY_DISPATCH_RUNS' in os.environ
+    failed = False
+    if completion:
+        output, failed = completion_report(json.loads(os.environ['MONTHLY_DISPATCH_RUNS']), csv_rows)
+    else:
+        output = report(csv_rows)
     print(output, end='')
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
         summary.write(output)
     if os.environ.get('MONTHLY_REPORT_DIR'):
         directory = Path(os.environ['MONTHLY_REPORT_DIR'])
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / 'monthly-sweep-summary.md').write_text(output, encoding='utf-8')
+        filename = 'monthly-sweep-completion' if completion else 'monthly-sweep-summary'
+        (directory / f'{filename}.md').write_text(output, encoding='utf-8')
         # Preserve all available metadata across differing history schemas.
         fields = list(dict.fromkeys(['board', 'run_id', 'run_attempt', 'latest_run_id', 'source',
                                      'conclusion', 'created_at'] +
                                     [key for row in csv_rows for key in row]))
-        with (directory / 'monthly-sweep-summary.csv').open('w', newline='', encoding='utf-8') as handle:
+        with (directory / f'{filename}.csv').open('w', newline='', encoding='utf-8') as handle:
             writer = csv.DictWriter(handle, fieldnames=fields)
             writer.writeheader()
             writer.writerows(csv_rows)
+    if failed:
+        print('::error::Monthly completion report has failed, unfinished, untracked or unavailable sweep results. See the summary and report artifact.')
+        raise SystemExit(1)

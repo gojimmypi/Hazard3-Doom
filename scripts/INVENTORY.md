@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 120
 
-Total bytes: 1066730
+Total bytes: 1082172
 
 ## Verification
 
@@ -99,7 +99,7 @@ should be identified before a public release.
 | `publish-check.sh` | 3069 | `917f7ad508e708a54a886b7599f26d54436d20501194de122f4e235090876178` | REVIEW | Shell script |
 | `qualify-ulx5m-gmpack-handoff.sh` | 4826 | `382489542fa9f24c15891a32eb4a4be317a777f3606ab9a50e1d1683a377a4f9` | REVIEW | Shell script |
 | `refresh-version.sh` | 4480 | `18418ed6f45af6bef901313e6a2dfbc51c8b6ff59a1038d4a9a793ece455e875` | REVIEW | Shell script |
-| `report-monthly-sweep-history.py` | 13860 | `362cbb7f89bf6a71e134a77df62603fa8c887dcc029e70d4afd962606706b0c6` | REVIEW | File |
+| `report-monthly-sweep-history.py` | 22583 | `e1e37d45001b0461f320f3c9add1fbbc82a2189bd2afb2d15a00844e76073cd4` | REVIEW | File |
 | `requirements-check.sh` | 37291 | `5153870d751403c273a8aa7e46332e31212263408d60d7154f26d567f582e3c3` | REVIEW | Shell script |
 | `restart-from-monitor.py` | 2180 | `62fafcba0da53b21b5704f221c655c63eb5520f2def0fbe7312005a65c59dd2d` | REVIEW | File |
 | `restore-hazard3-symlinks.sh` | 2211 | `af4108196cb57ca8a83241075cf534dd341a78318a97a3a82f483d928d8e714d` | REVIEW | Shell script |
@@ -141,7 +141,7 @@ should be identified before a public release.
 | `test-readthedocs.sh` | 14883 | `c9ecc8ebb8567cbc217fd1efaecf3d0b4f9b773818c21241a9159470be3f3740` | REVIEW | Shell script |
 | `test-scripts.sh` | 31008 | `05c73cab50be85b0f4a650402cd2a480510d8f93b1d6249fb9c1546009760068` | REVIEW | Shell script |
 | `test-sweep-ecp5-clocks.py` | 20431 | `ba68ea2aac4f08cae1bb8c49e041d1149ef9272a9f96512a1c994a54132e0df9` | REVIEW | File |
-| `test-sweep-reporting.py` | 20580 | `641dbb10b29a5d71109f6d8ef00946f97cb49a157c14db5f2c8d62e03db61a3f` | REVIEW | File |
+| `test-sweep-reporting.py` | 27299 | `945f6c3db110dda9665291db30c7e8523fbe8ae531ceacf5e41c4c2077bcb333` | REVIEW | File |
 | `test-ulx5m-gs-bootloader-toolchain.py` | 4655 | `aae8647d29f774b4f96a966c1ad18f83d6f17c02e14c4cdb76e1ad98e8fed7e6` | REVIEW | File |
 | `test-ulx5m-serv-hardware.ps1` | 3240 | `eb028cda2d499010ce857758ee7353a3eb03e14204574e527fb7e5ad2b14846b` | REVIEW | File |
 | `test-ulx5m-serv.sh` | 9383 | `6a67e8680fbbf9b724941b0670609135e520f78b135c9044c396faa1a07d736b` | REVIEW | Shell script |

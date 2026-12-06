@@ -341,5 +341,119 @@ class TestMonthlyReport(unittest.TestCase):
 
 
 
+class TestMonthlyCompletion(unittest.TestCase):
+    def setUp(self):
+        self.env = {'GITHUB_REPOSITORY': 'owner/repo', 'TARGET_REF': 'develop',
+                    'SWEEP_TARGETS': 'ulx3s-85f ulx5m-gs', 'GITHUB_REPOSITORY_ID': '7',
+                    'GITHUB_SERVER_URL': 'https://github.com', 'SEED_FIRST': '1', 'SEED_LAST': '260'}
+        self.ids = {'ulx3s-85f': '1', 'ulx5m-gs': '2'}
+        self.states = {board: dict(run(int(run_id), board=board), event='workflow_dispatch')
+                       for board, run_id in self.ids.items()}
+        self.row = {'recommended_seed': '17', 'highest_margin_seed': '31', 'fastest_pass_seed': '17',
+                    'pass_count': '200', 'seeds': '260', 'timing_fail_count': '60',
+                    'synthesis_seconds': '37', 'median_route_seconds': '88'}
+
+    def test_wait_for_exact_runs(self):
+        calls = []
+        def api(endpoint):
+            run_id = endpoint.rsplit('/', 1)[-1]
+            calls.append(run_id)
+            if run_id == '1' and calls.count('1') == 1:
+                raise subprocess.CalledProcessError(1, 'gh', stderr='temporary API error')
+            if run_id == '2' and calls.count('2') == 1:
+                return dict(self.states['ulx5m-gs'], status='queued')
+            return self.states[next(board for board, value in self.ids.items() if value == run_id)]
+        with patch.dict(MODULE['wait_for_runs'].__globals__, {'api': api}), patch('time.sleep'):
+            states = MODULE['wait_for_runs']('owner/repo', 'develop', '7', self.ids, wait_seconds=10)
+        self.assertEqual(states, self.states)
+        self.assertEqual(calls, ['1', '2', '1', '2'])
+
+    def test_completed_run_is_not_polled_again(self):
+        calls = []
+        def api(endpoint):
+            run_id = endpoint.rsplit('/', 1)[-1]
+            calls.append(run_id)
+            if run_id == '2' and calls.count('2') == 1:
+                return dict(self.states['ulx5m-gs'], status='in_progress')
+            return self.states[next(board for board, value in self.ids.items() if value == run_id)]
+        with patch.dict(MODULE['wait_for_runs'].__globals__, {'api': api}), patch('time.sleep'):
+            states = MODULE['wait_for_runs']('owner/repo', 'develop', '7', self.ids, wait_seconds=10)
+        self.assertEqual(states, self.states)
+        self.assertEqual(calls, ['1', '2', '2'])
+
+    def test_wait_timeout_preserves_pending_status(self):
+        queued = dict(self.states['ulx3s-85f'], status='queued')
+        with patch.dict(MODULE['wait_for_runs'].__globals__, {'api': lambda endpoint: queued}), patch('time.sleep') as sleep:
+            states = MODULE['wait_for_runs']('owner/repo', 'develop', '7', {'ulx3s-85f': '1'}, wait_seconds=0)
+        self.assertEqual(states, {'ulx3s-85f': queued})
+        sleep.assert_not_called()
+
+    def test_wait_refuses_wrong_identity(self):
+        for wrong in (dict(self.states['ulx3s-85f'], id=99),
+                      dict(self.states['ulx3s-85f'], head_branch='main'), self.states['ulx5m-gs']):
+            with patch.dict(MODULE['wait_for_runs'].__globals__, {'api': lambda endpoint: wrong}):
+                self.assertEqual(MODULE['wait_for_runs']('owner/repo', 'develop', '7', {'ulx3s-85f': '1'}), {})
+
+    def test_completion_report_uses_only_dispatched_ids(self):
+        calls = []
+        def result(repo, branch, board, candidate):
+            calls.append((board, str(candidate['id'])))
+            return self.row, 'Compact history'
+        with patch.dict(os.environ, self.env), patch.dict(MODULE['completion_report'].__globals__, {
+            'wait_for_runs': lambda *args: self.states,
+            'get_result': result,
+            'latest_result': lambda *args: self.fail('Completion must never use historical fallback'),
+        }):
+            rows = []
+            output, failed = MODULE['completion_report'](self.ids, rows)
+        self.assertFalse(failed)
+        self.assertCountEqual(calls, list(self.ids.items()))
+        self.assertEqual([row['run_id'] for row in rows], ['1', '2'])
+        self.assertIn('400 / 520 (76.9%)', output)
+        self.assertIn('Completion status: SUCCESS', output)
+        self.assertIn('/actions/runs/2/attempts/1', output)
+        self.assertIn('Timing misses', output)
+        self.assertIn('Synthesis (s)', output)
+
+    def test_partial_completion_and_failure(self):
+        for status, conclusion, tracked in [('completed', 'failure', True), ('completed', 'cancelled', True),
+                                            ('in_progress', None, True), ('queued', None, True),
+                                            ('completed', 'success', False)]:
+            with self.subTest(status=status, conclusion=conclusion, tracked=tracked):
+                ids = self.ids if tracked else {'ulx3s-85f': '1'}
+                states = {'ulx3s-85f': self.states['ulx3s-85f']}
+                if tracked:
+                    states['ulx5m-gs'] = dict(self.states['ulx5m-gs'], status=status, conclusion=conclusion)
+                def result(repo, branch, board, candidate):
+                    self.assertEqual(candidate['status'], 'completed')
+                    return (self.row, 'Compact history') if board == 'ulx3s-85f' else ({}, 'Unavailable')
+                with patch.dict(os.environ, self.env), patch.dict(MODULE['completion_report'].__globals__, {
+                    'wait_for_runs': lambda *args: states, 'get_result': result,
+                }):
+                    rows = []
+                    output, failed = MODULE['completion_report'](ids, rows)
+                self.assertTrue(failed)
+                self.assertIn('200 / 260 (76.9%)', output)
+                self.assertIn('Timing counts available: 1 / 2 boards', output)
+                self.assertIn('Completion status: INCOMPLETE / FAILED', output)
+                self.assertEqual(rows[1]['run_id'], '2' if tracked else '')
+
+    def test_missing_result_fails_even_when_child_succeeds(self):
+        with patch.dict(os.environ, self.env), patch.dict(MODULE['completion_report'].__globals__, {
+            'wait_for_runs': lambda *args: self.states,
+            'get_result': lambda *args: ({}, 'Unavailable'),
+        }):
+            output, failed = MODULE['completion_report'](self.ids, [])
+        self.assertTrue(failed)
+        self.assertIn('Timing PASS: N/A', output)
+
+    def test_invalid_dispatch_map(self):
+        with patch.dict(os.environ, self.env):
+            for invalid in ([], {'unknown': '1'}, {'ulx3s-85f': '-1'}, {'ulx3s-85f': 1},
+                            {'ulx3s-85f': '1', 'ulx5m-gs': '1'}):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    MODULE['completion_report'](invalid, [])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
