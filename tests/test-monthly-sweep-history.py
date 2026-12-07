@@ -49,7 +49,7 @@ class TestMonthlyReport(unittest.TestCase):
         env = {'GITHUB_REPOSITORY': 'owner/repo', 'TARGET_REF': 'develop', 'SWEEP_WORKFLOW': 'sweep.yml', 'SWEEP_TARGETS': 'ulx3s-85f ulx5m-gs', 'GITHUB_REPOSITORY_ID': '7', 'GITHUB_SERVER_URL': 'https://github.com'}
         # Mock API and downloads so these checks never dispatch or require a token.
         with patch.dict(os.environ, env), patch.dict(MODULE['report'].__globals__, {
-            'api': lambda *args: {'workflow_runs': [run()]},
+            'api': lambda *args: [{'workflow_runs': []}, {'workflow_runs': [run()]}],
             'get_result': lambda repo, branch, board, r: ({'recommended_seed': '17', 'pass_count': '0', 'seeds': '260'}, 'Compact history') if r else ({}, 'Unavailable')
         }):
             output = MODULE['report']()
