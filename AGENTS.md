@@ -6,6 +6,7 @@
 - Keep main frozen. Make changes on dedicated task branches and submit draft pull requests targeting develop; mark ready only after inspecting the changes and documenting validation.
 - Never commit directly to permanent branches, approve your own pull requests, merge them, force-push, or bypass branch protection.
 - Preserve unrelated content, comments, blank lines, encoding and line endings. Keep changes minimal.
+- Consult the current project documentation and maintained scripts before giving installation, build, or test instructions. Use the documented procedure; if it is missing or unsuitable, propose a reviewed correction to the canonical documentation or script rather than inventing a parallel procedure.
 - Require independent human review and merge. Do not resolve the human reviewer's conversations on their behalf.
 
 ## Hybrid validation

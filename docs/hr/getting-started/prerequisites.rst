@@ -1,5 +1,7 @@
-Preduvjeti
-==========
+.. _preduvjeti:
+
+Preduvjeti: instalacija FPGA i RISC-V alatnih lanaca
+====================================================
 
 Okruženje računala domaćina
 ---------------------------
@@ -59,6 +61,26 @@ Zadano unaprijed izgrađeno izdanje za glavne FPGA buildove je
 ``0.11.1-146-gff473630`` te Project Trellis/ecppack
 ``1.4-88-g2d12005``. Zasebni bootloader workflowi zadržavaju
 vlastite kvalificirane verzije alata.
+
+Za instalaciju ili ažuriranje samo FPGA alatnog lanca u postojećem repozitoriju
+Hazard3-Doom pokrenite održavanu instalacijsku skriptu iz korijena repozitorija
+na izvornom Ubuntu sustavu ili u WSL/Ubuntuu. Skripta prema zadanim postavkama
+koristi izdanje određeno u skripti:
+
+.. code-block:: bash
+
+   ./scripts/install-oss-cad-suite.sh
+   export PATH="$HOME/.local/oss-cad-suite/current/oss-cad-suite/bin:$PATH"
+   yosys -V
+   nextpnr-ecp5 --version
+   ecppack --version
+
+Instalacija je namijenjena pojedinom korisniku. Skripta dodaje zadanu putanju
+do izvršnih datoteka u ``~/.bashrc``; naredba export aktivira ih i u trenutačnom
+terminalu. Naredba ``./scripts/install-oss-cad-suite.sh --help`` prikazuje
+podržane opcije, uključujući odabir drugog izdanja i instalacijskog direktorija.
+Prilagođeni instalacijski direktorij ne mijenja ``~/.bashrc``. Za potpuno novo
+razvojno okruženje slijedite :doc:`quick-start`.
 
 Za napredni razvoj ili rad na reproducibilnosti instalacijske skripte također
 nude opcije izgradnje iz izvornog koda koje odabrane FPGA alate grade iz
