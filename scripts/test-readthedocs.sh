@@ -38,6 +38,7 @@ CLEAN_OUTPUT=0
 RECREATE_VENV=0
 REQUIRE_RTD_PYTHON=0
 RUN_BROWSER=0
+SETUP_ONLY=0
 QUICK=0
 
 usage() {
@@ -52,6 +53,7 @@ Options:
   --language LANG       Build en, fr, hr, or all (default: all)
   --quick               One fresh parallel build per language (separate preview output)
   --linkcheck           Also check external links after the HTML build
+  --setup-only          Prepare the documentation virtual environment without building
   --browser             Also test presentation with Playwright Chromium (optional)
   --clean               Remove previous HTML, doctrees, and linkcheck output
   --recreate-venv       Recreate the local documentation virtual environment
@@ -128,6 +130,10 @@ while (($# > 0)); do
             RUN_LINKCHECK=1
             shift
             ;;
+        --setup-only)
+            SETUP_ONLY=1
+            shift
+            ;;
         --browser)
             RUN_BROWSER=1
             shift
@@ -161,6 +167,10 @@ case "${LANGUAGE}" in
         die "Unsupported language '${LANGUAGE}'. Use en, fr, hr, or all."
         ;;
 esac
+
+if ((SETUP_ONLY && (QUICK || CLEAN_OUTPUT || RUN_LINKCHECK || RUN_BROWSER))); then
+    die '--setup-only cannot be combined with build, clean, linkcheck or browser options.'
+fi
 
 if ((QUICK)); then
     OUTPUT_ROOT="${BUILD_ROOT}/preview"
@@ -285,6 +295,9 @@ if [[ "${LOCAL_PYTHON}" != "${RTD_PYTHON}" ]]; then
 
             EFFECTIVE_REQUIREMENTS="${COMPAT_REQUIREMENTS}"
             ;;
+        3.12|3.13|3.14)
+            # Newer Python uses the pinned requirements, but is not RTD parity.
+            ;;
         *)
             die "No compatibility Sphinx version is configured for Python ${LOCAL_PYTHON}."
             ;;
@@ -337,6 +350,11 @@ info "Virtual environment Python: ${VENV_PYTHON}"
 if [[ "${BUILD_MODE}" == "local compatibility" ]]; then
     warn "This catches normal RST, reference, directive, image, and Sphinx warning failures."
     warn "It is not a byte-for-byte reproduction of the hosted Sphinx 9 build."
+fi
+
+if ((SETUP_ONLY)); then
+    pass 'Documentation virtual environment is ready; no HTML build requested.'
+    exit 0
 fi
 
 git_identifier="$(

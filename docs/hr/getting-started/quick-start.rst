@@ -83,6 +83,21 @@ repozitorijima:
 
    ./full-install.sh
 
+U postojećem Ubuntu/WSL repozitoriju pokrenite instalacijsku skriptu iz njegova
+korijena. Za instalaciju potrebnih i podržanih opcionalnih alata ili samo
+opcionalnih alata odaberite jednu od sljedećih naredbi:
+
+.. code-block:: bash
+
+   ./scripts/full-install.sh --with-optional
+   ./scripts/install-optional-tools.sh --all
+
+Naredba ``./scripts/install-optional-tools.sh --all --dry-run`` prikazuje plan
+bez promjena. Opcionalne skupine obuhvaćaju razvoj, simulaciju, izvorne
+hardverske alate i dokumentaciju (virtualno okruženje projekta). USB dozvole,
+Renode i Ghidra imaju odvojene postupke postavljanja. Pokrenite
+``./scripts/requirements-check.sh`` za provjeru instalacije.
+
 .. admonition:: Reproducibilne verzije FPGA alata
 
    Praktična instalacijska skripta prema zadanim postavkama koristi unaprijed

@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 120
+Files inventoried: 121
 
-Total bytes: 1090937
+Total bytes: 1097499
 
 ## Verification
 
@@ -27,7 +27,7 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 55071 | `60c471e94458bf94b46b8d2ac6a05c92f4f89fac9aad083d70e6cc53c595fdf9` | REVIEW | Markdown documentation |
+| `README.md` | 55477 | `98e45ade39ef6d1be1e0020168006e3eef31d546f04cb42b9336e998049244be` | REVIEW | Markdown documentation |
 | `apply-doom-noncombat.py` | 6775 | `3a8062684727b572d903c3a53ef729d64438b6f3c2bdfdd5c426bfe5bec08658` | REVIEW | File |
 | `build-coremark.sh` | 7696 | `bf3456ab3951439cde96e6301f961526893f80e51e02ca5d19f0de933008e2f6` | REVIEW | Shell script |
 | `build-doom-noncombat.sh` | 5708 | `1a904b485825762b1502ede99245f64db1121e3d8a3d2fee944fad9a08218b23` | REVIEW | Shell script |
@@ -51,7 +51,7 @@ should be identified before a public release.
 | `build.sh` | 6086 | `571499aede44acc30c59e8403aac1d5975e44c33c68d6ceb23438502433cbb48` | REVIEW | Shell script |
 | `check-executable.sh` | 3297 | `1317c862f081f22633d205ba10f3249e15810e3489c6948a8bb8761ca9ffae8b` | REVIEW | Shell script |
 | `check-nettype.sh` | 4540 | `f20f1011753d02d0c618baab5998c4ae6c4403cc7b2df46177ff6c5584468ef2` | REVIEW | Shell script |
-| `check-system-requirements.sh` | 6780 | `5152c41106826bff882b4e1d34e3787499eb507531cfda602559004ff0016705` | REVIEW | Shell script |
+| `check-system-requirements.sh` | 6871 | `02422db7b932b6d2e36646be4d0822df497d0c5ad8b93dbba02a3a56b51cb3fc` | REVIEW | Shell script |
 | `check-ulx5m-oss-cad-suite.sh` | 1022 | `2e08ea1b416bf8baf857a8cbee58a8b503b548a2af2dc78159ead3b0a54c4516` | REVIEW | Shell script |
 | `check-windows-visualgdb.ps1` | 8640 | `ff4326dbf7d9e4399b46dd8e981476a3ed3e6ce489eadeb239ae77c0f2b93d28` | REVIEW | File |
 | `check-wsl-visualgdb.ps1` | 8483 | `45c44a693c87952b3a1cc2859804eb08b74ee6b34ded685c99f0aedaee062a1b` | REVIEW | File |
@@ -63,7 +63,7 @@ should be identified before a public release.
 | `fix-hazard3-symlink.ps1` | 2274 | `32cdc98247b98b9aeb0ac9b5a6bca1ec8f34d9cc455b27744ea49c5c4bda3654` | REVIEW | File |
 | `flash-ulx3s-persistent.sh` | 2500 | `dd42cfef70be760312f31bb7ae4de1273814e3d586d0c1f4b9c2c0efbddb9c7c` | REVIEW | Shell script |
 | `full-clean.sh` | 6201 | `2e167df0d07e94a30dbb12b489ed27154f17f6117e67352ff62b18559c9fef8e` | REVIEW | Shell script |
-| `full-install.sh` | 16790 | `e388e493ca52719d869ffa941c0a1564009d8e76d01552d6e2151372303a8aaa` | REVIEW | Shell script |
+| `full-install.sh` | 17448 | `324e488794930eec65da79988868163aa95fac5ca8e5e189442ac97ff68750f3` | REVIEW | Shell script |
 | `gatemate-board-defaults.sh` | 931 | `aa65e8162e5051cb1652ff1b918d3264a5c6486e85e07f8e5f5a99989df84ae8` | REVIEW | Shell script |
 | `gdb/load-ulx3s-12f-monitor.gdb` | 1166 | `3688da0d54a699aada2fd37ace0d6480232d7c1adec7d26e841847c88b9a6d3a` | xPack GNU RISC-V Embedded GCC/GDB runtime | File |
 | `gdb/load-ulx3s-85f-monitor.gdb` | 1086 | `dc1647c8a34c072b6d0367ae13ae7ca3acdf9d4e14bfaffa2326f42a697bd249` | xPack GNU RISC-V Embedded GCC/GDB runtime | File |
@@ -81,6 +81,7 @@ should be identified before a public release.
 | `hazard3-submodule.sh` | 8734 | `c090ec89d12d69360dd26592c6baf913279a15718c852747254f3dae0eb0d3bd` | REVIEW | Shell script |
 | `install-cmake.sh` | 1607 | `7105517e156b7338d3e6a7a930866794084e18e67d706ab11c2731da63ba34f0` | REVIEW | Shell script |
 | `install-nextpnr-ecp5.sh` | 12534 | `eb0ff8bb6879910a699a75a04b103e969dacc0524915f87748afea2235fa02f9` | REVIEW | Shell script |
+| `install-optional-tools.sh` | 4166 | `318a255637deee605003778dbbe4235c7712ac8b343d5b58c4b051910e0d24b4` | REVIEW | Shell script |
 | `install-oss-cad-suite.sh` | 8211 | `c198837b7edff166e3f6cf140643720f15a799bbb473d83f636d3977009bbf54` | REVIEW | Shell script |
 | `install-riscv-toolchain.sh` | 7289 | `23aa7c22b9298fd52ad9db6c7697bf73adfb56aa1a7cefc71c7c3b4f36ea90ec` | REVIEW | Shell script |
 | `install-yosys.sh` | 8816 | `c8c24c50f5f127038e6a3935fc15e399f7732fe8f990f3c92bc06bcb08eba56d` | REVIEW | Shell script |
@@ -100,7 +101,7 @@ should be identified before a public release.
 | `qualify-ulx5m-gmpack-handoff.sh` | 4826 | `382489542fa9f24c15891a32eb4a4be317a777f3606ab9a50e1d1683a377a4f9` | REVIEW | Shell script |
 | `refresh-version.sh` | 4480 | `18418ed6f45af6bef901313e6a2dfbc51c8b6ff59a1038d4a9a793ece455e875` | REVIEW | Shell script |
 | `report-monthly-sweep-history.py` | 26278 | `3236ea60efef8a6e703663063de28504c4a625dc308fa982d25f1cba43261ac9` | REVIEW | File |
-| `requirements-check.sh` | 37291 | `5153870d751403c273a8aa7e46332e31212263408d60d7154f26d567f582e3c3` | REVIEW | Shell script |
+| `requirements-check.sh` | 37936 | `897a3b380bdda99c1e1cbe6eb08a928a5b4a205f8ffab3c6557e5628c3a1ff6e` | REVIEW | Shell script |
 | `restart-from-monitor.py` | 2180 | `62fafcba0da53b21b5704f221c655c63eb5520f2def0fbe7312005a65c59dd2d` | REVIEW | File |
 | `restore-hazard3-symlinks.sh` | 2211 | `af4108196cb57ca8a83241075cf534dd341a78318a97a3a82f483d928d8e714d` | REVIEW | Shell script |
 | `return-to-monitor.py` | 2144 | `0214047d05bf37b06453388892bc8c5a13a49af1154f962e1680eaa644316ceb` | REVIEW | File |
@@ -138,7 +139,7 @@ should be identified before a public release.
 | `test-fixtures/fpga-regression/test-scripts.sh` | 135 | `0f69241a5527b42134442e6c4376dbc1c382e78992f33d0c3ca788be85927568` | REVIEW | Shell script |
 | `test-fpga-regression.py` | 8243 | `0c587745bb71ade0d2897c85d30035f2e38fa1b91d7f23e9eb7bd213daa3f1d4` | REVIEW | File |
 | `test-fpga-regression.sh` | 16276 | `ff2bb6eddaa6a25d92bab1f7829516e87de487de2922c54d6387c93ab0a0eaf7` | REVIEW | Shell script |
-| `test-readthedocs.sh` | 14883 | `c9ecc8ebb8567cbc217fd1efaecf3d0b4f9b773818c21241a9159470be3f3740` | REVIEW | Shell script |
+| `test-readthedocs.sh` | 15479 | `8057f8885ab56dac5aa359e7e32c4a3f6386376b59290cff8913ed3b846693cc` | REVIEW | Shell script |
 | `test-scripts.sh` | 31008 | `05c73cab50be85b0f4a650402cd2a480510d8f93b1d6249fb9c1546009760068` | REVIEW | Shell script |
 | `test-sweep-ecp5-clocks.py` | 20431 | `ba68ea2aac4f08cae1bb8c49e041d1149ef9272a9f96512a1c994a54132e0df9` | REVIEW | File |
 | `test-sweep-reporting.py` | 32369 | `700393008da4ba680a1a54a3827573248085b20fc034d9708dc30a48a402cb7d` | REVIEW | File |

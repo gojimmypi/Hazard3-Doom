@@ -38,6 +38,7 @@ DEFAULT_OSS_CAD_SUITE_VERSION="2026-12-05"
 OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-${DEFAULT_OSS_CAD_SUITE_VERSION}}"
 FPGA_TOOLS_FROM_SOURCE=0
 FORCE_OSS_CAD_SUITE=0
+WITH_OPTIONAL=0
 
 usage()
 {
@@ -55,6 +56,8 @@ Options:
     --fpga-tools-from-source
                        Force rebuilding the pinned Yosys/nextpnr revisions
                        instead of reusing qualified tools already on PATH.
+    --with-optional    Also install optional development, simulation, hardware
+                       and documentation tools.
     -h, --help         Show this help.
 USAGE
 }
@@ -78,6 +81,10 @@ while (($# > 0)); do
             ;;
         --fpga-tools-from-source)
             FPGA_TOOLS_FROM_SOURCE=1
+            shift
+            ;;
+        --with-optional)
+            WITH_OPTIONAL=1
             shift
             ;;
         -h|--help)
@@ -198,6 +205,9 @@ confirm_full_install()
     else
         printf '  - reuse qualified FPGA tools already on PATH, otherwise install OSS CAD Suite %s;\n' \
             "${OSS_CAD_SUITE_VERSION}"
+    fi
+    if (( WITH_OPTIONAL == 1 )); then
+        printf '%s\n' '  - install optional development, simulation, hardware and documentation tools;'
     fi
     printf '%s\n' '  - run the final requirements check.'
 
@@ -523,10 +533,21 @@ elif (( OPENOCD_INSTALLED_NOW == 1 )); then
     fi
 fi
 
+optional_failed=0
+if (( WITH_OPTIONAL == 1 )); then
+    if ! ./scripts/install-optional-tools.sh --all; then
+        optional_failed=1
+    fi
+fi
+
 if (( FPGA_TOOLS_FROM_SOURCE == 1 )); then
     ./scripts/requirements-check.sh --fpga-tools-from-source
 else
     ./scripts/requirements-check.sh
+fi
+
+if (( optional_failed == 1 )); then
+    die 'Required tools passed, but optional tool installation failed; see the output above.'
 fi
 
 printf '\nFull install complete.\n\n'
