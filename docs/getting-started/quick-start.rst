@@ -87,6 +87,21 @@ from specific upstream GitHub commits:
 
    ./full-install.sh
 
+For an existing Ubuntu/WSL checkout, run the installer from the repository
+root. To install required and supported optional tools together, or only the
+optional tools, use the following commands as alternatives:
+
+.. code-block:: bash
+
+   ./scripts/full-install.sh --with-optional
+   ./scripts/install-optional-tools.sh --all
+
+Use ``./scripts/install-optional-tools.sh --all --dry-run`` to inspect the
+planned installation without changes. Optional groups are development,
+simulation, native hardware tools and documentation (project virtual
+environment). USB permissions, Renode and Ghidra have separate setup
+procedures. Run ``./scripts/requirements-check.sh`` to verify the installation.
+
 .. admonition:: Reproducible FPGA tool versions
 
    The convenience installer uses the project's expected prebuilt OSS CAD Suite

@@ -135,7 +135,8 @@ check_system_requirements()
         failures=$((failures + 1))
     fi
 
-    if (( swap_mib >= H3_RECOMMENDED_SWAP_MIB )); then
+    # A swap area's usable size can be slightly below its nominal 4 GiB size.
+    if (( swap_kib >= (H3_RECOMMENDED_SWAP_MIB - 1) * 1024 )); then
         "${pass_callback}" "Swap meets the ${H3_RECOMMENDED_SWAP_MIB} MiB recommendation"
     else
         "${warn_callback}" "Swap is below the ${H3_RECOMMENDED_SWAP_MIB} MiB recommendation"
