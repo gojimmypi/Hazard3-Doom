@@ -55,6 +55,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.1.0'
+          # "Starting with setup-gradle@v6, the functionality of setup-gradle that saves and restores
+          # Gradle User Home state has been extracted to gradle-actions-caching, a
+          # closed-source library distributed under our Terms of Use."
+          # See https://blog.gradle.org/github-actions-for-gradle-v6
+          cache-provider: basic
       - name: Download pinned Ghidra release
         working-directory: ${{ runner.temp }}
         shell: bash
