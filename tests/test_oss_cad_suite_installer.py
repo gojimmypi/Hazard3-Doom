@@ -13,6 +13,9 @@ import unittest
 
 
 INSTALLER = Path(__file__).resolve().parents[1] / "scripts/install-oss-cad-suite.sh"
+DEFAULTS = INSTALLER.with_name("oss-cad-suite-defaults.sh")
+# A synthetic release is deliberately distinct from the qualified releases.
+CUSTOM_VERSION = "1900-01-01"
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "Linux installer")
@@ -29,6 +32,11 @@ class OssCadSuiteInstallerTests(unittest.TestCase):
         self.archive = self.root / "fixture.tgz"
         self.script = self.root / INSTALLER.name
         shutil.copyfile(INSTALLER, self.script)
+        shutil.copyfile(DEFAULTS, self.root / DEFAULTS.name)
+        self.default_version = subprocess.check_output(
+            ["bash", "-c", '. "$1"; printf "%s" "$DEFAULT_OSS_CAD_SUITE_VERSION"',
+             "bash", str(DEFAULTS)], text=True,
+        )
         self.stub("inventory.sh", "exit 0", self.root)
         self.stub("uname", "echo x86_64")
         self.stub("df", "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfixture 99999999 1 99999998 1%% /\n'")
@@ -71,8 +79,13 @@ exit 1
             env=self.env, capture_output=True, text=True, timeout=30,
         )
 
+    def test_help_uses_configured_default(self):
+        result = self.run_installer("--help")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Default: " + self.default_version, result.stdout)
+
     def test_unpinned_release_requires_digest(self):
-        result = self.run_installer("--version", "2026-01-01")
+        result = self.run_installer("--version", CUSTOM_VERSION)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("valid SHA-256", result.stderr)
         self.assertFalse(self.dest.exists())
@@ -84,7 +97,7 @@ exit 1
         self.assertFalse(self.dest.exists())
 
     def test_invalid_archive_preserves_incomplete_install(self):
-        previous = self.dest / "2026-12-05"
+        previous = self.dest / self.default_version
         previous.mkdir(parents=True)
         marker = previous / "keep"
         marker.write_text("existing installation", encoding="utf-8")
@@ -97,13 +110,13 @@ exit 1
         self.assertFalse((self.dest / "current").exists())
 
     def test_verified_custom_archive_is_installed(self):
-        result = self.run_installer("--version", "2026-01-01",
+        result = self.run_installer("--version", CUSTOM_VERSION,
                                     "--sha256", self.digest)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Verifying SHA-256 checksum", result.stdout)
         self.assertTrue((self.dest / "current/oss-cad-suite/bin/yosys").is_file())
         self.assertFalse((self.home / ".bashrc").exists())
-        reused = self.run_installer("--version", "2026-01-01",
+        reused = self.run_installer("--version", CUSTOM_VERSION,
                                     "--sha256", self.digest)
         self.assertEqual(reused.returncode, 0, reused.stdout + reused.stderr)
         self.assertIn("have not been reverified", reused.stdout)

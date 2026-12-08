@@ -13,7 +13,9 @@ set -euo pipefail
 "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/inventory.sh" \
     --check-file "${BASH_SOURCE[0]}" || true
 
-DEFAULT_OSS_CAD_SUITE_VERSION="2026-12-05"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_DIR}/oss-cad-suite-defaults.sh"
 OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-${DEFAULT_OSS_CAD_SUITE_VERSION}}"
 INSTALL_ROOT="${HOME}/.local/oss-cad-suite"
 SKIP_PACKAGES=0
@@ -22,12 +24,12 @@ MIN_FREE_KIB=$((4 * 1024 * 1024))
 
 usage()
 {
-    cat <<'USAGE'
+    cat <<USAGE
 Usage:
     install-oss-cad-suite.sh [options]
 
 Options:
-    --version VERSION   OSS CAD Suite release tag. Default: 2026-12-05.
+    --version VERSION   OSS CAD Suite release tag. Default: ${DEFAULT_OSS_CAD_SUITE_VERSION}.
     --install-root DIR  Versioned installation root.
                         Default: ~/.local/oss-cad-suite.
     --sha256 SHA256     Expected archive digest for an unpinned release.
@@ -36,9 +38,9 @@ Options:
     -h, --help          Show this help.
 
 The default release matches the main FPGA build and seed-sweep workflows.
-The ULX4M bootloader workflow currently uses 2026-09-14 and can be matched with:
+The ULX4M bootloader workflow currently uses ${ULX4M_BOOTLOADER_OSS_CAD_SUITE_VERSION} and can be matched with:
 
-    ./scripts/install-oss-cad-suite.sh --version 2026-09-14
+    ./scripts/install-oss-cad-suite.sh --version ${ULX4M_BOOTLOADER_OSS_CAD_SUITE_VERSION}
 USAGE
 }
 
@@ -104,17 +106,17 @@ esac
 # Pin the official release asset digests for each qualified version and architecture.
 PINNED_SHA256=""
 case "${OSS_CAD_SUITE_VERSION}/${PLATFORM}" in
-    2026-12-05/linux-x64)
-        PINNED_SHA256="bc0bbaf0e1f11566ed19c17e8410f9594607fb75b3392c6cbe477195cc59056a"
+    "${DEFAULT_OSS_CAD_SUITE_VERSION}/linux-x64")
+        PINNED_SHA256="${DEFAULT_OSS_CAD_SUITE_LINUX_X64_SHA256}"
         ;;
-    2026-12-05/linux-arm64)
-        PINNED_SHA256="02d4784b676004e758aaa5c414504b92595791c421423705af8523739c2f15b7"
+    "${DEFAULT_OSS_CAD_SUITE_VERSION}/linux-arm64")
+        PINNED_SHA256="${DEFAULT_OSS_CAD_SUITE_LINUX_ARM64_SHA256}"
         ;;
-    2026-09-14/linux-x64)
-        PINNED_SHA256="441b08c30788665be6f7e46d82211dc4849d69e0db613884fef69e7f5df39fb0"
+    "${ULX4M_BOOTLOADER_OSS_CAD_SUITE_VERSION}/linux-x64")
+        PINNED_SHA256="${ULX4M_BOOTLOADER_OSS_CAD_SUITE_LINUX_X64_SHA256}"
         ;;
-    2026-09-14/linux-arm64)
-        PINNED_SHA256="3dd069d7787991db9079da2624098e7f85a7cba4b7301056e47b716ae4c4fc75"
+    "${ULX4M_BOOTLOADER_OSS_CAD_SUITE_VERSION}/linux-arm64")
+        PINNED_SHA256="${ULX4M_BOOTLOADER_OSS_CAD_SUITE_LINUX_ARM64_SHA256}"
         ;;
 esac
 EXPECTED_SHA256="${EXPECTED_SHA256,,}"
