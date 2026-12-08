@@ -37,7 +37,7 @@ jobs:
       XPACK_VERSION: '12.2.0-1'
       XPACK_SHA256: '04b5f45d609b221505e9232b1b63ae6cdb17d0a23f13ce9c231fc4008753a58a'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           submodules: recursive
@@ -77,7 +77,7 @@ jobs:
 
       - name: Upload synthesis log only
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ulx5m-synth-check-${{ github.run_id }}
           path: bootloader-serv/build-ulx5m-gs/bootloader/synth.log
