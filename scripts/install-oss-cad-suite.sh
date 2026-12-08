@@ -13,29 +13,34 @@ set -euo pipefail
 "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/inventory.sh" \
     --check-file "${BASH_SOURCE[0]}" || true
 
-DEFAULT_OSS_CAD_SUITE_VERSION="2026-12-05"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_DIR}/oss-cad-suite-defaults.sh"
 OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-${DEFAULT_OSS_CAD_SUITE_VERSION}}"
 INSTALL_ROOT="${HOME}/.local/oss-cad-suite"
 SKIP_PACKAGES=0
+EXPECTED_SHA256="${OSS_CAD_SUITE_SHA256:-}"
 MIN_FREE_KIB=$((4 * 1024 * 1024))
 
 usage()
 {
-    cat <<'USAGE'
+    cat <<USAGE
 Usage:
     install-oss-cad-suite.sh [options]
 
 Options:
-    --version VERSION   OSS CAD Suite release tag. Default: 2026-12-05.
+    --version VERSION   OSS CAD Suite release tag. Default: ${DEFAULT_OSS_CAD_SUITE_VERSION}.
     --install-root DIR  Versioned installation root.
                         Default: ~/.local/oss-cad-suite.
+    --sha256 SHA256     Expected archive digest for an unpinned release.
+                        Also accepted via OSS_CAD_SUITE_SHA256.
     --skip-packages     Do not install curl/CA certificates if missing.
     -h, --help          Show this help.
 
 The default release matches the main FPGA build and seed-sweep workflows.
-The ULX4M bootloader workflow currently uses 2026-09-14 and can be matched with:
+The ULX4M bootloader workflow currently uses ${ULX4M_BOOTLOADER_OSS_CAD_SUITE_VERSION} and can be matched with:
 
-    ./scripts/install-oss-cad-suite.sh --version 2026-09-14
+    ./scripts/install-oss-cad-suite.sh --version ${ULX4M_BOOTLOADER_OSS_CAD_SUITE_VERSION}
 USAGE
 }
 
@@ -59,6 +64,13 @@ while (($# > 0)); do
                 die "--install-root requires a directory"
             fi
             INSTALL_ROOT="$2"
+            shift 2
+            ;;
+        --sha256)
+            if (($# < 2)); then
+                die "--sha256 requires an archive SHA-256 digest"
+            fi
+            EXPECTED_SHA256="$2"
             shift 2
             ;;
         --skip-packages)
@@ -90,6 +102,33 @@ case "$(uname -m)" in
         die "unsupported architecture: $(uname -m)"
         ;;
 esac
+
+# Pin the official release asset digests for each qualified version and architecture.
+PINNED_SHA256=""
+case "${OSS_CAD_SUITE_VERSION}/${PLATFORM}" in
+    "${DEFAULT_OSS_CAD_SUITE_VERSION}/linux-x64")
+        PINNED_SHA256="${DEFAULT_OSS_CAD_SUITE_LINUX_X64_SHA256}"
+        ;;
+    "${DEFAULT_OSS_CAD_SUITE_VERSION}/linux-arm64")
+        PINNED_SHA256="${DEFAULT_OSS_CAD_SUITE_LINUX_ARM64_SHA256}"
+        ;;
+    "${ULX4M_BOOTLOADER_OSS_CAD_SUITE_VERSION}/linux-x64")
+        PINNED_SHA256="${ULX4M_BOOTLOADER_OSS_CAD_SUITE_LINUX_X64_SHA256}"
+        ;;
+    "${ULX4M_BOOTLOADER_OSS_CAD_SUITE_VERSION}/linux-arm64")
+        PINNED_SHA256="${ULX4M_BOOTLOADER_OSS_CAD_SUITE_LINUX_ARM64_SHA256}"
+        ;;
+esac
+EXPECTED_SHA256="${EXPECTED_SHA256,,}"
+if [[ -n "${PINNED_SHA256}" ]]; then
+    if [[ -n "${EXPECTED_SHA256}" && "${EXPECTED_SHA256}" != "${PINNED_SHA256}" ]]; then
+        die "provided SHA-256 conflicts with the pinned release digest"
+    fi
+    EXPECTED_SHA256="${PINNED_SHA256}"
+fi
+if [[ ! "${EXPECTED_SHA256}" =~ ^[0-9a-f]{64}$ ]]; then
+    die "a valid SHA-256 is required for unpinned releases; use --sha256"
+fi
 
 VERSION_STAMP="${OSS_CAD_SUITE_VERSION//-/}"
 ARCHIVE="oss-cad-suite-${PLATFORM}-${VERSION_STAMP}.tgz"
@@ -186,15 +225,16 @@ fi
 if suite_is_complete "${SUITE_DIR}"; then
     printf 'OSS CAD Suite %s is already installed; reusing it.\n' \
         "${OSS_CAD_SUITE_VERSION}"
+    printf 'NOTE: Existing extracted files have not been reverified against the archive.\n'
 else
     if [[ -e "${INSTALL_DIR}" ]]; then
         printf 'Incomplete OSS CAD Suite installation found; replacing:\n  %s\n' \
             "${INSTALL_DIR}"
-        rm -rf -- "${INSTALL_DIR}"
+        # Keep the old installation until the replacement archive is verified.
     fi
 
     missing_download_tools=0
-    for command_name in curl tar; do
+    for command_name in curl tar sha256sum; do
         if ! command -v "${command_name}" >/dev/null 2>&1; then
             missing_download_tools=1
         fi
@@ -202,13 +242,13 @@ else
 
     if ((missing_download_tools == 1)); then
         if ((SKIP_PACKAGES == 1)); then
-            die "curl and tar are required when --skip-packages is used"
+            die "curl, tar and sha256sum are required when --skip-packages is used"
         fi
         if ! command -v apt-get >/dev/null 2>&1; then
-            die "curl/tar are missing and apt-get is unavailable"
+            die "curl/tar/sha256sum are missing and apt-get is unavailable"
         fi
         sudo apt-get -o Dpkg::Use-Pty=0 update
-        sudo apt-get -o Dpkg::Use-Pty=0 install -y ca-certificates curl tar
+        sudo apt-get -o Dpkg::Use-Pty=0 install -y ca-certificates curl tar coreutils
     fi
 
     mkdir -p -- "${INSTALL_ROOT}"
@@ -226,6 +266,10 @@ else
         --output "${TMP_DIR}/${ARCHIVE}" \
         "${URL}"
 
+    printf 'Verifying SHA-256 checksum...\n'
+    # Verify before extracting or replacing any existing installation.
+    printf '%s  %s\n' "${EXPECTED_SHA256}" "${TMP_DIR}/${ARCHIVE}" | sha256sum --check -
+
     mkdir -p -- "${TMP_DIR}/extract"
     tar \
         --extract \
@@ -238,6 +282,9 @@ else
     fi
 
     mkdir -p -- "$(dirname -- "${INSTALL_DIR}")"
+    if [[ -e "${INSTALL_DIR}" || -L "${INSTALL_DIR}" ]]; then
+        rm -rf -- "${INSTALL_DIR}"
+    fi
     mv -- "${TMP_DIR}/extract" "${INSTALL_DIR}"
 fi
 

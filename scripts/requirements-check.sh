@@ -50,12 +50,11 @@ QUALIFIED_YOSYS_VERSION="Yosys 0.67+47"
 QUALIFIED_YOSYS_COMMIT="5f29546d8"
 QUALIFIED_NEXTPNR_VERSION="nextpnr-0.10-95-gddc6c8c8"
 QUALIFIED_TRELLIS_VERSION="Project Trellis ecppack Version 1.4-76-g73bd411"
-QUALIFIED_OSS_CAD_SUITE_VERSION="2026-12-05"
-QUALIFIED_OSS_CAD_YOSYS_VERSION="Yosys 0.71+207 (git sha1 1813f7b2b"
-QUALIFIED_OSS_CAD_NEXTPNR_VERSION="nextpnr-0.11.1-146-gff473630"
-QUALIFIED_OSS_CAD_TRELLIS_VERSION="Project Trellis ecppack Version 1.4-88-g2d12005"
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_DIR}/oss-cad-suite-defaults.sh" || exit 1
+QUALIFIED_OSS_CAD_SUITE_VERSION="${DEFAULT_OSS_CAD_SUITE_VERSION}"
 if REPO_ROOT="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel 2>/dev/null)"; then
     :
 else

@@ -82,6 +82,11 @@ podržane opcije, uključujući odabir drugog izdanja i instalacijskog direktori
 Prilagođeni instalacijski direktorij ne mijenja ``~/.bashrc``. Za potpuno novo
 razvojno okruženje slijedite :doc:`quick-start`.
 
+Nova preuzimanja kvalificiranih izdanja provjeravaju se prema zadanim SHA-256
+sažecima arhiva prije raspakiravanja. Za druga izdanja navedite očekivani
+sažetak pomoću ``--sha256`` ili ``OSS_CAD_SUITE_SHA256``. Ponovna uporaba
+postojeće instalacije ne provjerava naknadno raspakirane datoteke.
+
 Za napredni razvoj ili rad na reproducibilnosti instalacijske skripte također
 nude opcije izgradnje iz izvornog koda koje odabrane FPGA alate grade iz
 određenih revizija (commitova) u izvornim GitHub repozitorijima. Izgradnja FPGA alata iz izvornog koda nije

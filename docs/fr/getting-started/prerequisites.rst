@@ -85,6 +85,11 @@ version et d'un autre répertoire d'installation. Un répertoire personnalisé
 ne modifie pas ``~/.bashrc``. Pour un nouvel environnement de développement
 complet, suivez plutôt :doc:`quick-start`.
 
+Les nouvelles archives des versions qualifiées sont vérifiées avec leurs
+empreintes SHA-256 fixées avant extraction. Pour une autre version, indiquez
+l'empreinte attendue avec ``--sha256`` ou ``OSS_CAD_SUITE_SHA256``. La
+réutilisation d'une installation existante ne revérifie pas ses fichiers.
+
 Pour les travaux avancés de développement ou de reproductibilité, les scripts
 d'installation proposent également des options de compilation depuis les
 sources qui construisent certains outils FPGA à partir de commits GitHub amont
