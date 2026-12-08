@@ -87,6 +87,11 @@ including selection of a different release and installation root. A custom
 installation root does not modify ``~/.bashrc``. For a complete new development
 environment, follow :doc:`quick-start` instead.
 
+New downloads of the qualified releases are verified against pinned SHA-256
+archive digests before extraction. For other releases, supply the expected
+archive digest with ``--sha256`` or ``OSS_CAD_SUITE_SHA256``. Reusing an existing
+installation does not retroactively verify its extracted files.
+
 For advanced development or reproducibility work, the installation scripts also
 provide source-build options that build selected FPGA tools from specific
 upstream GitHub commits. Building the FPGA tools from source is not required for

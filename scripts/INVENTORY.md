@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 121
 
-Total bytes: 1097499
+Total bytes: 1099449
 
 ## Verification
 
@@ -82,7 +82,7 @@ should be identified before a public release.
 | `install-cmake.sh` | 1607 | `7105517e156b7338d3e6a7a930866794084e18e67d706ab11c2731da63ba34f0` | REVIEW | Shell script |
 | `install-nextpnr-ecp5.sh` | 12534 | `eb0ff8bb6879910a699a75a04b103e969dacc0524915f87748afea2235fa02f9` | REVIEW | Shell script |
 | `install-optional-tools.sh` | 4166 | `318a255637deee605003778dbbe4235c7712ac8b343d5b58c4b051910e0d24b4` | REVIEW | Shell script |
-| `install-oss-cad-suite.sh` | 8211 | `c198837b7edff166e3f6cf140643720f15a799bbb473d83f636d3977009bbf54` | REVIEW | Shell script |
+| `install-oss-cad-suite.sh` | 10161 | `ceff84a9c52c3450971942a72fd6946228f0c1ff0ac78cb5659cbb59e4888483` | REVIEW | Shell script |
 | `install-riscv-toolchain.sh` | 7289 | `23aa7c22b9298fd52ad9db6c7697bf73adfb56aa1a7cefc71c7c3b4f36ea90ec` | REVIEW | Shell script |
 | `install-yosys.sh` | 8816 | `c8c24c50f5f127038e6a3935fc15e399f7732fe8f990f3c92bc06bcb08eba56d` | REVIEW | Shell script |
 | `inventory.sh` | 22843 | `91b545777577357a2dc6af6a7e7eecb9c29a84efd0df7fb7c77d65bde66eb16d` | Hazard3-Doom repository | Shell script |
