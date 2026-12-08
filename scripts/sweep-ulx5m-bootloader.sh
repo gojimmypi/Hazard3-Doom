@@ -125,7 +125,9 @@ for tool in "$pnr" yosys make gmpack timeout awk sort sha256sum; do
 done
 
 # Refuse an incompatible local toolchain before synthesizing or routing.
-export OSS_CAD_SUITE_VERSION=${OSS_CAD_SUITE_VERSION:-2026-07-20}
+# shellcheck disable=SC1090,SC1091
+source "$script_dir/oss-cad-suite-defaults.sh"
+export OSS_CAD_SUITE_VERSION=${OSS_CAD_SUITE_VERSION:-$ULX5M_BOOTLOADER_OSS_CAD_SUITE_VERSION}
 bash "$script_dir/check-ulx5m-oss-cad-suite.sh"
 
 printf 'Target: %s\nSeeds: %d..%d\nOSS CAD Suite: %s\n' \

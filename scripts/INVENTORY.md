@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 122
 
-Total bytes: 1100837
+Total bytes: 1102185
 
 ## Verification
 
@@ -44,7 +44,7 @@ should be identified before a public release.
 | `build-ulx4m-ld-doom.sh` | 9172 | `7b0e548a1e337b0c3b58422df593d246a17d5321dcf7c5a355f2cb8886ae1001` | REVIEW | Shell script |
 | `build-ulx4m-ld-sweep_summary.md` | 19373 | `91a71a50363bbdd093a97ebefd94a36570a6f8a234a0c07b09ebfc5a6cb0dd5e` | REVIEW | Markdown documentation |
 | `build-ulx5m-gs-bitstream.sh` | 5120 | `8db0db74888d666f5d8c63cc9d0c65d98e8f07e854920001a6684ce824342b97` | REVIEW | Shell script |
-| `build-ulx5m-gs-bootloader.sh` | 5197 | `bfdf31c0df96c4231665c5cc93ce0b69200ca1f3ec34afefb791fb5d989ab33f` | REVIEW | Shell script |
+| `build-ulx5m-gs-bootloader.sh` | 5309 | `bdd30872a9d22091547baa43464f2a0c7fa0e01807ff26d598c4a2e538441d72` | REVIEW | Shell script |
 | `build-ulx5m-gs-doom.sh` | 5334 | `fcefba116f18be5f1b2d79d6b975598cd9337fba195eb2dc08a13954ea7b5622` | REVIEW | Shell script |
 | `build-ulx5m-gs-sweep_summary.md` | 15073 | `6cc010df2db46fc0e8ccd3a9275f0b600e547bdfef2f1f17c335636b10f734d3` | REVIEW | Markdown documentation |
 | `build-xpack.cmd` | 9704 | `8672fbf2aab466a9478fdc2cc93f01604659d1ad302243d82307204db43a66b3` | REVIEW | File |
@@ -52,7 +52,7 @@ should be identified before a public release.
 | `check-executable.sh` | 3297 | `1317c862f081f22633d205ba10f3249e15810e3489c6948a8bb8761ca9ffae8b` | REVIEW | Shell script |
 | `check-nettype.sh` | 4540 | `f20f1011753d02d0c618baab5998c4ae6c4403cc7b2df46177ff6c5584468ef2` | REVIEW | Shell script |
 | `check-system-requirements.sh` | 6871 | `02422db7b932b6d2e36646be4d0822df497d0c5ad8b93dbba02a3a56b51cb3fc` | REVIEW | Shell script |
-| `check-ulx5m-oss-cad-suite.sh` | 1022 | `2e08ea1b416bf8baf857a8cbee58a8b503b548a2af2dc78159ead3b0a54c4516` | REVIEW | Shell script |
+| `check-ulx5m-oss-cad-suite.sh` | 1221 | `5e0a6f013b0526a0ed9a07ab1e7544a48e511f43047d881eec37f107647f6a6a` | REVIEW | Shell script |
 | `check-windows-visualgdb.ps1` | 8640 | `ff4326dbf7d9e4399b46dd8e981476a3ed3e6ce489eadeb239ae77c0f2b93d28` | REVIEW | File |
 | `check-wsl-visualgdb.ps1` | 8483 | `45c44a693c87952b3a1cc2859804eb08b74ee6b34ded685c99f0aedaee062a1b` | REVIEW | File |
 | `check_submodules.bat` | 10617 | `8f05a6d9f9738ddea8ebc84f4b4cdef7df848824a0b5d971e0a9a5f4675cc98b` | REVIEW | File |
@@ -80,11 +80,11 @@ should be identified before a public release.
 | `hazard3-doom-source-status.sh` | 22308 | `c6703e4db0945c13f3d9aa8846ec710c25787608cd6f5610e617a070404daef7` | REVIEW | Shell script |
 | `hazard3-submodule.sh` | 8734 | `c090ec89d12d69360dd26592c6baf913279a15718c852747254f3dae0eb0d3bd` | REVIEW | Shell script |
 | `install-cmake.sh` | 1607 | `7105517e156b7338d3e6a7a930866794084e18e67d706ab11c2731da63ba34f0` | REVIEW | Shell script |
-| `install-nextpnr-ecp5.sh` | 12534 | `eb0ff8bb6879910a699a75a04b103e969dacc0524915f87748afea2235fa02f9` | REVIEW | Shell script |
+| `install-nextpnr-ecp5.sh` | 12590 | `393bb252cb2ee649796de7d1d2b2facf90c36aae8127e71f3dcc0f7580c4aa59` | REVIEW | Shell script |
 | `install-optional-tools.sh` | 4166 | `318a255637deee605003778dbbe4235c7712ac8b343d5b58c4b051910e0d24b4` | REVIEW | Shell script |
 | `install-oss-cad-suite.sh` | 10391 | `4c2e831d0d4b2b77f40ab510d3fdf2136033cb905a2f2338092ff235ae4140aa` | REVIEW | Shell script |
 | `install-riscv-toolchain.sh` | 7289 | `23aa7c22b9298fd52ad9db6c7697bf73adfb56aa1a7cefc71c7c3b4f36ea90ec` | REVIEW | Shell script |
-| `install-yosys.sh` | 8816 | `c8c24c50f5f127038e6a3935fc15e399f7732fe8f990f3c92bc06bcb08eba56d` | REVIEW | Shell script |
+| `install-yosys.sh` | 8872 | `80324337142dc1305b74ee38ed69ba1328a4e554b22f003ed77f0e2f923a19f0` | REVIEW | Shell script |
 | `inventory.sh` | 22843 | `91b545777577357a2dc6af6a7e7eecb9c29a84efd0df7fb7c77d65bde66eb16d` | Hazard3-Doom repository | Shell script |
 | `load-firmware-12f.sh` | 5005 | `cb8b0ec2524e760b63656af0cd894459ec5015b37f14d88f4eba4283da87cc66` | REVIEW | Shell script |
 | `load-firmware-direct-verify.py` | 6691 | `3092a9b9a8447ba83ea325863e1d6b8ac4583b7580aef24465de1934d0af48f5` | REVIEW | File |
@@ -93,7 +93,7 @@ should be identified before a public release.
 | `load-fpga-bitstream.bat` | 2682 | `b353e67ed74dcaf90b2edb349ab58dfcb5e9ee484b28f3ca031c8cf5599ed957` | REVIEW | File |
 | `make-boot-hex.py` | 2775 | `1f0eb80ad684ed1303fca182eec9b0160c8e20cd165dc8cf710a5c38ec2696f2` | REVIEW | File |
 | `merge-sweep-history.py` | 1464 | `9e83ea5aaa7093ad67ebed3659ff18f34045d3e6caaa3622acbf0f97a8107fb4` | REVIEW | File |
-| `oss-cad-suite-defaults.sh` | 1016 | `9798d616ea1cf41a4d831826f807b2b55d2dd40b2ccb3f399ae740b1bdd06683` | REVIEW | Shell script |
+| `oss-cad-suite-defaults.sh` | 1297 | `74e170d8289a7328bf71e180bc940569757c93526703a56f818a3399d0692d80` | REVIEW | Shell script |
 | `peek-elf.sh` | 25041 | `d6893ccbb714025037dd4f416f455e9d49cd94d8732b6fec6eb82736b6223113` | REVIEW | Shell script |
 | `persistent-boot.sh` | 1783 | `6da366ecb4c43432ea35243c2b993e15b506afaa958a1405160d92f053c2247b` | REVIEW | Shell script |
 | `preview-docs-server.py` | 3878 | `fb05ef159913bbe03838e6005a863c717f6b6abca330b3626fa9303901b6d370` | REVIEW | File |
@@ -126,7 +126,7 @@ should be identified before a public release.
 | `sweep-ulx3s-common.sh` | 35001 | `395e25c17ecb7d994924e629fa117634915705d3580492c3d105d6c69b958bd3` | REVIEW | Shell script |
 | `sweep-ulx4m-ld.sh` | 19346 | `1d6d57e1308ec4b2c3ce5baf4148e9c6aefd01d69b91e5b1ce0ceb67d8613dd5` | REVIEW | Shell script |
 | `sweep-ulx5m-bootloader-ci.py` | 12374 | `5138fde6539f428c14073627cbab754871b8bf07a8e1d825519945857e10799d` | REVIEW | File |
-| `sweep-ulx5m-bootloader.sh` | 11177 | `bdd36601cbd182701e27e3040a20cb0b31329ded532b8bfbf3081495d8dc8f26` | REVIEW | Shell script |
+| `sweep-ulx5m-bootloader.sh` | 11288 | `e76961e6ce1ba360888616ddec97c5ba941c08ea2413d460c2e79afe4e4322bf` | REVIEW | Shell script |
 | `sweep-ulx5m-gs.sh` | 12485 | `2bcc7ecc92e3c90889710a068e71b5a2dc95fbde6e00db79afa0e0a3a666c5e3` | REVIEW | Shell script |
 | `sweep-ulx5m-spi-secondary.sh` | 7163 | `8a8b7466f12802cb0483159a2c22f6012a005d42d505df5278202bafec9ce95d` | REVIEW | Shell script |
 | `sweep.sh` | 980 | `0ea3290a5ef9f6fe7a386d46add42cf7bb0e217023beb2b79713a463aa92f9d6` | REVIEW | Shell script |
@@ -144,7 +144,7 @@ should be identified before a public release.
 | `test-scripts.sh` | 31008 | `05c73cab50be85b0f4a650402cd2a480510d8f93b1d6249fb9c1546009760068` | REVIEW | Shell script |
 | `test-sweep-ecp5-clocks.py` | 20431 | `ba68ea2aac4f08cae1bb8c49e041d1149ef9272a9f96512a1c994a54132e0df9` | REVIEW | File |
 | `test-sweep-reporting.py` | 32369 | `700393008da4ba680a1a54a3827573248085b20fc034d9708dc30a48a402cb7d` | REVIEW | File |
-| `test-ulx5m-gs-bootloader-toolchain.py` | 4655 | `aae8647d29f774b4f96a966c1ad18f83d6f17c02e14c4cdb76e1ad98e8fed7e6` | REVIEW | File |
+| `test-ulx5m-gs-bootloader-toolchain.py` | 5188 | `c3423f064280f85a9f3cb56f073bd88264e482535df88f38dde63e18c57fd069` | REVIEW | File |
 | `test-ulx5m-serv-hardware.ps1` | 3240 | `eb028cda2d499010ce857758ee7353a3eb03e14204574e527fb7e5ad2b14846b` | REVIEW | File |
 | `test-ulx5m-serv.sh` | 9383 | `6a67e8680fbbf9b724941b0670609135e520f78b135c9044c396faa1a07d736b` | REVIEW | Shell script |
 | `ulx4m-bootloader.sh` | 30139 | `70842c33881cf42c62d4a290084effed82128d686c71ae957f56347a5e92a8f1` | REVIEW | Shell script |

@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 27
 
-Total bytes: 170193
+Total bytes: 171475
 
 ## Verification
 
@@ -50,7 +50,7 @@ should be identified before a public release.
 | `test-monthly-sweep-history.py` | 3722 | `10ba2b2afa6adf4d1f0643f66696c66f3693070caf6cac42448ded6be3966413` | REVIEW | File |
 | `test-ulx3s-85f-sweep-timing.sh` | 6146 | `3cfe757b75c9158998e08ddd1e61686b7ae180d4458d4d2e2361fed0753c955c` | REVIEW | Shell script |
 | `test_host_tools.py` | 11216 | `a366d848a6a755411247a0eb3d5da4fe89e80106b4f54dd7a254d7aedd8ad3c1` | REVIEW | File |
-| `test_oss_cad_suite_installer.py` | 5194 | `1ff8302cfaf9cd3ee7da65189fb9f74a08ea5fefbf7a38a722453c0b588626a1` | REVIEW | File |
+| `test_oss_cad_suite_installer.py` | 6476 | `2b5c542cf496514e152fdee6eb81f85bd6c4c5207e86782adb4de2b260c6d2e8` | REVIEW | File |
 | `texture-verify/README.md` | 1939 | `7fcb52ce681009b52894ce8eed4c132642fb54aa132b60bfe140f65e50787bd5` | REVIEW | Markdown documentation |
 | `texture-verify/build.sh` | 1455 | `566a13f4879c7542999f642500d7da25e95a450c9ace3614f4cae233b4594c25` | REVIEW | Shell script |
 | `texture-verify/r_data.c` | 28555 | `83d05206f68f2d757260beef1e1b99839375da2c2ab0e49d5088267119d46dc1` | REVIEW | File |
