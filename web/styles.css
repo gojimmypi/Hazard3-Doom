@@ -1439,3 +1439,68 @@ body.terminal-resizing {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.72rem;
 }
+
+/* Keep the native summary as the only disclosure control. The visible hint
+ * disappears when opened so it never competes with the programming actions. */
+.upload-expand-hint {
+    flex: 0 0 auto;
+    align-self: center;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 0.4rem 0.7rem;
+    color: var(--accent-strong);
+    background: #1c352a;
+    font-size: 0.85rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.upload-panel[open] > summary > .upload-expand-hint,
+.flasher-section[open] > summary > .upload-expand-hint {
+    display: none;
+}
+
+.upload-panel:not([open]) > summary::before,
+.flasher-section:not([open]) > summary::before {
+    display: grid;
+    place-items: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    margin-top: 0;
+    align-self: center;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.upload-panel:not([open]) > summary:hover > .upload-expand-hint,
+.flasher-section:not([open]) > summary:hover > .upload-expand-hint,
+.upload-panel:not([open]) > summary:focus-visible > .upload-expand-hint,
+.flasher-section:not([open]) > summary:focus-visible > .upload-expand-hint {
+    color: #111a18;
+    background: var(--accent-strong);
+}
+
+@media (max-width: 620px) {
+    .upload-panel:not([open]) > summary,
+    .flasher-section:not([open]) > summary {
+        flex-wrap: wrap;
+    }
+
+    .upload-panel:not([open]) > summary > div,
+    .flasher-section:not([open]) > summary > .summary-title {
+        flex: 1 1 65%;
+        min-width: 0;
+        white-space: normal;
+    }
+
+    .upload-panel:not([open]) > summary > .summary-tag,
+    .flasher-section:not([open]) > summary > .summary-tag {
+        margin-left: 0;
+    }
+
+    .upload-expand-hint {
+        margin-left: auto;
+    }
+}

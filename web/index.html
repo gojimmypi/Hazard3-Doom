@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#171a21">
     <title>Hazard3-Doom Device Tool and Console</title>
-    <link rel="stylesheet" href="styles.css?v=20261209-r2">
+    <link rel="stylesheet" href="styles.css?v=20261209-r3">
     <link rel="icon" href="icons/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
@@ -84,6 +84,7 @@
                 <span class="summary-tag" title="Load the FPGA, console firmware, Doom application, and IWAD">
                     FPGA / Firmware / Doom
                 </span>
+                <span class="upload-expand-hint">Expand this section</span>
             </summary>
             <div class="upload-panel-body">
                 <details id="fpgaFlasher" class="flasher-section">
@@ -92,6 +93,7 @@
                         <span class="summary-tag" title="Uses WebUSB through the ULX3S US1 FT231X interface to program the FPGA over JTAG. Host-specific USB access requirements apply; see Docs.">
                             ULX3S US1 / JTAG
                         </span>
+                        <span class="upload-expand-hint">Open uploader</span>
                         <span class="flasher-header-actions" aria-label="FPGA flasher actions">
                             <button id="flasherConnectButton" type="button" class="secondary compact-action-button" data-enabled-title="Connect to ULX3S USB JTAG (requires WinUSB on Windows)." title="Connect to ULX3S USB JTAG (requires WinUSB on Windows).">Connect ULX3S USB</button>
                             <button id="flasherProbeButton" type="button" class="secondary compact-action-button" data-enabled-title="Probe the FPGA JTAG chain and identify the connected ECP5 device." disabled title="Connect ULX3S USB before probing JTAG.">Probe JTAG</button>
@@ -190,6 +192,7 @@
                         <span class="summary-tag" title="Uses the local GDB client through OpenOCD to load and debug Hazard3 firmware.">
                             Local GDB / OpenOCD
                         </span>
+                        <span class="upload-expand-hint">Open uploader</span>
                         <span class="flasher-header-actions" aria-label="Console firmware actions">
                             <button id="firmwareUploadButton" type="button" class="primary compact-action-button" data-enabled-title="Load the selected console ELF through the local GDB/OpenOCD helper." disabled>Load console firmware</button>
                         </span>
@@ -249,6 +252,7 @@
                     <summary>
                         <span class="summary-title" title="Click to toggle visibility of this entire section.">Doom H3IMG uploader</span>
                         <span class="summary-tag" title="Uses Web Serial and the Hazard3 H3L protocol to upload a packaged Doom image over UART.">UART / H3L</span>
+                        <span class="upload-expand-hint">Open uploader</span>
                         <span class="flasher-header-actions" aria-label="H3IMG uploader actions">
                             <button id="h3imgConnectUartButton" type="button" class="primary compact-action-button" data-enabled-title="Connect the Web Serial UART used for H3L uploads.">Connect UART</button>
                             <button id="h3imgUploadButton" type="button" class="primary compact-action-button" data-enabled-title="Upload the selected packaged H3IMG image over UART using the H3L protocol." disabled>Upload H3IMG</button>
@@ -311,6 +315,7 @@
                         <span class="summary-tag" title="Uses Web Serial and the Hazard3 H3W protocol to upload a Doom IWAD over UART.">
                             UART / H3W
                         </span>
+                        <span class="upload-expand-hint">Open uploader</span>
                         <span class="flasher-header-actions" aria-label="IWAD uploader actions">
                             <button id="wadConnectUartButton" type="button" class="primary compact-action-button" data-enabled-title="Connect the Web Serial UART used for H3W uploads.">Connect UART</button>
                             <button id="wadUploadButton" type="button" class="primary compact-action-button" data-enabled-title="Upload the selected Doom IWAD over UART using the H3W protocol." disabled>Upload IWAD</button>
