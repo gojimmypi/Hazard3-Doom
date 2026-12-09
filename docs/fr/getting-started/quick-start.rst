@@ -86,6 +86,21 @@ doivent être construits à partir de commits GitHub amont spécifiques :
 
    ./full-install.sh
 
+Dans un dépôt Ubuntu/WSL existant, exécutez l'installateur depuis sa racine.
+Pour installer les outils requis et optionnels pris en charge, ou seulement
+les outils optionnels, utilisez l'une des commandes suivantes :
+
+.. code-block:: bash
+
+   ./scripts/full-install.sh --with-optional
+   ./scripts/install-optional-tools.sh --all
+
+Utilisez ``./scripts/install-optional-tools.sh --all --dry-run`` pour consulter
+le plan sans modification. Les groupes optionnels couvrent le développement,
+la simulation, les outils matériels natifs et la documentation (environnement
+virtuel du projet). Les permissions USB, Renode et Ghidra ont des procédures
+séparées. Exécutez ``./scripts/requirements-check.sh`` pour vérifier l'installation.
+
 .. admonition:: Versions reproductibles des outils FPGA
 
    Par défaut, l'installateur pratique utilise la version précompilée d'OSS CAD

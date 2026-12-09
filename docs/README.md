@@ -88,8 +88,10 @@ For hosted Python major/minor and pinned dependency parity, use:
 
 Read the Docs uses Python 3.12 as specified in `.readthedocs.yaml`. If that
 interpreter is unavailable, the normal test command can use a supported
-older Python with compatible Sphinx and Docutils versions. The strict
-parity command fails instead of silently falling back.
+older Python with compatible Sphinx and Docutils versions or Python 3.13/3.14
+with the pinned requirements. The strict parity command fails instead of
+silently falling back. To install only the virtual environment, run
+`./scripts/test-readthedocs.sh --setup-only` from the repository root.
 
 The hosted build runs `python -m sphinx` from `docs/` with an explicit
 `-D language=<code>` and `-j auto`. Run tests with that working directory and

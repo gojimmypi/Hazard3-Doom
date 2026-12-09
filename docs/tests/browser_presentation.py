@@ -497,6 +497,13 @@ def site_tests(browser, base):
     page = open_document(context, base, "/index.html", errors)
     theme(page, "light", "system")
     generated_history_navigation(page)
+    # Exercise the real Sphinx search index, not a preview-only search override.
+    if page.locator("html").get_attribute("lang") == "en":
+        search = open_document(context, base, "/search.html?q=install+toolchain&check_keywords=yes&area=default", errors)
+        expect(search.locator("#search-results .search-summary")).to_contain_text("Search finished", timeout=30000)
+        links = search.locator("#search-results ul.search > li > a").evaluate_all("links => links.slice(0, 3).map(link => new URL(link.href).pathname)")
+        assert any(link.endswith("/getting-started/prerequisites.html") for link in links), links
+        search.close()
     page.locator(".h3-appearance button").nth(1).click()
     theme(page, "dark", "dark")
     page = open_document(context, base, "/walkthroughs/renode.html", errors, previous=page)

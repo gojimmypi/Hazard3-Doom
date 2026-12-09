@@ -50,12 +50,11 @@ QUALIFIED_YOSYS_VERSION="Yosys 0.67+47"
 QUALIFIED_YOSYS_COMMIT="5f29546d8"
 QUALIFIED_NEXTPNR_VERSION="nextpnr-0.10-95-gddc6c8c8"
 QUALIFIED_TRELLIS_VERSION="Project Trellis ecppack Version 1.4-76-g73bd411"
-QUALIFIED_OSS_CAD_SUITE_VERSION="2026-12-05"
-QUALIFIED_OSS_CAD_YOSYS_VERSION="Yosys 0.71+207 (git sha1 1813f7b2b"
-QUALIFIED_OSS_CAD_NEXTPNR_VERSION="nextpnr-0.11.1-146-gff473630"
-QUALIFIED_OSS_CAD_TRELLIS_VERSION="Project Trellis ecppack Version 1.4-88-g2d12005"
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_DIR}/oss-cad-suite-defaults.sh" || exit 1
+QUALIFIED_OSS_CAD_SUITE_VERSION="${DEFAULT_OSS_CAD_SUITE_VERSION}"
 if REPO_ROOT="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel 2>/dev/null)"; then
     :
 else
@@ -991,7 +990,7 @@ section "ECP5 FPGA build tools"
 check_qualified_tool_two_versions \
     yosys \
     "Yosys synthesis" \
-    "./scripts/install-yosys.sh" \
+    "./scripts/install-oss-cad-suite.sh (recommended); source build: ./scripts/install-yosys.sh" \
     "${QUALIFIED_YOSYS_VERSION}, commit ${QUALIFIED_YOSYS_COMMIT} (pinned source build)" \
     "${QUALIFIED_YOSYS_VERSION} (git sha1 ${QUALIFIED_YOSYS_COMMIT}" \
     "${QUALIFIED_OSS_CAD_YOSYS_VERSION} (OSS CAD Suite ${QUALIFIED_OSS_CAD_SUITE_VERSION})" \
@@ -1000,7 +999,7 @@ check_qualified_tool_two_versions \
 check_qualified_tool_two_versions \
     nextpnr-ecp5 \
     "nextpnr ECP5 place-and-route" \
-    "./scripts/install-nextpnr-ecp5.sh" \
+    "./scripts/install-oss-cad-suite.sh (recommended); source build: ./scripts/install-nextpnr-ecp5.sh" \
     "${QUALIFIED_NEXTPNR_VERSION} (pinned source build)" \
     "${QUALIFIED_NEXTPNR_VERSION}" \
     "${QUALIFIED_OSS_CAD_NEXTPNR_VERSION} (OSS CAD Suite ${QUALIFIED_OSS_CAD_SUITE_VERSION})" \
@@ -1009,7 +1008,7 @@ check_qualified_tool_two_versions \
 check_qualified_tool_two_versions \
     ecppack \
     "Project Trellis bitstream packer" \
-    "./scripts/install-nextpnr-ecp5.sh" \
+    "./scripts/install-oss-cad-suite.sh (recommended); source build: ./scripts/install-nextpnr-ecp5.sh" \
     "${QUALIFIED_TRELLIS_VERSION} (pinned source build)" \
     "${QUALIFIED_TRELLIS_VERSION}" \
     "${QUALIFIED_OSS_CAD_TRELLIS_VERSION} (OSS CAD Suite ${QUALIFIED_OSS_CAD_SUITE_VERSION})" \
@@ -1076,8 +1075,19 @@ check_tool optional wget       "wget for setup/download helpers" "sudo apt-get i
 check_tool optional tar        "tar archive utility" "sudo apt-get install tar" --version
 check_tool optional unzip      "ZIP extraction utility" "sudo apt-get install unzip" -v
 check_tool optional zip        "ZIP creation utility" "sudo apt-get install zip" -v
-check_python_module optional sphinx "Sphinx" \
-    "python3 -m pip install -r docs/requirements.txt"
+docs_sphinx_found=0
+# The documentation runner deliberately installs Sphinx in a project venv.
+for docs_python in "${REPO_ROOT}"/build/readthedocs/.venv-python*/bin/python; do
+    if [[ -x "${docs_python}" ]] && docs_sphinx_version="$("${docs_python}" -m sphinx --version 2>/dev/null)"; then
+        pass "Sphinx: ${docs_sphinx_version} (${docs_python})"
+        docs_sphinx_found=1
+        break
+    fi
+done
+if (( docs_sphinx_found == 0 )); then
+    check_python_module optional sphinx "Sphinx" \
+        "./scripts/install-optional-tools.sh --docs"
+fi
 
 section "Git configuration"
 if command -v git >/dev/null 2>&1; then

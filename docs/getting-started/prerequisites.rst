@@ -1,5 +1,7 @@
-Prerequisites
-=============
+.. _prerequisites:
+
+Prerequisites: Install the FPGA and RISC-V Toolchains
+=====================================================
 
 Host environment
 ----------------
@@ -65,6 +67,30 @@ The default prebuilt release for the main FPGA builds is ``2026-12-05``.
 It includes Yosys ``0.71+207``, nextpnr ``0.11.1-146-gff473630``,
 and Project Trellis/ecppack ``1.4-88-g2d12005``.
 Separate bootloader workflows retain their own qualified toolchain pins.
+
+To install or update only the FPGA toolchain in an existing Hazard3-Doom
+checkout, run the maintained installer from the repository root on native
+Ubuntu or WSL/Ubuntu. It uses the release pinned by the script by default:
+
+.. code-block:: bash
+
+   ./scripts/install-oss-cad-suite.sh
+   export PATH="$HOME/.local/oss-cad-suite/current/oss-cad-suite/bin:$PATH"
+   yosys -V
+   nextpnr-ecp5 --version
+   ecppack --version
+
+This is a per-user installation. The installer adds its default binary path to
+``~/.bashrc``; the explicit export also activates it in the current terminal.
+Use ``./scripts/install-oss-cad-suite.sh --help`` for the supported options,
+including selection of a different release and installation root. A custom
+installation root does not modify ``~/.bashrc``. For a complete new development
+environment, follow :doc:`quick-start` instead.
+
+New downloads of the qualified releases are verified against pinned SHA-256
+archive digests before extraction. For other releases, supply the expected
+archive digest with ``--sha256`` or ``OSS_CAD_SUITE_SHA256``. Reusing an existing
+installation does not retroactively verify its extracted files.
 
 For advanced development or reproducibility work, the installation scripts also
 provide source-build options that build selected FPGA tools from specific

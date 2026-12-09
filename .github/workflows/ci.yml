@@ -139,7 +139,15 @@ jobs:
         run: |
           mkdir -p "${QUALITY_LOG_DIR}"
           set +e
-          python -m unittest discover -s tests -v 2>&1 | tee "${QUALITY_LOG_DIR}/host-tool-tests.log"
+          # unittest discovery skips hyphenated filenames; run that suite explicitly.
+          # Run both suites even when one fails, and retain both results in the log.
+          {
+              python -m unittest discover -s tests -v
+              discovered_status=$?
+              python tests/test-monthly-sweep-history.py -v
+              monthly_status=$?
+              (( discovered_status == 0 && monthly_status == 0 ))
+          } 2>&1 | tee "${QUALITY_LOG_DIR}/host-tool-tests.log"
           status=${PIPESTATUS[0]}
           set -e
           exit "${status}"

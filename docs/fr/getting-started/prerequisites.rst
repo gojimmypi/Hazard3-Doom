@@ -1,5 +1,7 @@
-Prérequis
-=========
+.. _prerequis:
+
+Prérequis : installer les chaînes d'outils FPGA et RISC-V
+=========================================================
 
 Environnement hôte
 ------------------
@@ -61,6 +63,32 @@ La version précompilée par défaut pour les builds FPGA principaux est
 ``0.11.1-146-gff473630``, ainsi que Project Trellis/ecppack
 ``1.4-88-g2d12005``. Les workflows des chargeurs conservent leurs
 propres versions qualifiées.
+
+Pour installer ou mettre à jour uniquement la chaîne d'outils FPGA dans un
+dépôt Hazard3-Doom existant, exécutez le script d'installation maintenu depuis
+la racine du dépôt sous Ubuntu natif ou WSL/Ubuntu. Par défaut, il utilise la
+version fixée dans le script :
+
+.. code-block:: bash
+
+   ./scripts/install-oss-cad-suite.sh
+   export PATH="$HOME/.local/oss-cad-suite/current/oss-cad-suite/bin:$PATH"
+   yosys -V
+   nextpnr-ecp5 --version
+   ecppack --version
+
+Cette installation est propre à l'utilisateur. Le script ajoute son chemin
+binaire par défaut à ``~/.bashrc`` ; la commande export l'active également dans
+le terminal courant. Utilisez ``./scripts/install-oss-cad-suite.sh --help``
+pour connaître les options prises en charge, notamment le choix d'une autre
+version et d'un autre répertoire d'installation. Un répertoire personnalisé
+ne modifie pas ``~/.bashrc``. Pour un nouvel environnement de développement
+complet, suivez plutôt :doc:`quick-start`.
+
+Les nouvelles archives des versions qualifiées sont vérifiées avec leurs
+empreintes SHA-256 fixées avant extraction. Pour une autre version, indiquez
+l'empreinte attendue avec ``--sha256`` ou ``OSS_CAD_SUITE_SHA256``. La
+réutilisation d'une installation existante ne revérifie pas ses fichiers.
 
 Pour les travaux avancés de développement ou de reproductibilité, les scripts
 d'installation proposent également des options de compilation depuis les

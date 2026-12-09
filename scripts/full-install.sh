@@ -34,10 +34,10 @@ REPO_URL="https://github.com/ulx3s/Hazard3-Doom.git"
 REPO_DIR="${PWD}/Hazard3-Doom"
 EXISTING_REPO_DIR=""
 REUSE_EXISTING_REPO=0
-DEFAULT_OSS_CAD_SUITE_VERSION="2026-12-05"
-OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-${DEFAULT_OSS_CAD_SUITE_VERSION}}"
+OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-}"
 FPGA_TOOLS_FROM_SOURCE=0
 FORCE_OSS_CAD_SUITE=0
+WITH_OPTIONAL=0
 
 usage()
 {
@@ -48,13 +48,15 @@ Usage:
 Options:
     --oss-cad-suite-version VERSION
                        OSS CAD Suite release used when the managed suite is
-                       needed. Default: 2026-12-05.
+                       needed. Default: the selected checkout's qualified release.
     --install-oss-cad-suite
                        Force installation/selection of the managed OSS CAD
                        Suite even when qualified FPGA tools are already on PATH.
     --fpga-tools-from-source
                        Force rebuilding the pinned Yosys/nextpnr revisions
                        instead of reusing qualified tools already on PATH.
+    --with-optional    Also install optional development, simulation, hardware
+                       and documentation tools.
     -h, --help         Show this help.
 USAGE
 }
@@ -78,6 +80,10 @@ while (($# > 0)); do
             ;;
         --fpga-tools-from-source)
             FPGA_TOOLS_FROM_SOURCE=1
+            shift
+            ;;
+        --with-optional)
+            WITH_OPTIONAL=1
             shift
             ;;
         -h|--help)
@@ -161,14 +167,14 @@ fpga_tools_are_qualified()
           "${ecppack_output}" == *"Project Trellis ecppack Version 1.4-76-g73bd411"* ]]; then
         return 0
     fi
-    if [[ "${yosys_output}" != *"Yosys 0.71+207 (git sha1 1813f7b2b"* ]]; then
+    if [[ "${yosys_output}" != *"${QUALIFIED_OSS_CAD_YOSYS_VERSION}"* ]]; then
         return 1
     fi
-    if [[ "${nextpnr_output}" != *"nextpnr-0.11.1-146-gff473630"* ]]; then
+    if [[ "${nextpnr_output}" != *"${QUALIFIED_OSS_CAD_NEXTPNR_VERSION}"* ]]; then
         return 1
     fi
-    # Match the Trellis version reported by the installed December suite.
-    if [[ "${ecppack_output}" != *"Project Trellis ecppack Version 1.4-88-g2d12005"* ]]; then
+    # Match the Trellis version reported by the qualified default suite.
+    if [[ "${ecppack_output}" != *"${QUALIFIED_OSS_CAD_TRELLIS_VERSION}"* ]]; then
         return 1
     fi
 
@@ -194,10 +200,13 @@ confirm_full_install()
     if (( FPGA_TOOLS_FROM_SOURCE == 1 )); then
         printf '  - force-build the pinned Yosys and nextpnr/Project Trellis source revisions;\n'
     elif (( FORCE_OSS_CAD_SUITE == 1 )); then
-        printf '  - force-install OSS CAD Suite %s;\n' "${OSS_CAD_SUITE_VERSION}"
+        printf '  - force-install OSS CAD Suite %s;\n' "${OSS_CAD_SUITE_VERSION:-from the selected checkout}"
     else
         printf '  - reuse qualified FPGA tools already on PATH, otherwise install OSS CAD Suite %s;\n' \
-            "${OSS_CAD_SUITE_VERSION}"
+            "${OSS_CAD_SUITE_VERSION:-from the selected checkout}"
+    fi
+    if (( WITH_OPTIONAL == 1 )); then
+        printf '%s\n' '  - install optional development, simulation, hardware and documentation tools;'
     fi
     printf '%s\n' '  - run the final requirements check.'
 
@@ -388,6 +397,11 @@ fi
 
 cd "${REPO_DIR}"
 
+# Standalone bootstrap obtains defaults from the selected checkout after cloning.
+# shellcheck disable=SC1090,SC1091
+. "./scripts/oss-cad-suite-defaults.sh"
+OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-${DEFAULT_OSS_CAD_SUITE_VERSION}}"
+
 if [[ -r ./VERSION ]]; then
     project_version="$(tr -d '\r\n' < ./VERSION)"
     printf '\nHazard3-Doom project version: v%s\n' "${project_version}"
@@ -523,10 +537,21 @@ elif (( OPENOCD_INSTALLED_NOW == 1 )); then
     fi
 fi
 
+optional_failed=0
+if (( WITH_OPTIONAL == 1 )); then
+    if ! ./scripts/install-optional-tools.sh --all; then
+        optional_failed=1
+    fi
+fi
+
 if (( FPGA_TOOLS_FROM_SOURCE == 1 )); then
     ./scripts/requirements-check.sh --fpga-tools-from-source
 else
     ./scripts/requirements-check.sh
+fi
+
+if (( optional_failed == 1 )); then
+    die 'Required tools passed, but optional tool installation failed; see the output above.'
 fi
 
 printf '\nFull install complete.\n\n'
