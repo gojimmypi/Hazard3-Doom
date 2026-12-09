@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#171a21">
     <title>Hazard3-Doom Device Tool and Console</title>
-    <link rel="stylesheet" href="styles.css?v=20261209-r3">
+    <link rel="stylesheet" href="styles.css?v=20261209-r4">
     <link rel="icon" href="icons/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
@@ -102,6 +102,13 @@
                         </span>
                     </summary>
                     <div class="flasher-body">
+                        <div class="fpga-tutorial-toolbar">
+                            <label class="check-control"><input id="fpgaTutorialEnabled" type="checkbox" checked> Tutorial mode</label>
+                        </div>
+                        <div id="fpgaTutorial" class="fpga-tutorial hidden" role="status" aria-live="polite" aria-atomic="true">
+                            <strong id="fpgaTutorialTitle"></strong>
+                            <span id="fpgaTutorialText"></span>
+                        </div>
                         <div class="flasher-intro">
                             <div>
                                 <h3>Program Hazard3-Doom from the browser</h3>
@@ -580,6 +587,6 @@
 
     <script src="generated/version.js" defer></script>
     <script src="app.js?v=20260920-r14" defer></script>
-    <script src="flasher.js?v=20261209-r1" defer></script>
+    <script src="flasher.js?v=20261209-r2" defer></script>
 </body>
 </html>

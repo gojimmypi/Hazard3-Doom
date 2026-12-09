@@ -288,6 +288,12 @@ The first implementation deliberately programs **ECP5 SRAM only**. The programme
 
 For `.bit` files, the browser extracts the ECP5 IDCODE from the bitstream and converts the image to the same SRAM-programming SVF sequence produced by Project Trellis `tools/bit_to_svf.py`. The programming button probes IDCODE again immediately before programming. If the image target does not match the attached FPGA, the browser refuses to continue. Normal SVF `TDO`/`MASK` comparisons are also enforced while the programming stream executes.
 
+### Guided tutorial
+
+The FPGA web flasher has a **Tutorial mode** checkbox, enabled by default. The instruction bubble highlights the next relevant control and advances as USB connects, JTAG identifies the FPGA, an image is selected and loaded, and programming completes. The guidance adapts to local files, GitHub images, custom URLs, shareable links, and target mismatches. It does not initiate any operation or change programming permissions.
+
+Uncheck **Tutorial mode** to hide the instructions and highlighting. The preference is saved in browser local storage when available; recheck it at any time to resume guidance from the current device and image state.
+
 ### Remote FPGA images and shareable links
 
 Select **Pre-built image from GitHub**, enter a branch, tag or commit (default `main`), and click **List images**. Select an ULX3S bitstream from `bin/INVENTORY.sha256`, then click **Retrieve and validate image**. The browser resolves the ref to a commit and verifies the downloaded bitstream SHA-256 against the inventory from that same commit. This detects mismatches, not independent publisher authenticity. The test GitHub Pages hostname uses `gojimmypi-test/Hazard3-Doom`; other hosts default to `ulx3s/Hazard3-Doom`.

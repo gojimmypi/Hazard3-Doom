@@ -109,6 +109,10 @@
     const els = {
         section: document.getElementById("fpgaFlasher"),
         unsupported: document.getElementById("flasherUnsupportedNotice"),
+        tutorialEnabled: document.getElementById("fpgaTutorialEnabled"),
+        tutorial: document.getElementById("fpgaTutorial"),
+        tutorialTitle: document.getElementById("fpgaTutorialTitle"),
+        tutorialText: document.getElementById("fpgaTutorialText"),
         deviceStatus: document.getElementById("flasherDeviceStatus"),
         fileInput: document.getElementById("svfFileInput"),
         source: document.getElementById("fpgaSource"),
@@ -151,6 +155,11 @@
     let inventory = new Map();
     let inventoryCommit = "";
     let imageLoading = false;
+    const tutorialPreferenceKey = "hazard3-doom.fpgaTutorialEnabled";
+    let tutorialTarget = null;
+    let tutorialError = false;
+    let tutorialBusy = false;
+    let tutorialSourceChosen = false;
     const state = {
         transport: null,
         tap: null,
@@ -158,8 +167,113 @@
         svfText: "",
         busy: false,
         idcode: null,
-        idName: ""
+        idName: "",
+        expectedId: null,
+        programmed: false
     };
+
+    // The tutorial observes the existing workflow; it never starts USB or programming operations.
+    function tutorialStep() {
+        if (!webUsbSupported) {
+            return ["Browser setup", "Use Chrome or Edge over HTTPS or localhost. See the browser setup notice below.", null];
+        }
+        if (tutorialBusy) {
+            return ["Operation in progress", "Wait for the current operation to finish. Follow the progress and flasher log below.", null];
+        }
+        if (!state.transport) {
+            return ["Step 1 of 5 - Connect your board", "Plug the ULX3S into US1, close other JTAG tools, then click Connect ULX3S USB and select the device.", els.connectButton];
+        }
+        if (!ECP5_IDCODES.has(state.idcode)) {
+            return ["Step 2 of 5 - Identify the FPGA", "Click Probe JTAG to identify the connected FPGA. If the probe fails, check the cable, board and flasher log.", els.probeButton];
+        }
+        if (state.expectedId !== null && state.expectedId !== state.idcode) {
+            return ["Step 4 of 5 - FPGA target mismatch", `The board is ${state.idName}, but the image expects ${ECP5_IDCODES.get(state.expectedId)}. Select a matching image; do not program this one.`, els.source];
+        }
+        if (!state.svfText && !tutorialSourceChosen && els.source.value === "local") {
+            return ["Step 3 of 5 - Choose an image source", "Choose Local file, Pre-built image from GitHub, or Custom HTTPS URL. For a local image, you can also click Choose File directly.", els.source];
+        }
+        if (!state.svfText) {
+            if (els.source.value === "local") {
+                return ["Step 4 of 5 - Select an image", "Click Choose File and select a trusted .bit or .svf image for your FPGA.", els.fileInput];
+            }
+            if (els.source.value === "prebuilt" && !inventory.size) {
+                return ["Step 4 of 5 - List GitHub images", "Choose a branch, tag or commit, then click List images.", els.inventoryButton];
+            }
+            if (els.source.value === "url" && !els.url.value.trim()) {
+                return ["Step 4 of 5 - Enter an image URL", "Paste a trusted HTTPS .bit file URL or GitHub file link.", els.url];
+            }
+            return ["Step 4 of 5 - Retrieve an image", "Select the correct FPGA image if using GitHub, then click Retrieve and validate image.", els.retrieveButton];
+        }
+        if (state.programmed) {
+            return ["Tutorial complete", "The programming stream completed successfully. The FPGA image is temporary. You may disconnect USB when finished.", null];
+        }
+        return ["Step 5 of 5 - Program FPGA SRAM", "Click Program FPGA SRAM to start. The flasher checks the target again before programming. Monitor the progress and log.", els.programButton];
+    }
+
+    function updateTutorial() {
+        if (!els.tutorialEnabled || !els.tutorial) return;
+        if (tutorialTarget) tutorialTarget.classList.remove("fpga-tutorial-target");
+        tutorialTarget = null;
+        els.tutorial.classList.toggle("hidden", !els.tutorialEnabled.checked);
+        if (!els.tutorialEnabled.checked) return;
+        const [title, message, target] = tutorialStep();
+        const text = tutorialError && !tutorialBusy ? `Previous operation reported an error; check the flasher log. ${message}` : message;
+        // Avoid repeating live-region announcements when the next instruction is unchanged.
+        if (els.tutorialTitle.textContent !== title) els.tutorialTitle.textContent = title;
+        if (els.tutorialText.textContent !== text) els.tutorialText.textContent = text;
+        const headerTarget = target && target.closest("summary");
+        const anchor = headerTarget ? els.section.querySelector(".fpga-tutorial-toolbar") : els.section.querySelector(".flasher-grid");
+        if (els.tutorial.nextElementSibling !== anchor) anchor.before(els.tutorial);
+        els.tutorial.classList.toggle("fpga-tutorial-up", !!headerTarget);
+        els.tutorial.classList.toggle("fpga-tutorial-down", !!target && !headerTarget);
+        els.tutorial.classList.toggle("fpga-tutorial-error", tutorialError && !tutorialBusy || title.includes("mismatch"));
+        if (target) {
+            tutorialTarget = target;
+            target.classList.add("fpga-tutorial-target");
+        }
+        positionTutorialArrow();
+    }
+
+    function positionTutorialArrow() {
+        if (!tutorialTarget || !els.tutorialEnabled.checked) return;
+        const bubble = els.tutorial.getBoundingClientRect();
+        const target = tutorialTarget.getBoundingClientRect();
+        if (!bubble.width || !target.width) return;
+        const offset = Math.max(18, Math.min(bubble.width - 18, target.left + target.width / 2 - bubble.left));
+        els.tutorial.style.setProperty("--tutorial-arrow-x", `${offset}px`);
+    }
+
+    function initializeTutorial() {
+        if (!els.tutorialEnabled) return;
+        try {
+            els.tutorialEnabled.checked = localStorage.getItem(tutorialPreferenceKey) !== "false";
+        } catch {
+            // Restricted storage must not prevent use of the flasher.
+        }
+        els.tutorialEnabled.addEventListener("change", () => {
+            try {
+                localStorage.setItem(tutorialPreferenceKey, String(els.tutorialEnabled.checked));
+            } catch {
+                // The checkbox still works for this page when storage is unavailable.
+            }
+            updateTutorial();
+        });
+        els.source.addEventListener("change", () => {
+            tutorialSourceChosen = true;
+            updateTutorial();
+        });
+        els.fileInput.addEventListener("click", () => {
+            tutorialSourceChosen = true;
+            updateTutorial();
+        });
+        els.section.addEventListener("toggle", positionTutorialArrow);
+        window.addEventListener("resize", positionTutorialArrow);
+        // Parent details and responsive wrapping can change the target position without a window resize.
+        if (typeof ResizeObserver !== "undefined") {
+            const observer = new ResizeObserver(positionTutorialArrow);
+            observer.observe(els.section);
+        }
+    }
 
     function setDisabledReason(button, reason = "") {
         if (button.disabled && reason) {
@@ -174,6 +288,8 @@
     function setBusy(busy) {
         state.busy = busy;
         busy = busy || imageLoading;
+        if (busy && !tutorialBusy) tutorialError = false;
+        tutorialBusy = busy;
         els.fileInput.disabled = busy;
         els.source.disabled = busy;
         els.ref.disabled = busy;
@@ -211,6 +327,7 @@
                 !state.transport ? "Connect ULX3S USB before programming the FPGA." :
                     !state.svfText ? "Select a .bit or .svf FPGA image first." : "",
         );
+        updateTutorial();
     }
 
     function setProgress(percent, label) {
@@ -220,6 +337,7 @@
     }
 
     function appendLog(message, level = "info") {
+        if (level === "error") tutorialError = true;
         const now = new Date();
         const stamp = now.toLocaleTimeString([], {hour12: false});
         const prefix = level === "error" ? "ERROR" : level === "ok" ? "OK" : "INFO";
@@ -381,6 +499,7 @@
     function clearIdcode() {
         state.idcode = null;
         state.idName = "";
+        state.programmed = false;
         els.idcode.textContent = "Not probed";
         els.idcode.classList.remove("ok", "error");
     }
@@ -1099,6 +1218,7 @@
             return;
         }
         setBusy(true);
+        clearIdcode();
         setProgress(5, "Resetting JTAG TAP...");
         try {
             const idcode = await state.tap.readIdcode();
@@ -1124,6 +1244,8 @@
     function clearProgrammingFile() {
         state.file = null;
         state.svfText = "";
+        state.expectedId = null;
+        state.programmed = false;
         els.fileName.textContent = "No FPGA image selected";
         els.fileDetails.textContent = "";
     }
@@ -1297,6 +1419,8 @@
     async function loadProgrammingFile(file) {
         state.file = null;
         state.svfText = "";
+        state.expectedId = null;
+        state.programmed = false;
         els.fileName.textContent = "No FPGA image selected";
         els.fileDetails.textContent = "";
         setBusy(state.busy);
@@ -1338,6 +1462,7 @@
             }
             state.file = file;
             state.svfText = text;
+            state.expectedId = svfExpectedIdcode(text);
             els.fileName.textContent = file.name;
             els.fileDetails.textContent = `${(file.size / 1024).toFixed(1)} KiB${conversionNote}, ${parsed.commands.length.toLocaleString()} SVF commands`;
             appendLog(`Loaded ${file.name}: ${parsed.commands.length.toLocaleString()} programming commands.`);
@@ -1367,6 +1492,7 @@
             return;
         }
         setBusy(true);
+        state.programmed = false;
         setProgress(1, "Checking target...");
         const started = performance.now();
         try {
@@ -1394,6 +1520,7 @@
             const result = await executor.execute(state.svfText);
 
             const elapsed = (performance.now() - started) / 1000;
+            state.programmed = !!state.transport;
             setProgress(100, `Programming complete in ${elapsed.toFixed(1)} s`);
             appendLog(`Programming stream completed successfully in ${elapsed.toFixed(1)} s (${result.commandCount.toLocaleString()} commands).`, "ok");
         } catch (error) {
@@ -1411,6 +1538,7 @@
     }
 
     function initialize() {
+        initializeTutorial();
         updateHostOperatingSystemUi();
         clearIdcode();
         setProgress(0, "Idle");

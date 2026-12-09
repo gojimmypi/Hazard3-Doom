@@ -1504,3 +1504,72 @@ body.terminal-resizing {
         margin-left: auto;
     }
 }
+
+/* Keep the tutorial in normal document flow so instructions never cover controls. */
+.fpga-tutorial-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.65rem;
+    color: var(--accent-strong);
+}
+
+.fpga-tutorial {
+    position: relative;
+    display: grid;
+    gap: 0.35rem;
+    margin: 0.6rem 0 0.85rem;
+    padding: 0.85rem 1rem;
+    border: 2px solid var(--accent);
+    border-radius: 16px;
+    background: #20382f;
+    color: var(--text);
+    box-shadow: 0 3px 12px rgb(0 0 0 / 0.22);
+    --tutorial-arrow-x: 50%;
+}
+
+.fpga-tutorial > strong {
+    color: var(--accent-strong);
+}
+
+.fpga-tutorial-up::before,
+.fpga-tutorial-down::after {
+    content: "";
+    position: absolute;
+    left: var(--tutorial-arrow-x);
+    width: 12px;
+    height: 12px;
+    background: #20382f;
+    border: solid var(--accent);
+    transform: translateX(-50%) rotate(45deg);
+    pointer-events: none;
+}
+
+.fpga-tutorial-up::before {
+    top: -8px;
+    border-width: 2px 0 0 2px;
+}
+
+.fpga-tutorial-down::after {
+    bottom: -8px;
+    border-width: 0 2px 2px 0;
+}
+
+.fpga-tutorial-error {
+    border-color: var(--danger);
+}
+
+.fpga-tutorial-error::before,
+.fpga-tutorial-error::after {
+    border-color: var(--danger);
+}
+
+.fpga-tutorial-target {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 3px;
+    box-shadow: 0 0 12px rgb(112 214 163 / 0.35);
+}
+
+.fpga-tutorial-target:focus-visible {
+    outline: 3px solid var(--accent-strong);
+    outline-offset: 4px;
+}
