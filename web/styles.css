@@ -1573,3 +1573,94 @@ body.terminal-resizing {
     outline: 3px solid var(--accent-strong);
     outline-offset: 4px;
 }
+
+/* Keep tutorial controls and remote actions compact without changing their behavior. */
+.fpga-tutorial-toolbar {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.fpga-tutorial-toolbar .check-control {
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 0.45rem 0.7rem;
+    color: var(--accent-strong);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.fpga-tutorial-complete > strong::before {
+    content: "\2713  ";
+}
+
+#fpgaInventoryButton {
+    justify-self: start;
+}
+
+.fpga-remote-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.fpga-remote-actions:not(:has(button:not(.hidden))) {
+    display: none;
+}
+
+#fpgaInventoryButton,
+.fpga-remote-actions button {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.85rem;
+}
+
+.fpga-checklist-heading {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+}
+
+.fpga-live-checklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.55rem;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.fpga-live-checklist li::before {
+    content: "\25CB  ";
+}
+
+.fpga-live-checklist li[data-status="done"] {
+    color: var(--accent-strong);
+}
+
+.fpga-live-checklist li[data-status="done"]::before {
+    content: "\2713  ";
+}
+
+.fpga-live-checklist li[data-status="error"] {
+    color: var(--danger);
+}
+
+.fpga-live-checklist li[data-status="error"]::before {
+    content: "!  ";
+}
+
+#flasherProgressLabel {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+#fpgaFlasher .flasher-progress-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+}
+
+@media (max-width: 620px) {
+    #fpgaFlasher .flasher-progress-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

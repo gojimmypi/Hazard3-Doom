@@ -292,7 +292,9 @@ For `.bit` files, the browser extracts the ECP5 IDCODE from the bitstream and co
 
 The FPGA web flasher has a **Tutorial mode** checkbox, enabled by default. The instruction bubble highlights the next relevant control and advances as USB connects, JTAG identifies the FPGA, an image is selected and loaded, and programming completes. The guidance adapts to local files, GitHub images, custom URLs, shareable links, and target mismatches. It does not initiate any operation or change programming permissions.
 
-Uncheck **Tutorial mode** to hide the instructions and highlighting. The preference is saved in browser local storage when available; recheck it at any time to resume guidance from the current device and image state.
+Uncheck **Tutorial mode** to hide the instructions and highlighting. The preference is saved in browser local storage when available; recheck it at any time to resume guidance from the current device and image state. **Restart tutorial** re-enables guidance without disconnecting USB, discarding the image, or starting a programming operation. Completed prerequisites remain satisfied.
+
+The programming checklist reports USB, FPGA identification, image loading, target compatibility, and programming stream completion even when tutorial mode is disabled. During programming, elapsed time and an approximate remaining time are updated as SVF commands complete. The estimate is based on stream progress and may vary with command complexity. Completion reports the filename and elapsed time, not whether Doom has booted.
 
 ### Remote FPGA images and shareable links
 

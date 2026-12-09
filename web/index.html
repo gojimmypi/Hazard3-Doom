@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#171a21">
     <title>Hazard3-Doom Device Tool and Console</title>
-    <link rel="stylesheet" href="styles.css?v=20261209-r4">
+    <link rel="stylesheet" href="styles.css?v=20261209-r5">
     <link rel="icon" href="icons/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
@@ -104,6 +104,7 @@
                     <div class="flasher-body">
                         <div class="fpga-tutorial-toolbar">
                             <label class="check-control"><input id="fpgaTutorialEnabled" type="checkbox" checked> Tutorial mode</label>
+                            <button id="fpgaTutorialRestart" type="button" class="secondary compact-action-button">Restart tutorial</button>
                         </div>
                         <div id="fpgaTutorial" class="fpga-tutorial hidden" role="status" aria-live="polite" aria-atomic="true">
                             <strong id="fpgaTutorialTitle"></strong>
@@ -156,8 +157,10 @@
                                     <input id="fpgaUrl" type="text" spellcheck="false" placeholder="https://github.com/.../blob/main/bin/image.bit">
                                     <small>Only retrieve images from trusted sources. Custom URLs are not inventory-verified.</small>
                                 </div>
+                                <div class="fpga-remote-actions">
                                 <button id="fpgaRetrieveButton" type="button" class="secondary hidden" disabled>Retrieve and validate image</button>
                                 <button id="fpgaShareButton" type="button" class="secondary hidden" disabled>Copy image link</button>
+                                </div>
                                 <small id="svfFileDetails"></small>
                             </div>
 
@@ -166,6 +169,14 @@
                                 <span>Use the ULX3S <code>US1</code> USB connector.</span>
                                 <span>Close fujprog, OpenOCD, and other programs using US1.</span>
                                 <span>The browser derives or verifies the ECP5 target ID before programming.</span>
+                                <strong class="fpga-checklist-heading">Programming checklist</strong>
+                                <ul id="fpgaChecklist" class="fpga-live-checklist" aria-label="Programming checklist">
+                                    <li>USB connection</li>
+                                    <li>FPGA identification</li>
+                                    <li>Image loaded</li>
+                                    <li>Target compatibility</li>
+                                    <li>Programming stream</li>
+                                </ul>
                             </div>
                         </div>
 
@@ -587,6 +598,6 @@
 
     <script src="generated/version.js" defer></script>
     <script src="app.js?v=20260920-r14" defer></script>
-    <script src="flasher.js?v=20261209-r2" defer></script>
+    <script src="flasher.js?v=20261209-r3" defer></script>
 </body>
 </html>

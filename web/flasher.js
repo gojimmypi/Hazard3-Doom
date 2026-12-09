@@ -109,6 +109,8 @@
     const els = {
         section: document.getElementById("fpgaFlasher"),
         unsupported: document.getElementById("flasherUnsupportedNotice"),
+        tutorialRestart: document.getElementById("fpgaTutorialRestart"),
+        checklist: document.getElementById("fpgaChecklist"),
         tutorialEnabled: document.getElementById("fpgaTutorialEnabled"),
         tutorial: document.getElementById("fpgaTutorial"),
         tutorialTitle: document.getElementById("fpgaTutorialTitle"),
@@ -160,6 +162,9 @@
     let tutorialError = false;
     let tutorialBusy = false;
     let tutorialSourceChosen = false;
+    let programmingElapsed = 0;
+    let tutorialRestarted = false;
+    let programmingActive = false;
     const state = {
         transport: null,
         tap: null,
@@ -205,12 +210,36 @@
             return ["Step 4 of 5 - Retrieve an image", "Select the correct FPGA image if using GitHub, then click Retrieve and validate image.", els.retrieveButton];
         }
         if (state.programmed) {
-            return ["Tutorial complete", "The programming stream completed successfully. The FPGA image is temporary. You may disconnect USB when finished.", null];
+            if (tutorialRestarted) return ["Tutorial review", "All programming steps are complete. To program another image, select it below. To start with another board, disconnect USB first.", null];
+            return ["Tutorial complete", `${state.file.name} programmed successfully in ${programmingElapsed.toFixed(1)} s. The FPGA image is temporary. You may disconnect USB when finished.`, null];
         }
         return ["Step 5 of 5 - Program FPGA SRAM", "Click Program FPGA SRAM to start. The flasher checks the target again before programming. Monitor the progress and log.", els.programButton];
     }
 
+    // Report observed state, not assumed compatibility or a successful Doom boot.
+    function updateChecklist() {
+        const identified = ECP5_IDCODES.has(state.idcode);
+        const loaded = !!state.svfText;
+        const knownTarget = state.expectedId !== null;
+        const mismatch = identified && loaded && knownTarget && state.expectedId !== state.idcode;
+        const rows = [
+            [state.transport ? "done" : "pending", state.transport ? "USB connected" : "USB connection"],
+            [identified ? "done" : "pending", identified ? `FPGA: ${state.idName}` : "FPGA identification"],
+            [loaded ? "done" : "pending", loaded ? `Image: ${state.file.name}` : "Image loaded"],
+            [mismatch ? "error" : identified && loaded && knownTarget ? "done" : "pending", mismatch ? "FPGA target mismatch" : identified && loaded && knownTarget ? "Image target matches FPGA" : loaded && !knownTarget ? "Image target not declared" : "Target compatibility"],
+            [programmingActive ? "pending" : state.programmed ? "done" : "pending", programmingActive ? "Programming in progress" : state.programmed ? `Programming complete (${programmingElapsed.toFixed(1)} s)` : "Programming stream"]
+        ];
+        rows.forEach(([status, label], index) => {
+            const item = els.checklist.children[index];
+            const prefix = status === "done" ? "Complete: " : status === "error" ? "Warning: " : "Pending: ";
+            if (item.textContent !== prefix + label) item.textContent = prefix + label;
+            item.dataset.status = status;
+        });
+    }
+
     function updateTutorial() {
+        updateChecklist();
+        els.tutorialRestart.disabled = tutorialBusy;
         if (!els.tutorialEnabled || !els.tutorial) return;
         if (tutorialTarget) tutorialTarget.classList.remove("fpga-tutorial-target");
         tutorialTarget = null;
@@ -226,6 +255,7 @@
         if (els.tutorial.nextElementSibling !== anchor) anchor.before(els.tutorial);
         els.tutorial.classList.toggle("fpga-tutorial-up", !!headerTarget);
         els.tutorial.classList.toggle("fpga-tutorial-down", !!target && !headerTarget);
+        els.tutorial.classList.toggle("fpga-tutorial-complete", title === "Tutorial complete");
         els.tutorial.classList.toggle("fpga-tutorial-error", tutorialError && !tutorialBusy || title.includes("mismatch"));
         if (target) {
             tutorialTarget = target;
@@ -257,6 +287,13 @@
                 // The checkbox still works for this page when storage is unavailable.
             }
             updateTutorial();
+        });
+        els.tutorialRestart.addEventListener("click", () => {
+            // Restart guidance only; retain the connected device and loaded image.
+            tutorialRestarted = true;
+            tutorialSourceChosen = false;
+            els.tutorialEnabled.checked = true;
+            els.tutorialEnabled.dispatchEvent(new Event("change"));
         });
         els.source.addEventListener("change", () => {
             tutorialSourceChosen = true;
@@ -1491,8 +1528,10 @@
         if (!state.tap || !state.svfText || state.busy) {
             return;
         }
-        setBusy(true);
+        programmingActive = true;
         state.programmed = false;
+        tutorialRestarted = false;
+        setBusy(true);
         setProgress(1, "Checking target...");
         const started = performance.now();
         try {
@@ -1515,11 +1554,16 @@
 
             appendLog(`Programming ${state.file.name} into ${actualName} FPGA SRAM...`);
             const executor = new SvfExecutor(state.tap, ({commandIndex, commandCount, percent, keyword}) => {
-                setProgress(percent, `${Math.floor(percent)}% - ${keyword} ${commandIndex.toLocaleString()}/${commandCount.toLocaleString()}`);
+                const elapsed = (performance.now() - started) / 1000;
+                // SVF byte progress is only a proxy for work; suppress early unstable estimates.
+                const remaining = percent >= 5 && percent < 100 && elapsed >= 5
+                    ? ` - approx. ${Math.ceil(elapsed * (100 - percent) / percent)} s left` : "";
+                setProgress(percent, `${Math.floor(percent)}% - ${keyword} ${commandIndex.toLocaleString()}/${commandCount.toLocaleString()} - ${Math.floor(elapsed)} s elapsed${remaining}`);
             });
             const result = await executor.execute(state.svfText);
 
             const elapsed = (performance.now() - started) / 1000;
+            programmingElapsed = elapsed;
             state.programmed = !!state.transport;
             setProgress(100, `Programming complete in ${elapsed.toFixed(1)} s`);
             appendLog(`Programming stream completed successfully in ${elapsed.toFixed(1)} s (${result.commandCount.toLocaleString()} commands).`, "ok");
@@ -1533,6 +1577,7 @@
                 // The USB/JTAG connection may already be gone; preserve the original error.
             }
         } finally {
+            programmingActive = false;
             setBusy(false);
         }
     }
