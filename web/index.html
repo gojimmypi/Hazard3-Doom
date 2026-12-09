@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#171a21">
     <title>Hazard3-Doom Device Tool and Console</title>
-    <link rel="stylesheet" href="styles.css?v=20261209-r1">
+    <link rel="stylesheet" href="styles.css?v=20261209-r2">
     <link rel="icon" href="icons/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
@@ -120,16 +120,37 @@
                         </div>
 
                         <div class="flasher-grid">
-                            <label class="svf-picker">
+                            <div class="svf-picker">
                                 <span>Hazard3-Doom FPGA image (.bit or .svf)</span>
+                                <label for="fpgaSource">Image source</label>
+                                <select id="fpgaSource">
+                                    <option value="local">Local file</option>
+                                    <option value="prebuilt">Pre-built image from GitHub</option>
+                                    <option value="url">Custom HTTPS URL</option>
+                                </select>
                                 <input id="svfFileInput" type="file" accept=".bit,.svf">
                                 <strong id="svfFileName">No FPGA image selected.
                                                          Select from <font face="Courier New">./build/</font> for fresh builds, 
                                                                      <font face="Courier New">./bin/</font> for pre-built images, 
                                                          or your local directory.
                                 </strong>
+                                <div id="fpgaPrebuiltControls" class="hidden">
+                                    <label for="fpgaRef">Git branch, tag or commit</label>
+                                    <input id="fpgaRef" type="text" value="main" spellcheck="false">
+                                    <small id="fpgaRepository"></small>
+                                    <button id="fpgaInventoryButton" type="button" class="secondary">List images</button>
+                                    <label for="fpgaImage">FPGA image</label>
+                                    <select id="fpgaImage" disabled></select>
+                                </div>
+                                <div id="fpgaUrlControls" class="hidden">
+                                    <label for="fpgaUrl">FPGA image URL</label>
+                                    <input id="fpgaUrl" type="text" spellcheck="false" placeholder="https://github.com/.../blob/main/bin/image.bit">
+                                    <small>Only retrieve images from trusted sources. Custom URLs are not inventory-verified.</small>
+                                </div>
+                                <button id="fpgaRetrieveButton" type="button" class="secondary hidden" disabled>Retrieve and validate image</button>
+                                <button id="fpgaShareButton" type="button" class="secondary hidden" disabled>Copy image link</button>
                                 <small id="svfFileDetails"></small>
-                            </label>
+                            </div>
 
                             <div class="flasher-checklist">
                                 <strong>Before programming</strong>
@@ -554,6 +575,6 @@
 
     <script src="generated/version.js" defer></script>
     <script src="app.js?v=20260920-r14" defer></script>
-    <script src="flasher.js?v=20260914-r4" defer></script>
+    <script src="flasher.js?v=20261209-r1" defer></script>
 </body>
 </html>

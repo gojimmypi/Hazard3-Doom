@@ -111,6 +111,16 @@
         unsupported: document.getElementById("flasherUnsupportedNotice"),
         deviceStatus: document.getElementById("flasherDeviceStatus"),
         fileInput: document.getElementById("svfFileInput"),
+        source: document.getElementById("fpgaSource"),
+        prebuiltControls: document.getElementById("fpgaPrebuiltControls"),
+        urlControls: document.getElementById("fpgaUrlControls"),
+        ref: document.getElementById("fpgaRef"),
+        repository: document.getElementById("fpgaRepository"),
+        inventoryButton: document.getElementById("fpgaInventoryButton"),
+        image: document.getElementById("fpgaImage"),
+        url: document.getElementById("fpgaUrl"),
+        retrieveButton: document.getElementById("fpgaRetrieveButton"),
+        shareButton: document.getElementById("fpgaShareButton"),
         fileName: document.getElementById("svfFileName"),
         fileDetails: document.getElementById("svfFileDetails"),
         connectButton: document.getElementById("flasherConnectButton"),
@@ -135,6 +145,12 @@
 
     const webUsbSupported = "usb" in navigator;
     const hostOperatingSystem = detectHostOperatingSystem();
+    const imageRepository = window.location.hostname === "gojimmypi-test.github.io"
+        ? "gojimmypi-test/Hazard3-Doom" : "ulx3s/Hazard3-Doom";
+    const maxImageBytes = 64 * 1024 * 1024;
+    let inventory = new Map();
+    let inventoryCommit = "";
+    let imageLoading = false;
     const state = {
         transport: null,
         tap: null,
@@ -157,7 +173,17 @@
 
     function setBusy(busy) {
         state.busy = busy;
+        busy = busy || imageLoading;
         els.fileInput.disabled = busy;
+        els.source.disabled = busy;
+        els.ref.disabled = busy;
+        els.inventoryButton.disabled = busy;
+        els.image.disabled = busy || !inventory.size;
+        els.url.disabled = busy;
+        const remote = els.source.value !== "local";
+        const ready = els.source.value === "prebuilt" ? inventory.has(els.image.value) : !!els.url.value.trim();
+        els.retrieveButton.disabled = busy || !remote || !ready;
+        els.shareButton.disabled = busy || els.source.value !== "prebuilt" || !ready;
         els.connectButton.disabled = busy || !webUsbSupported || !!state.transport;
         els.disconnectButton.disabled = busy || !state.transport;
         els.probeButton.disabled = busy || !state.transport;
@@ -1095,6 +1121,179 @@
         }
     }
 
+    function clearProgrammingFile() {
+        state.file = null;
+        state.svfText = "";
+        els.fileName.textContent = "No FPGA image selected";
+        els.fileDetails.textContent = "";
+    }
+
+    function updateImageSource() {
+        const source = els.source.value;
+        els.fileInput.hidden = source !== "local";
+        els.prebuiltControls.classList.toggle("hidden", source !== "prebuilt");
+        els.urlControls.classList.toggle("hidden", source !== "url");
+        els.retrieveButton.classList.toggle("hidden", source === "local");
+        els.shareButton.classList.toggle("hidden", source !== "prebuilt");
+        els.fileInput.value = "";
+        clearProgrammingFile();
+        setBusy(state.busy);
+    }
+
+    function resetInventory() {
+        inventory = new Map();
+        inventoryCommit = "";
+        els.image.replaceChildren();
+        clearProgrammingFile();
+        setBusy(state.busy);
+    }
+
+    function rawImageUrl(value) {
+        const url = new URL(value.trim());
+        if (url.protocol !== "https:" || url.username || url.password) {
+            throw new Error("Use a public HTTPS URL without embedded credentials.");
+        }
+        if (url.hostname === "github.com") {
+            const parts = url.pathname.split("/");
+            if (parts.length < 6 || parts[3] !== "blob") {
+                throw new Error("Use a GitHub blob file link or a raw binary URL.");
+            }
+            parts.splice(3, 1);
+            return new URL(`https://raw.githubusercontent.com${parts.join("/")}`);
+        }
+        url.hash = "";
+        return url;
+    }
+
+    async function downloadBytes(url, limit) {
+        const response = await fetch(url, {credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(60000)});
+        if (!response.ok) {
+            throw new Error(`Download failed: HTTP ${response.status}`);
+        }
+        if (Number(response.headers.get("Content-Length")) > limit) {
+            throw new Error("Download exceeds the browser safety limit.");
+        }
+        // Enforce the limit even when Content-Length is absent or incorrect.
+        const reader = response.body.getReader();
+        const chunks = [];
+        let size = 0;
+        try {
+            while (true) {
+                const {done, value} = await reader.read();
+                if (done) break;
+                size += value.byteLength;
+                if (size > limit) throw new Error("Download exceeds the browser safety limit.");
+                chunks.push(value);
+            }
+        } finally {
+            await reader.cancel();
+        }
+        return new Blob(chunks);
+    }
+
+    async function listImages(preselected = "") {
+        if (state.busy || imageLoading) return;
+        resetInventory();
+        imageLoading = true;
+        setBusy(false);
+        try {
+            const ref = els.ref.value.trim();
+            if (!ref) throw new Error("Enter a Git branch, tag or commit.");
+            const info = JSON.parse(await (await downloadBytes(`https://api.github.com/repos/${imageRepository}/commits/${encodeURIComponent(ref)}`, 2 * 1024 * 1024)).text());
+            if (!/^[a-f0-9]{40}$/i.test(info.sha)) throw new Error("Invalid Git commit response.");
+            // Pin inventory and image to one commit so a moving branch cannot mix versions.
+            const base = `https://raw.githubusercontent.com/${imageRepository}/${info.sha}/bin/`;
+            const manifest = await (await downloadBytes(`${base}INVENTORY.sha256`, 1024 * 1024)).text();
+            const entries = new Map();
+            for (const line of manifest.split(/\r?\n/)) {
+                const match = /^([a-f0-9]{64})\s+\*?(fpga_ulx3s_[a-z0-9_-]+\.bit)$/i.exec(line);
+                if (match) entries.set(match[2], match[1].toLowerCase());
+            }
+            if (!entries.size) throw new Error("No ULX3S bitstreams found in the inventory.");
+            if (preselected && !entries.has(preselected)) throw new Error("Requested FPGA image is absent from the inventory.");
+            inventory = entries;
+            inventoryCommit = info.sha;
+            for (const name of inventory.keys()) {
+                els.image.add(new Option(name, name));
+            }
+            if (preselected) els.image.value = preselected;
+            appendLog(`Listed ${inventory.size} FPGA images from ${imageRepository} at ${inventoryCommit}.`, "ok");
+        } catch (error) {
+            appendLog(`Could not list FPGA images: ${error.message}`, "error");
+        } finally {
+            imageLoading = false;
+            setBusy(false);
+        }
+    }
+
+    async function retrieveImage() {
+        if (state.busy || imageLoading) return;
+        clearProgrammingFile();
+        imageLoading = true;
+        setBusy(false);
+        setProgress(0, "Retrieving image...");
+        try {
+            const prebuilt = els.source.value === "prebuilt";
+            const url = prebuilt
+                ? new URL(`https://raw.githubusercontent.com/${imageRepository}/${inventoryCommit}/bin/${encodeURIComponent(els.image.value)}`)
+                : rawImageUrl(els.url.value);
+            const name = decodeURIComponent(url.pathname.split("/").pop());
+            // Remote SVF can contain arbitrary JTAG commands, including persistent writes.
+            // Limit remote sources to bitstreams converted by our SRAM-only generator.
+            if (!/^[^/\\]+\.bit$/i.test(name)) throw new Error("Remote images must be .bit files; use local selection for SVF.");
+            appendLog(`Retrieving FPGA image: ${url.origin}${url.pathname}`);
+            const blob = await downloadBytes(url, maxImageBytes);
+            if (prebuilt) {
+                const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+                const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+                if (actual !== inventory.get(name)) throw new Error("FPGA image SHA-256 does not match inventory.");
+                appendLog(`SHA-256 matches inventory: ${actual}`, "ok");
+            } else {
+                appendLog("Custom URL: no trusted inventory checksum available.");
+            }
+            await loadProgrammingFile(new File([blob], name, {type: "application/octet-stream"}));
+            setProgress(0, state.file ? "Image ready - program manually" : "Image validation failed");
+        } catch (error) {
+            appendLog(`Could not retrieve FPGA image: ${error.message}`, "error");
+            setProgress(0, "Image retrieval failed");
+        } finally {
+            imageLoading = false;
+            setBusy(false);
+        }
+    }
+
+    async function copyImageLink() {
+        const url = new URL(window.location.href);
+        url.search = "";
+        url.hash = "";
+        url.searchParams.set("fpga", els.image.value.replace(/^fpga_/, "").replace(/\.bit$/i, ""));
+        url.searchParams.set("ref", inventoryCommit);
+        try {
+            await navigator.clipboard.writeText(url.href);
+            appendLog(`Copied image link: ${url.href}`, "ok");
+        } catch (error) {
+            appendLog(`Could not copy image link: ${error.message}. Link: ${url.href}`, "error");
+        }
+    }
+
+    function initializeImageLink() {
+        const params = new URLSearchParams(window.location.search);
+        if (!params.has("fpga")) return;
+        const image = params.get("fpga");
+        els.source.value = "prebuilt";
+        els.ref.value = params.get("ref") || "main";
+        els.section.open = true;
+        const parent = els.section.parentElement.closest("details");
+        if (parent) parent.open = true;
+        updateImageSource();
+        if (!/^ulx3s_[a-z0-9_-]+$/i.test(image)) {
+            appendLog("Invalid FPGA image link.", "error");
+            return;
+        }
+        // A link selects an inventory entry only; downloading and programming require clicks.
+        void listImages(`fpga_${image}.bit`);
+    }
+
     async function loadProgrammingFile(file) {
         state.file = null;
         state.svfText = "";
@@ -1221,8 +1420,30 @@
             appendLog("WebUSB is unavailable. Use current Chrome/Edge over HTTPS or localhost.", "error");
         }
 
-        els.fileInput.addEventListener("change", () => {
-            void loadProgrammingFile(els.fileInput.files?.[0] || null);
+        els.repository.textContent = imageRepository;
+        els.source.addEventListener("change", updateImageSource);
+        els.ref.addEventListener("input", resetInventory);
+        els.image.addEventListener("change", () => {
+            clearProgrammingFile();
+            setBusy(state.busy);
+        });
+        els.url.addEventListener("input", () => {
+            clearProgrammingFile();
+            setBusy(state.busy);
+        });
+        els.inventoryButton.addEventListener("click", () => void listImages());
+        els.retrieveButton.addEventListener("click", () => void retrieveImage());
+        els.shareButton.addEventListener("click", () => void copyImageLink());
+        els.fileInput.addEventListener("change", async () => {
+            if (imageLoading || state.busy) return;
+            imageLoading = true;
+            setBusy(false);
+            try {
+                await loadProgrammingFile(els.fileInput.files?.[0] || null);
+            } finally {
+                imageLoading = false;
+                setBusy(false);
+            }
         });
         els.connectButton.addEventListener("click", () => void connectFlasher());
         els.disconnectButton.addEventListener("click", () => void disconnectFlasher());
@@ -1245,6 +1466,7 @@
             });
         }
         setBusy(false);
+        initializeImageLink();
     }
 
     initialize();

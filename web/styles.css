@@ -1282,6 +1282,20 @@ body.terminal-resizing {
     text-transform: uppercase;
 }
 
+#fpgaPrebuiltControls:not(.hidden),
+#fpgaUrlControls:not(.hidden) {
+    display: grid;
+    gap: 0.42rem;
+    min-width: 0;
+}
+
+#fpgaPrebuiltControls input,
+#fpgaPrebuiltControls select,
+#fpgaUrlControls input {
+    width: 100%;
+    min-width: 0;
+}
+
 .svf-picker input[type="file"] {
     width: 100%;
     color: var(--text);
