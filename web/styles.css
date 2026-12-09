@@ -39,6 +39,36 @@ body {
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+/* Keep the warning in a compact, separate grid row without changing production layout. */
+body:has(> .test-site-banner:not([hidden])) {
+    grid-template-rows: min-content auto auto auto;
+}
+
+.test-site-banner {
+    background-color: #ffdf85;
+    color: #382400;
+    border-bottom: 2px solid #a65b00;
+    padding: 0.5em 1em;
+    text-align: center;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    font-weight: 600;
+}
+
+.test-site-banner a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.test-site-banner a:hover {
+    text-decoration: none;
+}
+
+.test-site-banner a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
 button,
 input,
 select {

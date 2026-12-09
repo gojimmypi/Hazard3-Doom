@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#171a21">
     <title>Hazard3-Doom Device Tool and Console</title>
-    <link rel="stylesheet" href="styles.css?v=20260920-r13">
+    <link rel="stylesheet" href="styles.css?v=20261209-r1">
     <link rel="icon" href="icons/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
@@ -13,6 +13,31 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 </head>
 <body>
+    <div class="test-site-banner" hidden>
+        <strong>TEST SITE</strong> - <a id="productionSiteLink" href="https://ulx3s.github.io/Hazard3-Doom/">View this page on the production site</a>
+    </div>
+    <script>
+        (() => {
+            const link = document.getElementById("productionSiteLink");
+            const production = new URL(link.href);
+            const current = window.location;
+
+            // Only the official HTTPS project root and its index.html are production.
+            if (current.origin === production.origin &&
+                (current.pathname === production.pathname ||
+                 current.pathname === production.pathname.slice(0, -1) ||
+                 current.pathname === production.pathname + "index.html")) {
+                return;
+            }
+
+            // Local previews may use a different path; always link to the official tool.
+            production.search = current.search;
+            production.hash = current.hash;
+            link.href = production.href;
+            link.parentElement.hidden = false;
+        })();
+    </script>
+
     <header class="app-header">
         <div>
             <div class="eyebrow">ULX3S / Hazard3-Doom</div>
