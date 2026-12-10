@@ -37,7 +37,9 @@ EXPECTED_COMMIT_FRAGMENT="5f29546d8"
 INSTALL_PREFIX="/usr/local"
 BUILD_DIR_NAME="build-hazard3"
 
-DEFAULT_OSS_CAD_SUITE_VERSION="2026-12-05"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck disable=SC1090,SC1091
+. "${SCRIPT_DIR}/oss-cad-suite-defaults.sh"
 OSS_CAD_SUITE_VERSION="${OSS_CAD_SUITE_VERSION:-${DEFAULT_OSS_CAD_SUITE_VERSION}}"
 INSTALL_METHOD="release"
 
@@ -46,13 +48,13 @@ JOBS=2
 SKIP_PACKAGES=0
 
 usage() {
-    cat <<'EOF'
+    cat <<EOF
 Usage:
     install-yosys.sh [options]
 
 Options:
     --oss-cad-suite-version VERSION
-                       OSS CAD Suite release. Default: 2026-12-05.
+                       OSS CAD Suite release. Default: ${DEFAULT_OSS_CAD_SUITE_VERSION}.
     --from-source      Build the existing pinned Yosys source revision instead.
     --workspace DIR    Source mode only. Parent workspace.
     --jobs N           Source mode only. Parallel build jobs. Default: 2.
@@ -106,7 +108,6 @@ while (($# > 0)); do
     esac
 done
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 
 if [[ "${INSTALL_METHOD}" == "release" ]]; then
     args=(--version "${OSS_CAD_SUITE_VERSION}")

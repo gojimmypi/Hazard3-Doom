@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Verify the known OSS CAD Suite 2026-12-05 tool builds for ULX5M-GS sweeps.
+# Verify the qualified OSS CAD Suite tool builds for ULX5M-GS bootloader sweeps.
 set -euo pipefail
 
-# DO NOT EDITT ONLY VERSION! also update following two lines.
-expected_suite=2026-12-05
-expected_yosys='Yosys 0.71+207 (git sha1 1813f7b2b'
-expected_nextpnr='nextpnr-0.11.1-146-gff473630'
+# Update the release and tool signatures together in the shared defaults.
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck disable=SC1090,SC1091
+source "$script_dir/oss-cad-suite-defaults.sh"
+expected_suite=$DEFAULT_OSS_CAD_SUITE_VERSION
+expected_yosys=$QUALIFIED_OSS_CAD_YOSYS_VERSION
+expected_nextpnr=$QUALIFIED_OSS_CAD_NEXTPNR_VERSION
 
 nextpnr=${NEXTPNR:-nextpnr-himbaechel}
 
