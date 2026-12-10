@@ -12,6 +12,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import threading
+from urllib.parse import urlencode
 
 from playwright.sync_api import Error, expect, sync_playwright
 
@@ -504,12 +505,20 @@ def site_tests(browser, base):
         "href", f"https://hazard3-doom.readthedocs.io/{lang}/latest/index.html")
     generated_history_navigation(page)
     # Exercise the real Sphinx search index, not a preview-only search override.
-    if page.locator("html").get_attribute("lang") == "en":
-        search = open_document(context, base, "/search.html?q=install+toolchain&check_keywords=yes&area=default", errors)
-        expect(search.locator("#search-results .search-summary")).to_contain_text("Search finished", timeout=30000)
-        links = search.locator("#search-results ul.search > li > a").evaluate_all("links => links.slice(0, 3).map(link => new URL(link.href).pathname)")
-        assert any(link.endswith("/getting-started/prerequisites.html") for link in links), links
-        search.close()
+    queries = {
+        "en": "install toolchain",
+        "fr": "installer les cha\u00eenes d'outils",
+        "hr": "instalacija alatnih lanaca",
+    }
+    query = queries[lang]
+    params = urlencode({"q": query, "check_keywords": "yes", "area": "default"})
+    search = open_document(context, base, "/search.html?" + params, errors)
+    # Sphinx populates the initially empty summary when the search finishes.
+    # The completion text itself is translated, so do not match English text.
+    expect(search.locator("#search-results .search-summary")).not_to_have_text("", timeout=30000)
+    links = search.locator("#search-results ul.search > li > a").evaluate_all("links => links.map(link => new URL(link.href).pathname)")
+    assert any(link.endswith("/getting-started/prerequisites.html") for link in links[:3]), (lang, query, links)
+    search.close()
     page.locator(".h3-appearance button").nth(1).click()
     theme(page, "dark", "dark")
     page = open_document(context, base, "/walkthroughs/renode.html", errors, previous=page)

@@ -3,6 +3,8 @@
 Prerequisites: Install the FPGA and RISC-V Toolchains
 =====================================================
 
+.. index:: ! install toolchain
+
 Host environment
 ----------------
 

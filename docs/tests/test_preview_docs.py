@@ -1,4 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+#
+# Called in scripts/test-readthedocs.sh via:
+#
+#  PYTHONDONTWRITEBYTECODE=1 "${VENV_PYTHON}" -m unittest discover \
+#    -s tests -p 'test_*.py' -v
+#
 """Verify the preview serves original build bytes without local-only UI."""
 import importlib.util
 from http.client import HTTPConnection
