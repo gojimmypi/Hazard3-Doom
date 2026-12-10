@@ -32,7 +32,7 @@ and assemble the .bit file using gmpack.
   --reuse-json   Keep existing synthesis JSON; rerun routing and gmpack.
   -h, --help     Show this help.
 
-Requires the verified local OSS CAD Suite 2026-07-20 Yosys/nextpnr pair.
+Requires the verified local OSS CAD Suite 2026-12-05 Yosys/nextpnr pair.
 No FPGA programming, USB access, or flash writing is performed.
 USAGE
 }
