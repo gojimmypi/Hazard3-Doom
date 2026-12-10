@@ -35,8 +35,8 @@ class ToolchainGateTests(unittest.TestCase):
         shutil.copy2(DEFAULTS, scripts / DEFAULTS.name)
         self.suite_version, expected_yosys, expected_nextpnr = subprocess.check_output(
             ["bash", "-c",
-             'source "$1"; printf "%s\\n" "$ULX5M_BOOTLOADER_OSS_CAD_SUITE_VERSION" '
-             '"$ULX5M_BOOTLOADER_OSS_CAD_YOSYS_VERSION" "$ULX5M_BOOTLOADER_OSS_CAD_NEXTPNR_VERSION"',
+             'source "$1"; printf "%s\\n" "$DEFAULT_OSS_CAD_SUITE_VERSION" '
+             '"$QUALIFIED_OSS_CAD_YOSYS_VERSION" "$QUALIFIED_OSS_CAD_NEXTPNR_VERSION"',
              "bash", str(DEFAULTS)], text=True,
         ).splitlines()
         (scripts / WRAPPER.name).chmod(0o755)
@@ -70,7 +70,7 @@ printf "Info: Max frequency for clock 'bram_i.clk': 50.06 MHz (PASS at 48.00 MHz
         self.calls = self.root / "make.calls"
         self.env = os.environ.copy()
         self.env.pop("OSS_CAD_SUITE_VERSION", None)
-        self.env["FAKE_YOSYS_VERSION"] = expected_yosys + "-dirty, Release)"
+        self.env["FAKE_YOSYS_VERSION"] = expected_yosys + ", Release)"
         self.env["FAKE_NEXTPNR_VERSION"] = f"nextpnr-himbaechel (Version {expected_nextpnr})"
         self.env["PATH"] = str(fakebin) + os.pathsep + os.environ["PATH"]
         self.env["MOCK_BUILD"] = str(build)
@@ -110,6 +110,20 @@ printf "Info: Max frequency for clock 'bram_i.clk': 50.06 MHz (PASS at 48.00 MHz
         result = self.run_wrapper(OSS_CAD_SUITE_VERSION="2026-01-01")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("requires OSS CAD Suite", result.stderr)
+        self.assertFalse(self.calls.exists())
+
+    def test_previous_july_release_is_rejected(self):
+        result = self.run_wrapper(OSS_CAD_SUITE_VERSION="2026-07-20")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires OSS CAD Suite 2026-12-05", result.stderr)
+        self.assertFalse(self.calls.exists())
+        result = self.run_wrapper(FAKE_YOSYS_VERSION="Yosys 0.67+47 (git sha1 5f29546d8")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpected Yosys build", result.stderr)
+        self.assertFalse(self.calls.exists())
+        result = self.run_wrapper(FAKE_NEXTPNR_VERSION="nextpnr-0.10-95-gddc6c8c8")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpected nextpnr build", result.stderr)
         self.assertFalse(self.calls.exists())
 
     def test_help_has_no_toolchain_or_make_side_effect(self):

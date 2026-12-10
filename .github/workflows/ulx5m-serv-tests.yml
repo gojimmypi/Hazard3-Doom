@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      OSS_CAD_SUITE_VERSION: '2026-07-20'
+      OSS_CAD_SUITE_VERSION: '2026-12-05'
       XPACK_VERSION: '12.2.0-1'
       XPACK_SHA256: '04b5f45d609b221505e9232b1b63ae6cdb17d0a23f13ce9c231fc4008753a58a'
     steps:

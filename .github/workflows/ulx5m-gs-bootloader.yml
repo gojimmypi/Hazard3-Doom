@@ -21,7 +21,7 @@ on:
         description: 'OSS CAD Suite release (YYYY-MM-DD)'
         type: string
         required: true
-        default: '2026-07-20'
+        default: '2026-12-05'
       seed:
         description: 'Optional nextpnr placement seed (blank uses the default)'
         type: string
@@ -45,7 +45,7 @@ jobs:
         shell: bash
         working-directory: bootloader
     env:
-      OSS_CAD_SUITE_VERSION: ${{ inputs.oss_cad_suite_version || '2026-07-20' }}
+      OSS_CAD_SUITE_VERSION: ${{ inputs.oss_cad_suite_version || '2026-12-05' }}
       PNR_SEED: ${{ inputs.seed || '' }}
       XPACK_RISCV_GCC_VERSION: '15.2.0-1'
       XPACK_RISCV_GCC_LINUX_SHA256: 'aaaa8060c914851a3e5ee1ba82cc3d6f80972f90638a05c6e823a37557a33758'

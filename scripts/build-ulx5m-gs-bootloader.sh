@@ -36,7 +36,7 @@ and assemble the .bit file using gmpack.
   --reuse-json   Keep existing synthesis JSON; rerun routing and gmpack.
   -h, --help     Show this help.
 
-Requires the verified local OSS CAD Suite ${ULX5M_BOOTLOADER_OSS_CAD_SUITE_VERSION} Yosys/nextpnr pair.
+Requires the verified local OSS CAD Suite ${DEFAULT_OSS_CAD_SUITE_VERSION} Yosys/nextpnr pair.
 No FPGA programming, USB access, or flash writing is performed.
 USAGE
 }

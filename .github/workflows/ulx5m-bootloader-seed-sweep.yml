@@ -39,7 +39,7 @@ on:
         description: OSS CAD Suite snapshot used for synthesis and routing
         type: string
         required: true
-        default: '2026-07-20'
+        default: '2026-12-05'
       ulx5m_heap_beta:
         description: GateMate HeAP placer beta (Makefile default 0.6)
         type: choice
@@ -100,7 +100,7 @@ jobs:
           fi
           # Read the Makefile default without the selected CI version overriding it.
           default_suite="$(env -u OSS_CAD_SUITE_VERSION make -s -C bootloader-serv -f Makefile.ulx5m-gs show-settings | sed -n 's/^OSS_CAD_SUITE_VERSION=//p')"
-          if [[ "$OSS_CAD_SUITE_VERSION" == '2026-07-20' && "$default_suite" != "$OSS_CAD_SUITE_VERSION" ]]; then
+          if [[ "$OSS_CAD_SUITE_VERSION" == '2026-12-05' && "$default_suite" != "$OSS_CAD_SUITE_VERSION" ]]; then
             echo "Workflow default differs from Makefile release: $default_suite" >&2
             exit 2
           fi
