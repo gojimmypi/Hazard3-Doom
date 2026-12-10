@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#171a21">
     <title>Hazard3-Doom Device Tool and Console</title>
-    <link rel="stylesheet" href="styles.css?v=20260920-r13">
+    <link rel="stylesheet" href="styles.css?v=20261209-r5">
     <link rel="icon" href="icons/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
@@ -13,6 +13,31 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 </head>
 <body>
+    <div class="test-site-banner" hidden>
+        <strong>TEST SITE</strong> - <a id="productionSiteLink" href="https://ulx3s.github.io/Hazard3-Doom/">View this page on the production site</a>
+    </div>
+    <script>
+        (() => {
+            const link = document.getElementById("productionSiteLink");
+            const production = new URL(link.href);
+            const current = window.location;
+
+            // Only the official HTTPS project root and its index.html are production.
+            if (current.origin === production.origin &&
+                (current.pathname === production.pathname ||
+                 current.pathname === production.pathname.slice(0, -1) ||
+                 current.pathname === production.pathname + "index.html")) {
+                return;
+            }
+
+            // Local previews may use a different path; always link to the official tool.
+            production.search = current.search;
+            production.hash = current.hash;
+            link.href = production.href;
+            link.parentElement.hidden = false;
+        })();
+    </script>
+
     <header class="app-header">
         <div>
             <div class="eyebrow">ULX3S / Hazard3-Doom</div>
@@ -59,6 +84,7 @@
                 <span class="summary-tag" title="Load the FPGA, console firmware, Doom application, and IWAD">
                     FPGA / Firmware / Doom
                 </span>
+                <span class="upload-expand-hint">Expand this section</span>
             </summary>
             <div class="upload-panel-body">
                 <details id="fpgaFlasher" class="flasher-section">
@@ -67,6 +93,7 @@
                         <span class="summary-tag" title="Uses WebUSB through the ULX3S US1 FT231X interface to program the FPGA over JTAG. Host-specific USB access requirements apply; see Docs.">
                             ULX3S US1 / JTAG
                         </span>
+                        <span class="upload-expand-hint">Open uploader</span>
                         <span class="flasher-header-actions" aria-label="FPGA flasher actions">
                             <button id="flasherConnectButton" type="button" class="secondary compact-action-button" data-enabled-title="Connect to ULX3S USB JTAG (requires WinUSB on Windows)." title="Connect to ULX3S USB JTAG (requires WinUSB on Windows).">Connect ULX3S USB</button>
                             <button id="flasherProbeButton" type="button" class="secondary compact-action-button" data-enabled-title="Probe the FPGA JTAG chain and identify the connected ECP5 device." disabled title="Connect ULX3S USB before probing JTAG.">Probe JTAG</button>
@@ -75,6 +102,14 @@
                         </span>
                     </summary>
                     <div class="flasher-body">
+                        <div class="fpga-tutorial-toolbar">
+                            <label class="check-control"><input id="fpgaTutorialEnabled" type="checkbox" checked> Tutorial mode</label>
+                            <button id="fpgaTutorialRestart" type="button" class="secondary compact-action-button">Restart tutorial</button>
+                        </div>
+                        <div id="fpgaTutorial" class="fpga-tutorial hidden" role="status" aria-live="polite" aria-atomic="true">
+                            <strong id="fpgaTutorialTitle"></strong>
+                            <span id="fpgaTutorialText"></span>
+                        </div>
                         <div class="flasher-intro">
                             <div>
                                 <h3>Program Hazard3-Doom from the browser</h3>
@@ -95,22 +130,53 @@
                         </div>
 
                         <div class="flasher-grid">
-                            <label class="svf-picker">
+                            <div class="svf-picker">
                                 <span>Hazard3-Doom FPGA image (.bit or .svf)</span>
+                                <label for="fpgaSource">Image source</label>
+                                <select id="fpgaSource">
+                                    <option value="local">Local file</option>
+                                    <option value="prebuilt">Pre-built image from GitHub</option>
+                                    <option value="url">Custom HTTPS URL</option>
+                                </select>
                                 <input id="svfFileInput" type="file" accept=".bit,.svf">
                                 <strong id="svfFileName">No FPGA image selected.
                                                          Select from <font face="Courier New">./build/</font> for fresh builds, 
                                                                      <font face="Courier New">./bin/</font> for pre-built images, 
                                                          or your local directory.
                                 </strong>
+                                <div id="fpgaPrebuiltControls" class="hidden">
+                                    <label for="fpgaRef">Git branch, tag or commit</label>
+                                    <input id="fpgaRef" type="text" value="main" spellcheck="false">
+                                    <small id="fpgaRepository"></small>
+                                    <button id="fpgaInventoryButton" type="button" class="secondary">List images</button>
+                                    <label for="fpgaImage">FPGA image</label>
+                                    <select id="fpgaImage" disabled></select>
+                                </div>
+                                <div id="fpgaUrlControls" class="hidden">
+                                    <label for="fpgaUrl">FPGA image URL</label>
+                                    <input id="fpgaUrl" type="text" spellcheck="false" placeholder="https://github.com/.../blob/main/bin/image.bit">
+                                    <small>Only retrieve images from trusted sources. Custom URLs are not inventory-verified.</small>
+                                </div>
+                                <div class="fpga-remote-actions">
+                                <button id="fpgaRetrieveButton" type="button" class="secondary hidden" disabled>Retrieve and validate image</button>
+                                <button id="fpgaShareButton" type="button" class="secondary hidden" disabled>Copy image link</button>
+                                </div>
                                 <small id="svfFileDetails"></small>
-                            </label>
+                            </div>
 
                             <div class="flasher-checklist">
                                 <strong>Before programming</strong>
                                 <span>Use the ULX3S <code>US1</code> USB connector.</span>
                                 <span>Close fujprog, OpenOCD, and other programs using US1.</span>
                                 <span>The browser derives or verifies the ECP5 target ID before programming.</span>
+                                <strong class="fpga-checklist-heading">Programming checklist</strong>
+                                <ul id="fpgaChecklist" class="fpga-live-checklist" aria-label="Programming checklist">
+                                    <li>USB connection</li>
+                                    <li>FPGA identification</li>
+                                    <li>Image loaded</li>
+                                    <li>Target compatibility</li>
+                                    <li>Programming stream</li>
+                                </ul>
                             </div>
                         </div>
 
@@ -144,6 +210,7 @@
                         <span class="summary-tag" title="Uses the local GDB client through OpenOCD to load and debug Hazard3 firmware.">
                             Local GDB / OpenOCD
                         </span>
+                        <span class="upload-expand-hint">Open uploader</span>
                         <span class="flasher-header-actions" aria-label="Console firmware actions">
                             <button id="firmwareUploadButton" type="button" class="primary compact-action-button" data-enabled-title="Load the selected console ELF through the local GDB/OpenOCD helper." disabled>Load console firmware</button>
                         </span>
@@ -203,6 +270,7 @@
                     <summary>
                         <span class="summary-title" title="Click to toggle visibility of this entire section.">Doom H3IMG uploader</span>
                         <span class="summary-tag" title="Uses Web Serial and the Hazard3 H3L protocol to upload a packaged Doom image over UART.">UART / H3L</span>
+                        <span class="upload-expand-hint">Open uploader</span>
                         <span class="flasher-header-actions" aria-label="H3IMG uploader actions">
                             <button id="h3imgConnectUartButton" type="button" class="primary compact-action-button" data-enabled-title="Connect the Web Serial UART used for H3L uploads.">Connect UART</button>
                             <button id="h3imgUploadButton" type="button" class="primary compact-action-button" data-enabled-title="Upload the selected packaged H3IMG image over UART using the H3L protocol." disabled>Upload H3IMG</button>
@@ -265,6 +333,7 @@
                         <span class="summary-tag" title="Uses Web Serial and the Hazard3 H3W protocol to upload a Doom IWAD over UART.">
                             UART / H3W
                         </span>
+                        <span class="upload-expand-hint">Open uploader</span>
                         <span class="flasher-header-actions" aria-label="IWAD uploader actions">
                             <button id="wadConnectUartButton" type="button" class="primary compact-action-button" data-enabled-title="Connect the Web Serial UART used for H3W uploads.">Connect UART</button>
                             <button id="wadUploadButton" type="button" class="primary compact-action-button" data-enabled-title="Upload the selected Doom IWAD over UART using the H3W protocol." disabled>Upload IWAD</button>
@@ -529,6 +598,6 @@
 
     <script src="generated/version.js" defer></script>
     <script src="app.js?v=20260920-r14" defer></script>
-    <script src="flasher.js?v=20260914-r4" defer></script>
+    <script src="flasher.js?v=20261209-r3" defer></script>
 </body>
 </html>

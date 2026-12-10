@@ -1,17 +1,18 @@
 name: Deploy Web UI to GitHub Pages
 
-# Publishes the contents of Hazard3-Doom/web as the root of the GitHub Pages site:
+# Publishes the contents of Hazard3-Doom/web (aka "Device Tool") as the root of the GitHub Pages site:
 # https://[repo-owner].github.io/Hazard3-Doom/
 #
 # For repo owners:
-#    gojimmypi: from develop branch
-#    ulx3s:     from main branch
-#    others:    not published
+#    gojimmypi-test: from develop branch
+#    gojimmypi:      from develop branch
+#    ulx3s:          from main branch
+#    others:         not published (see jobs-deploy-if condition)
 #
 # Be sure to enable GH Pages:
 #
 # Settings - Pages - Build and deployment - Source - GitHub Actions
-#-
+#
 on:
     push:
         branches:
@@ -34,10 +35,14 @@ concurrency:
 
 jobs:
     deploy:
+        # https://gojimmypi-test.github.io/Hazard3-Doom/
+        # https://gojimmypi.github.io/Hazard3-Doom/
+        # https://ulx3s.github.io/Hazard3-Doom/
+        # (don't append comments to the end of the lines, it breaks the if condition)
         if: >
-            (github.repository == 'gojimmypi/Hazard3-Doom' && github.ref_name == 'develop') ||
-            (github.repository == 'ulx3s/Hazard3-Doom' && github.ref_name == 'main')
-
+            (github.repository == 'gojimmypi-test/Hazard3-Doom' && github.ref_name == 'develop') ||
+            (github.repository == 'gojimmypi/Hazard3-Doom'      && github.ref_name == 'develop') ||
+            (github.repository == 'ulx3s/Hazard3-Doom'          && github.ref_name == 'main')
         environment:
             name: github-pages
             url: ${{ steps.deployment.outputs.page_url }}
@@ -55,6 +60,11 @@ jobs:
               uses: actions/upload-pages-artifact@v5
               with:
                   path: web
+
+            # Work around GitHub artifact listing propagation delays.
+            # See https://github.com/actions/deploy-pages/issues/451
+            - name: Wait for artifact availability
+              run: sleep 60
 
             - name: Deploy
               id: deployment

@@ -277,7 +277,7 @@ The first implementation deliberately programs **ECP5 SRAM only**. The programme
 
 1. Serve the page from HTTPS or `localhost` in current Chrome/Edge.
 2. Expand **FPGA web flasher**.
-3. Select the Hazard3-Doom `.bit` file built for the target ULX3S FPGA, or a pre-generated `.svf` file.
+3. Select a local Hazard3-Doom `.bit` or `.svf` file, or retrieve a remote `.bit` image using the image source controls.
 4. Click **Connect ULX3S USB** and select the FTDI/ULX3S device attached to `US1`.
 5. Click **Probe JTAG**. The page recognizes these ECP5 IDCODEs:
    - `0x21111043` - LFE5U-12F
@@ -287,6 +287,27 @@ The first implementation deliberately programs **ECP5 SRAM only**. The programme
 6. Click **Program FPGA SRAM**.
 
 For `.bit` files, the browser extracts the ECP5 IDCODE from the bitstream and converts the image to the same SRAM-programming SVF sequence produced by Project Trellis `tools/bit_to_svf.py`. The programming button probes IDCODE again immediately before programming. If the image target does not match the attached FPGA, the browser refuses to continue. Normal SVF `TDO`/`MASK` comparisons are also enforced while the programming stream executes.
+
+### Guided tutorial
+
+The FPGA web flasher has a **Tutorial mode** checkbox, enabled by default. The instruction bubble highlights the next relevant control and advances as USB connects, JTAG identifies the FPGA, an image is selected and loaded, and programming completes. The guidance adapts to local files, GitHub images, custom URLs, shareable links, and target mismatches. It does not initiate any operation or change programming permissions.
+
+Uncheck **Tutorial mode** to hide the instructions and highlighting. The preference is saved in browser local storage when available; recheck it at any time to resume guidance from the current device and image state. **Restart tutorial** re-enables guidance without disconnecting USB, discarding the image, or starting a programming operation. Completed prerequisites remain satisfied.
+
+The programming checklist reports USB, FPGA identification, image loading, target compatibility, and programming stream completion even when tutorial mode is disabled. During programming, elapsed time and an approximate remaining time are updated as SVF commands complete. The estimate is based on stream progress and may vary with command complexity. Completion reports the filename and elapsed time, not whether Doom has booted.
+
+### Remote FPGA images and shareable links
+
+Select **Pre-built image from GitHub**, enter a branch, tag or commit (default `main`), and click **List images**. Select an ULX3S bitstream from `bin/INVENTORY.sha256`, then click **Retrieve and validate image**. The browser resolves the ref to a commit and verifies the downloaded bitstream SHA-256 against the inventory from that same commit. This detects mismatches, not independent publisher authenticity. The test GitHub Pages hostname uses `gojimmypi-test/Hazard3-Doom`; other hosts default to `ulx3s/Hazard3-Doom`.
+
+Select **Custom HTTPS URL** to retrieve a `.bit` file from a public server that permits browser cross-origin requests (CORS). GitHub `blob` links are converted to raw content URLs; use a raw URL for branch names containing slashes. Custom URLs do not have inventory checksum verification. Remote SVF is intentionally unsupported because arbitrary SVF commands can write persistent configuration; local SVF remains available for trusted files.
+
+**Copy image link** copies the selected pre-built image and its resolved commit. A link opens the FPGA panel and selects the requested inventory entry without downloading or programming the bitstream. For example:
+
+- `https://ulx3s.github.io/Hazard3-Doom/?fpga=ulx3s_85f`
+- `https://ulx3s.github.io/Hazard3-Doom/?fpga=ulx3s_85f&ref=v0.2.0` (if that tag contains the image and inventory)
+
+Click **Retrieve and validate image**, then connect and explicitly click **Program FPGA SRAM**. Links never connect to USB or program automatically. Public GitHub API rate limits and remote network failures are reported in the flasher log. Local file selection does not require network access.
 
 The implementation uses the ULX3S FT231X synchronous bit-bang JTAG mapping used by `fujprog`:
 

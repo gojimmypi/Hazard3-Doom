@@ -39,6 +39,36 @@ body {
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+/* Keep the warning in a compact, separate grid row without changing production layout. */
+body:has(> .test-site-banner:not([hidden])) {
+    grid-template-rows: min-content auto auto auto;
+}
+
+.test-site-banner {
+    background-color: #ffdf85;
+    color: #382400;
+    border-bottom: 2px solid #a65b00;
+    padding: 0.5em 1em;
+    text-align: center;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    font-weight: 600;
+}
+
+.test-site-banner a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.test-site-banner a:hover {
+    text-decoration: none;
+}
+
+.test-site-banner a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
 button,
 input,
 select {
@@ -1252,6 +1282,20 @@ body.terminal-resizing {
     text-transform: uppercase;
 }
 
+#fpgaPrebuiltControls:not(.hidden),
+#fpgaUrlControls:not(.hidden) {
+    display: grid;
+    gap: 0.42rem;
+    min-width: 0;
+}
+
+#fpgaPrebuiltControls input,
+#fpgaPrebuiltControls select,
+#fpgaUrlControls input {
+    width: 100%;
+    min-width: 0;
+}
+
 .svf-picker input[type="file"] {
     width: 100%;
     color: var(--text);
@@ -1394,4 +1438,229 @@ body.terminal-resizing {
     color: var(--text);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.72rem;
+}
+
+/* Keep the native summary as the only disclosure control. The visible hint
+ * disappears when opened so it never competes with the programming actions. */
+.upload-expand-hint {
+    flex: 0 0 auto;
+    align-self: center;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 0.4rem 0.7rem;
+    color: var(--accent-strong);
+    background: #1c352a;
+    font-size: 0.85rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.upload-panel[open] > summary > .upload-expand-hint,
+.flasher-section[open] > summary > .upload-expand-hint {
+    display: none;
+}
+
+.upload-panel:not([open]) > summary::before,
+.flasher-section:not([open]) > summary::before {
+    display: grid;
+    place-items: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    margin-top: 0;
+    align-self: center;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.upload-panel:not([open]) > summary:hover > .upload-expand-hint,
+.flasher-section:not([open]) > summary:hover > .upload-expand-hint,
+.upload-panel:not([open]) > summary:focus-visible > .upload-expand-hint,
+.flasher-section:not([open]) > summary:focus-visible > .upload-expand-hint {
+    color: #111a18;
+    background: var(--accent-strong);
+}
+
+@media (max-width: 620px) {
+    .upload-panel:not([open]) > summary,
+    .flasher-section:not([open]) > summary {
+        flex-wrap: wrap;
+    }
+
+    .upload-panel:not([open]) > summary > div,
+    .flasher-section:not([open]) > summary > .summary-title {
+        flex: 1 1 65%;
+        min-width: 0;
+        white-space: normal;
+    }
+
+    .upload-panel:not([open]) > summary > .summary-tag,
+    .flasher-section:not([open]) > summary > .summary-tag {
+        margin-left: 0;
+    }
+
+    .upload-expand-hint {
+        margin-left: auto;
+    }
+}
+
+/* Keep the tutorial in normal document flow so instructions never cover controls. */
+.fpga-tutorial-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.65rem;
+    color: var(--accent-strong);
+}
+
+.fpga-tutorial {
+    position: relative;
+    display: grid;
+    gap: 0.35rem;
+    margin: 0.6rem 0 0.85rem;
+    padding: 0.85rem 1rem;
+    border: 2px solid var(--accent);
+    border-radius: 16px;
+    background: #20382f;
+    color: var(--text);
+    box-shadow: 0 3px 12px rgb(0 0 0 / 0.22);
+    --tutorial-arrow-x: 50%;
+}
+
+.fpga-tutorial > strong {
+    color: var(--accent-strong);
+}
+
+.fpga-tutorial-up::before,
+.fpga-tutorial-down::after {
+    content: "";
+    position: absolute;
+    left: var(--tutorial-arrow-x);
+    width: 12px;
+    height: 12px;
+    background: #20382f;
+    border: solid var(--accent);
+    transform: translateX(-50%) rotate(45deg);
+    pointer-events: none;
+}
+
+.fpga-tutorial-up::before {
+    top: -8px;
+    border-width: 2px 0 0 2px;
+}
+
+.fpga-tutorial-down::after {
+    bottom: -8px;
+    border-width: 0 2px 2px 0;
+}
+
+.fpga-tutorial-error {
+    border-color: var(--danger);
+}
+
+.fpga-tutorial-error::before,
+.fpga-tutorial-error::after {
+    border-color: var(--danger);
+}
+
+.fpga-tutorial-target {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 3px;
+    box-shadow: 0 0 12px rgb(112 214 163 / 0.35);
+}
+
+.fpga-tutorial-target:focus-visible {
+    outline: 3px solid var(--accent-strong);
+    outline-offset: 4px;
+}
+
+/* Keep tutorial controls and remote actions compact without changing their behavior. */
+.fpga-tutorial-toolbar {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.fpga-tutorial-toolbar .check-control {
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 0.45rem 0.7rem;
+    color: var(--accent-strong);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.fpga-tutorial-complete > strong::before {
+    content: "\2713  ";
+}
+
+#fpgaInventoryButton {
+    justify-self: start;
+}
+
+.fpga-remote-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.fpga-remote-actions:not(:has(button:not(.hidden))) {
+    display: none;
+}
+
+#fpgaInventoryButton,
+.fpga-remote-actions button {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.85rem;
+}
+
+.fpga-checklist-heading {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+}
+
+.fpga-live-checklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.55rem;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.fpga-live-checklist li::before {
+    content: "\25CB  ";
+}
+
+.fpga-live-checklist li[data-status="done"] {
+    color: var(--accent-strong);
+}
+
+.fpga-live-checklist li[data-status="done"]::before {
+    content: "\2713  ";
+}
+
+.fpga-live-checklist li[data-status="error"] {
+    color: var(--danger);
+}
+
+.fpga-live-checklist li[data-status="error"]::before {
+    content: "!  ";
+}
+
+#flasherProgressLabel {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+#fpgaFlasher .flasher-progress-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+}
+
+@media (max-width: 620px) {
+    #fpgaFlasher .flasher-progress-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

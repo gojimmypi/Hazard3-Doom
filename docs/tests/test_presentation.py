@@ -1,4 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+#
+# Called in scripts/test-readthedocs.sh via:
+#
+#  PYTHONDONTWRITEBYTECODE=1 "${VENV_PYTHON}" -m unittest discover \
+#    -s tests -p 'test_*.py' -v
+#
 """Validate the presentation assets and the generated HTML of every language."""
 
 import argparse
@@ -19,15 +25,20 @@ from test_whats_new import Navigation, check_navigation, navigation_title
 
 DOCS = Path(__file__).resolve().parents[1]
 ASSETS = {"presentation.css": "link", "presentation.js": "script"}
+VIDEO_HOSTS = {"youtu.be", "youtube.com", "www.youtube.com", "m.youtube.com"}
 
 
 class Page(HTMLParser):
     def __init__(self, text):
         super().__init__()
         self.assets = {name: [] for name in ASSETS}
+        self.links = []
         self.in_head = False
         self.in_footer = False
         self.build_info = []
+        self.test_site_banners = []
+        self.test_site_links = []
+        self.in_test_site = False
         self.build_times = []
         self.build_revisions = []
         self.language = None
@@ -42,6 +53,8 @@ class Page(HTMLParser):
         if tag == "footer":
             self.in_footer = True
         attrs = dict(attrs)
+        if tag == "a" and "href" in attrs:
+            self.links.append(attrs["href"])
         if tag == "html":
             self.language = attrs.get("lang")
         if tag == "nav" and "h3-language-buttons" in attrs.get("class", "").split():
@@ -49,6 +62,11 @@ class Page(HTMLParser):
             self.in_language_nav = True
         if self.in_language_nav and tag == "a":
             self.language_links.append(attrs)
+        if "h3-test-site" in attrs.get("class", "").split():
+            self.test_site_banners.append(attrs)
+            self.in_test_site = True
+        if self.in_test_site and tag == "a":
+            self.test_site_links.append(attrs.get("href"))
         if attrs.get("id") == "h3-build-info":
             self.build_info.append((self.in_footer, attrs))
         if self.in_footer and tag == "time" and attrs.get("datetime"):
@@ -64,6 +82,8 @@ class Page(HTMLParser):
                 self.assets[name].append((value, self.in_head, attrs))
 
     def handle_endtag(self, tag):
+        if tag == "div" and self.in_test_site:
+            self.in_test_site = False
         if tag == "nav" and self.in_language_nav:
             self.in_language_nav = False
         if tag == "head":
@@ -84,6 +104,15 @@ def check_page(path, output):
             raise AssertionError(f"{path}: invalid local asset URL {url}")
         if not in_head or (name.endswith(".js") and ("defer" in attrs or "async" in attrs)):
             raise AssertionError(f"{path}: {name} must load in the head before rendering")
+
+
+def check_test_site_banner(path, output):
+    page = Page(path.read_text(encoding="utf-8"))
+    assert len(page.test_site_banners) == 1, f"{path}: expected one test-site banner"
+    lang = (page.language or "").lower().replace("_", "-").split("-")[0]
+    suffix = quote(path.relative_to(output).as_posix())
+    expected = f"https://hazard3-doom.readthedocs.io/{lang}/latest/{suffix}"
+    assert page.test_site_links == [expected], f"{path}: incorrect production link"
 
 
 def check_language_links(path, output, version=""):
@@ -153,6 +182,37 @@ def check_hardware_navigation(output):
     print(f"[PASS] Direct hardware board navigation and legacy anchor: {path}")
 
 
+def video_demo_urls(directory):
+    """Read the demo list from the documentation, not a second hard-coded list."""
+    path = directory / "video-demos.rst"
+    urls = re.findall(r"<([^>]+)>`_", path.read_text(encoding="utf-8"))
+    assert urls, f"{path}: no demo links"
+    assert len(urls) == len(set(urls)), f"{path}: duplicate demo links"
+    for url in urls:
+        parts = urlsplit(url)
+        assert parts.scheme == "https" and parts.netloc in VIDEO_HOSTS and parts.path.strip("/"), (
+            f"{path}: invalid YouTube URL {url}"
+        )
+    return urls
+
+
+def check_video_demos(output):
+    """Check the rendered links and direct project navigation in each language."""
+    path = output / "video-demos.html"
+    page = Page(path.read_text(encoding="utf-8"))
+    # Check all YouTube links, including unexpected ones, against the English source.
+    expected = video_demo_urls(DOCS)
+    assert [link for link in page.links if urlsplit(link).hostname in VIDEO_HOSTS] == expected, (
+        f"{path}: missing, duplicate, unexpected or reordered demo links"
+    )
+    home = output / "index.html"
+    nav = Navigation(home.read_text(encoding="utf-8"))
+    assert any(level == 1 and href == "video-demos.html" for level, _, href, _ in nav.items), (
+        f"{home}: missing direct video demos navigation"
+    )
+    print(f"[PASS] Video demos and navigation: {path}")
+
+
 def check_output(output):
     output = output.resolve()
     for required in ("index.html", "walkthroughs/renode.html", "glossary.html", "search.html"):
@@ -165,6 +225,7 @@ def check_output(output):
     for path in pages:
         check_page(path, output)
         check_language_links(path, output)
+        check_test_site_banner(path, output)
         identities.add(check_build_info(path))
     assert len(identities) == 1, f"{output}: inconsistent build metadata across pages"
     print(f"[PASS] Shared language links in {len(pages)} generated pages: {output}")
@@ -172,9 +233,63 @@ def check_output(output):
     print(f"[PASS] Presentation assets in {len(pages)} generated pages: {output}")
     check_navigation(output)
     check_hardware_navigation(output)
+    check_video_demos(output)
 
 
 class PresentationTests(unittest.TestCase):
+    def test_video_demos_sources(self):
+        expected = video_demo_urls(DOCS)
+        for lang in ("en", "fr", "hr"):
+            with self.subTest(language=lang):
+                directory = DOCS if lang == "en" else DOCS / lang
+                self.assertEqual(video_demo_urls(directory), expected)
+                home = (directory / "index.rst").read_text(encoding="utf-8")
+                self.assertIn("* :doc:`video-demos`", home)
+                self.assertIn("   about/index\n   video-demos\n", home)
+
+    def test_video_demo_url_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            path = directory / "video-demos.rst"
+            good = "* `Demo <https://youtu.be/abcdefghijk?t=71>`_\n"
+            path.write_text(good, encoding="utf-8")
+            self.assertEqual(video_demo_urls(directory), ["https://youtu.be/abcdefghijk?t=71"])
+            for bad in ("", good + good, good.replace("https:", "http:"),
+                        good.replace("youtu.be", "example.com")):
+                with self.subTest(source=bad):
+                    path.write_text(bad, encoding="utf-8")
+                    with self.assertRaises(AssertionError):
+                        video_demo_urls(directory)
+
+    def test_video_demos_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            home = output / "index.html"
+            home.write_text('<ul><li class="toctree-l1"><a href="video-demos.html">Video Demos</a></li></ul>',
+                            encoding="utf-8")
+            page = output / "video-demos.html"
+            # Use an independent temporary source to prove that the HTML checker
+            # follows additions and reordering without changing the test code.
+            source = output / "video-demos.rst"
+            urls = ["https://youtu.be/abcdefghijk?t=71", "https://youtu.be/lmnopqrstuv"]
+            with patch(__name__ + ".DOCS", output):
+                for expected in (urls, list(reversed(urls)) + ["https://youtu.be/12345678901"]):
+                    source.write_text("".join(f"* `Demo <{url}>`_\n" for url in expected), encoding="utf-8")
+                    links = [f'<a href="{url}">Demo</a>' for url in expected]
+                    good = "".join(links)
+                    page.write_text(good, encoding="utf-8")
+                    check_video_demos(output)
+                    for bad in (links[1:], links + links[:1], list(reversed(links)),
+                                links + ['<a href="https://youtu.be/ABCDEFGHIJK">Unexpected</a>']):
+                        with self.subTest(expected=expected, links=bad):
+                            page.write_text("".join(bad), encoding="utf-8")
+                            with self.assertRaises(AssertionError):
+                                check_video_demos(output)
+            page.write_text(good, encoding="utf-8")
+            home.write_text("", encoding="utf-8")
+            with patch(__name__ + ".DOCS", output), self.assertRaises(AssertionError):
+                check_video_demos(output)
+
     def test_hardware_navigation(self):
         # Exercise the generated-HTML checker with the same RTD toctree levels
         # used by the site. The old extra heading must cause a failure.
@@ -326,6 +441,31 @@ class PresentationTests(unittest.TestCase):
                 page.write_text(bad, encoding="utf-8")
                 with self.assertRaises(AssertionError):
                     check_language_links(page, output, version)
+
+    def test_test_site_template(self):
+        from jinja2 import DictLoader, Environment, StrictUndefined
+
+        source = (DOCS / "_templates/layout.html").read_text(encoding="utf-8")
+        parent = ('<head>{% block extrahead %}{% endblock %}</head>'
+                  '<body>{% block content %}Stock content{% endblock %}</body>')
+        env = Environment(loader=DictLoader({"layout.html": source, "!layout.html": parent}),
+                          autoescape=True, undefined=StrictUndefined)
+        origin = "https://hazard3-doom.readthedocs.io"
+        for lang, label in (("en", "TEST SITE"), ("fr", "SITE DE TEST"), ("hr", "TESTNA STRANICA")):
+            for name in ("index", "walkthroughs/renode", "search", "genindex"):
+                for canonical in (None, origin + "/en/latest/index.html",
+                                  origin + ".example/en/latest/index.html"):
+                    with self.subTest(lang=lang, page=name, canonical=canonical):
+                        rendered = env.get_template("layout.html").render(
+                            language=lang, pagename=name, pageurl=canonical,
+                            pathto=lambda *args: args[0],
+                        )
+                        self.assertEqual(rendered.count('class="h3-test-site"'), 1)
+                        self.assertIn(f"<strong>{label}</strong>", rendered)
+                        self.assertIn(f'href="{origin}/{lang}/latest/{name}.html"', rendered)
+                        fallback = "true" if canonical and canonical.startswith(origin + "/") else "false"
+                        self.assertIn(f'data-h3-canonical-production="{fallback}"', rendered)
+                        self.assertIn("Stock content", rendered)
 
     def test_language_url_configuration(self):
         old_path = sys.path[:]

@@ -31,6 +31,11 @@ executable path and dependency versions. It runs the regression tests and
 fresh serial and parallel HTML builds for English, French, and Croatian.
 Open `build/readthedocs/html/en/index.html`.
 
+`--clean` removes only generated HTML, doctrees, and linkcheck output; it
+preserves the virtual environment and its installed packages. Use
+`--recreate-venv` only when the Python environment itself needs to be reset.
+Optional packages such as Playwright must be reinstalled after that reset.
+
 For everyday editing and visual checks, use the quick preview script from
 WSL/Ubuntu Bash:
 
@@ -147,18 +152,25 @@ verifies that every generated HTML page loads both local assets exactly once,
 including nested pages and the search page, in each serial/parallel build.
 This adds no browser dependency to the standard build or publishing workflow.
 
-For interaction tests, install Playwright and its Chromium browser into the
-existing documentation virtual environment. Run these commands from the
+For interaction tests, install Playwright into the existing documentation
+virtual environment. Chromium is downloaded to the Playwright user cache
+(by default `~/.cache/ms-playwright/`), outside the virtual environment.
+Run these commands from the
 repository root in WSL/Ubuntu Bash. Substitute the Python executable printed
 by `test-readthedocs.sh` (the example below uses local Python 3.10):
 
 ```bash
-./scripts/test-readthedocs.sh --language en
+./scripts/test-readthedocs.sh --setup-only
 VENV_PYTHON=build/readthedocs/.venv-python3.10/bin/python
 "$VENV_PYTHON" -m pip install playwright
-"$VENV_PYTHON" -m playwright install --with-deps chromium
+"$VENV_PYTHON" -m playwright install chromium
 ./scripts/test-readthedocs.sh --browser --clean
 ```
+
+If Chromium cannot launch because required Ubuntu system libraries are missing,
+run `"$VENV_PYTHON" -m playwright install --with-deps chromium` explicitly.
+This may install or upgrade system packages through APT and is not needed
+for a machine where the Playwright browser already works.
 
 `--browser` requires the optional browser installation and fails if a browser
 check fails. It runs the fixture suite once and a generated-site smoke test
@@ -168,6 +180,8 @@ real clipboard contents, fallback/failure handling, blocked storage and
 JavaScript-disabled readability. The site test checks the Renode walkthrough,
 glossary, compatibility table, nested paths and mobile navigation. The tests
 serve the files on a temporary loopback HTTP port (no external server).
+The generated-site search test checks that the prerequisites page appears
+in the first three results for the localized toolchain installation query.
 
 To test the shared assets alone in an environment with HTTP or clipboard
 restrictions, the optional `--in-memory` mode uses mocked storage and

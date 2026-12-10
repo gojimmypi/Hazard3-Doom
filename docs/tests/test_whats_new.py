@@ -1,4 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+#
+# Called in scripts/test-readthedocs.sh via:
+#
+#  PYTHONDONTWRITEBYTECODE=1 "${VENV_PYTHON}" -m unittest discover \
+#    -s tests -p 'test_*.py' -v
+#
 """Protect the cumulative documentation history and its navigation hierarchy."""
 
 from collections import Counter

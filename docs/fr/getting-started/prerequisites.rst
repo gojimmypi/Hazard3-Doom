@@ -3,6 +3,8 @@
 Prérequis : installer les chaînes d'outils FPGA et RISC-V
 =========================================================
 
+.. index:: ! installer les chaînes d'outils
+
 Environnement hôte
 ------------------
 

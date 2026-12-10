@@ -86,7 +86,7 @@ jobs:
     outputs:
       matrix: ${{ steps.seeds.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Validate input parity and generate matrix
@@ -118,7 +118,7 @@ jobs:
     timeout-minutes: 300
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Report fully qualified passing seeds as groups complete
@@ -131,7 +131,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" \
             --first "$SWEEP_FIRST" --count "$SWEEP_COUNT" --per-job "$SWEEP_PER_JOB" \
             --interval 30 --max-minutes 240 --output live-results
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ulx5m-live-timing-${{ github.run_id }}
@@ -150,7 +150,7 @@ jobs:
       max-parallel: ${{ fromJSON(inputs.max_parallel) }}
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           submodules: recursive
@@ -190,7 +190,7 @@ jobs:
           python3 .github/scripts/ulx5m_bootloader_sweep.py "${args[@]}"
       - name: Upload complete-build results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ulx5m-group-${{ matrix.group }}-${{ github.run_id }}
           path: group-results/
@@ -204,10 +204,10 @@ jobs:
     if: ${{ always() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: ulx5m-group-*-${{ github.run_id }}
           path: groups/
@@ -229,7 +229,7 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$summary_status"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ulx5m-timing-summary-${{ github.run_id }}

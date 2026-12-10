@@ -109,8 +109,24 @@
     const els = {
         section: document.getElementById("fpgaFlasher"),
         unsupported: document.getElementById("flasherUnsupportedNotice"),
+        tutorialRestart: document.getElementById("fpgaTutorialRestart"),
+        checklist: document.getElementById("fpgaChecklist"),
+        tutorialEnabled: document.getElementById("fpgaTutorialEnabled"),
+        tutorial: document.getElementById("fpgaTutorial"),
+        tutorialTitle: document.getElementById("fpgaTutorialTitle"),
+        tutorialText: document.getElementById("fpgaTutorialText"),
         deviceStatus: document.getElementById("flasherDeviceStatus"),
         fileInput: document.getElementById("svfFileInput"),
+        source: document.getElementById("fpgaSource"),
+        prebuiltControls: document.getElementById("fpgaPrebuiltControls"),
+        urlControls: document.getElementById("fpgaUrlControls"),
+        ref: document.getElementById("fpgaRef"),
+        repository: document.getElementById("fpgaRepository"),
+        inventoryButton: document.getElementById("fpgaInventoryButton"),
+        image: document.getElementById("fpgaImage"),
+        url: document.getElementById("fpgaUrl"),
+        retrieveButton: document.getElementById("fpgaRetrieveButton"),
+        shareButton: document.getElementById("fpgaShareButton"),
         fileName: document.getElementById("svfFileName"),
         fileDetails: document.getElementById("svfFileDetails"),
         connectButton: document.getElementById("flasherConnectButton"),
@@ -135,6 +151,20 @@
 
     const webUsbSupported = "usb" in navigator;
     const hostOperatingSystem = detectHostOperatingSystem();
+    const imageRepository = window.location.hostname === "gojimmypi-test.github.io"
+        ? "gojimmypi-test/Hazard3-Doom" : "ulx3s/Hazard3-Doom";
+    const maxImageBytes = 64 * 1024 * 1024;
+    let inventory = new Map();
+    let inventoryCommit = "";
+    let imageLoading = false;
+    const tutorialPreferenceKey = "hazard3-doom.fpgaTutorialEnabled";
+    let tutorialTarget = null;
+    let tutorialError = false;
+    let tutorialBusy = false;
+    let tutorialSourceChosen = false;
+    let programmingElapsed = 0;
+    let tutorialRestarted = false;
+    let programmingActive = false;
     const state = {
         transport: null,
         tap: null,
@@ -142,8 +172,145 @@
         svfText: "",
         busy: false,
         idcode: null,
-        idName: ""
+        idName: "",
+        expectedId: null,
+        programmed: false
     };
+
+    // The tutorial observes the existing workflow; it never starts USB or programming operations.
+    function tutorialStep() {
+        if (!webUsbSupported) {
+            return ["Browser setup", "Use Chrome or Edge over HTTPS or localhost. See the browser setup notice below.", null];
+        }
+        if (tutorialBusy) {
+            return ["Operation in progress", "Wait for the current operation to finish. Follow the progress and flasher log below.", null];
+        }
+        if (!state.transport) {
+            return ["Step 1 of 5 - Connect your board", "Plug the ULX3S into US1, close other JTAG tools, then click Connect ULX3S USB and select the device.", els.connectButton];
+        }
+        if (!ECP5_IDCODES.has(state.idcode)) {
+            return ["Step 2 of 5 - Identify the FPGA", "Click Probe JTAG to identify the connected FPGA. If the probe fails, check the cable, board and flasher log.", els.probeButton];
+        }
+        if (state.expectedId !== null && state.expectedId !== state.idcode) {
+            return ["Step 4 of 5 - FPGA target mismatch", `The board is ${state.idName}, but the image expects ${ECP5_IDCODES.get(state.expectedId)}. Select a matching image; do not program this one.`, els.source];
+        }
+        if (!state.svfText && !tutorialSourceChosen && els.source.value === "local") {
+            return ["Step 3 of 5 - Choose an image source", "Choose Local file, Pre-built image from GitHub, or Custom HTTPS URL. For a local image, you can also click Choose File directly.", els.source];
+        }
+        if (!state.svfText) {
+            if (els.source.value === "local") {
+                return ["Step 4 of 5 - Select an image", "Click Choose File and select a trusted .bit or .svf image for your FPGA.", els.fileInput];
+            }
+            if (els.source.value === "prebuilt" && !inventory.size) {
+                return ["Step 4 of 5 - List GitHub images", "Choose a branch, tag or commit, then click List images.", els.inventoryButton];
+            }
+            if (els.source.value === "url" && !els.url.value.trim()) {
+                return ["Step 4 of 5 - Enter an image URL", "Paste a trusted HTTPS .bit file URL or GitHub file link.", els.url];
+            }
+            return ["Step 4 of 5 - Retrieve an image", "Select the correct FPGA image if using GitHub, then click Retrieve and validate image.", els.retrieveButton];
+        }
+        if (state.programmed) {
+            if (tutorialRestarted) return ["Tutorial review", "All programming steps are complete. To program another image, select it below. To start with another board, disconnect USB first.", null];
+            return ["Tutorial complete", `${state.file.name} programmed successfully in ${programmingElapsed.toFixed(1)} s. The FPGA image is temporary. You may disconnect USB when finished.`, null];
+        }
+        return ["Step 5 of 5 - Program FPGA SRAM", "Click Program FPGA SRAM to start. The flasher checks the target again before programming. Monitor the progress and log.", els.programButton];
+    }
+
+    // Report observed state, not assumed compatibility or a successful Doom boot.
+    function updateChecklist() {
+        const identified = ECP5_IDCODES.has(state.idcode);
+        const loaded = !!state.svfText;
+        const knownTarget = state.expectedId !== null;
+        const mismatch = identified && loaded && knownTarget && state.expectedId !== state.idcode;
+        const rows = [
+            [state.transport ? "done" : "pending", state.transport ? "USB connected" : "USB connection"],
+            [identified ? "done" : "pending", identified ? `FPGA: ${state.idName}` : "FPGA identification"],
+            [loaded ? "done" : "pending", loaded ? `Image: ${state.file.name}` : "Image loaded"],
+            [mismatch ? "error" : identified && loaded && knownTarget ? "done" : "pending", mismatch ? "FPGA target mismatch" : identified && loaded && knownTarget ? "Image target matches FPGA" : loaded && !knownTarget ? "Image target not declared" : "Target compatibility"],
+            [programmingActive ? "pending" : state.programmed ? "done" : "pending", programmingActive ? "Programming in progress" : state.programmed ? `Programming complete (${programmingElapsed.toFixed(1)} s)` : "Programming stream"]
+        ];
+        rows.forEach(([status, label], index) => {
+            const item = els.checklist.children[index];
+            const prefix = status === "done" ? "Complete: " : status === "error" ? "Warning: " : "Pending: ";
+            if (item.textContent !== prefix + label) item.textContent = prefix + label;
+            item.dataset.status = status;
+        });
+    }
+
+    function updateTutorial() {
+        updateChecklist();
+        els.tutorialRestart.disabled = tutorialBusy;
+        if (!els.tutorialEnabled || !els.tutorial) return;
+        if (tutorialTarget) tutorialTarget.classList.remove("fpga-tutorial-target");
+        tutorialTarget = null;
+        els.tutorial.classList.toggle("hidden", !els.tutorialEnabled.checked);
+        if (!els.tutorialEnabled.checked) return;
+        const [title, message, target] = tutorialStep();
+        const text = tutorialError && !tutorialBusy ? `Previous operation reported an error; check the flasher log. ${message}` : message;
+        // Avoid repeating live-region announcements when the next instruction is unchanged.
+        if (els.tutorialTitle.textContent !== title) els.tutorialTitle.textContent = title;
+        if (els.tutorialText.textContent !== text) els.tutorialText.textContent = text;
+        const headerTarget = target && target.closest("summary");
+        const anchor = headerTarget ? els.section.querySelector(".fpga-tutorial-toolbar") : els.section.querySelector(".flasher-grid");
+        if (els.tutorial.nextElementSibling !== anchor) anchor.before(els.tutorial);
+        els.tutorial.classList.toggle("fpga-tutorial-up", !!headerTarget);
+        els.tutorial.classList.toggle("fpga-tutorial-down", !!target && !headerTarget);
+        els.tutorial.classList.toggle("fpga-tutorial-complete", title === "Tutorial complete");
+        els.tutorial.classList.toggle("fpga-tutorial-error", tutorialError && !tutorialBusy || title.includes("mismatch"));
+        if (target) {
+            tutorialTarget = target;
+            target.classList.add("fpga-tutorial-target");
+        }
+        positionTutorialArrow();
+    }
+
+    function positionTutorialArrow() {
+        if (!tutorialTarget || !els.tutorialEnabled.checked) return;
+        const bubble = els.tutorial.getBoundingClientRect();
+        const target = tutorialTarget.getBoundingClientRect();
+        if (!bubble.width || !target.width) return;
+        const offset = Math.max(18, Math.min(bubble.width - 18, target.left + target.width / 2 - bubble.left));
+        els.tutorial.style.setProperty("--tutorial-arrow-x", `${offset}px`);
+    }
+
+    function initializeTutorial() {
+        if (!els.tutorialEnabled) return;
+        try {
+            els.tutorialEnabled.checked = localStorage.getItem(tutorialPreferenceKey) !== "false";
+        } catch {
+            // Restricted storage must not prevent use of the flasher.
+        }
+        els.tutorialEnabled.addEventListener("change", () => {
+            try {
+                localStorage.setItem(tutorialPreferenceKey, String(els.tutorialEnabled.checked));
+            } catch {
+                // The checkbox still works for this page when storage is unavailable.
+            }
+            updateTutorial();
+        });
+        els.tutorialRestart.addEventListener("click", () => {
+            // Restart guidance only; retain the connected device and loaded image.
+            tutorialRestarted = true;
+            tutorialSourceChosen = false;
+            els.tutorialEnabled.checked = true;
+            els.tutorialEnabled.dispatchEvent(new Event("change"));
+        });
+        els.source.addEventListener("change", () => {
+            tutorialSourceChosen = true;
+            updateTutorial();
+        });
+        els.fileInput.addEventListener("click", () => {
+            tutorialSourceChosen = true;
+            updateTutorial();
+        });
+        els.section.addEventListener("toggle", positionTutorialArrow);
+        window.addEventListener("resize", positionTutorialArrow);
+        // Parent details and responsive wrapping can change the target position without a window resize.
+        if (typeof ResizeObserver !== "undefined") {
+            const observer = new ResizeObserver(positionTutorialArrow);
+            observer.observe(els.section);
+        }
+    }
 
     function setDisabledReason(button, reason = "") {
         if (button.disabled && reason) {
@@ -157,7 +324,19 @@
 
     function setBusy(busy) {
         state.busy = busy;
+        busy = busy || imageLoading;
+        if (busy && !tutorialBusy) tutorialError = false;
+        tutorialBusy = busy;
         els.fileInput.disabled = busy;
+        els.source.disabled = busy;
+        els.ref.disabled = busy;
+        els.inventoryButton.disabled = busy;
+        els.image.disabled = busy || !inventory.size;
+        els.url.disabled = busy;
+        const remote = els.source.value !== "local";
+        const ready = els.source.value === "prebuilt" ? inventory.has(els.image.value) : !!els.url.value.trim();
+        els.retrieveButton.disabled = busy || !remote || !ready;
+        els.shareButton.disabled = busy || els.source.value !== "prebuilt" || !ready;
         els.connectButton.disabled = busy || !webUsbSupported || !!state.transport;
         els.disconnectButton.disabled = busy || !state.transport;
         els.probeButton.disabled = busy || !state.transport;
@@ -185,6 +364,7 @@
                 !state.transport ? "Connect ULX3S USB before programming the FPGA." :
                     !state.svfText ? "Select a .bit or .svf FPGA image first." : "",
         );
+        updateTutorial();
     }
 
     function setProgress(percent, label) {
@@ -194,6 +374,7 @@
     }
 
     function appendLog(message, level = "info") {
+        if (level === "error") tutorialError = true;
         const now = new Date();
         const stamp = now.toLocaleTimeString([], {hour12: false});
         const prefix = level === "error" ? "ERROR" : level === "ok" ? "OK" : "INFO";
@@ -355,6 +536,7 @@
     function clearIdcode() {
         state.idcode = null;
         state.idName = "";
+        state.programmed = false;
         els.idcode.textContent = "Not probed";
         els.idcode.classList.remove("ok", "error");
     }
@@ -1073,6 +1255,7 @@
             return;
         }
         setBusy(true);
+        clearIdcode();
         setProgress(5, "Resetting JTAG TAP...");
         try {
             const idcode = await state.tap.readIdcode();
@@ -1095,9 +1278,186 @@
         }
     }
 
+    function clearProgrammingFile() {
+        state.file = null;
+        state.svfText = "";
+        state.expectedId = null;
+        state.programmed = false;
+        els.fileName.textContent = "No FPGA image selected";
+        els.fileDetails.textContent = "";
+    }
+
+    function updateImageSource() {
+        const source = els.source.value;
+        els.fileInput.hidden = source !== "local";
+        els.prebuiltControls.classList.toggle("hidden", source !== "prebuilt");
+        els.urlControls.classList.toggle("hidden", source !== "url");
+        els.retrieveButton.classList.toggle("hidden", source === "local");
+        els.shareButton.classList.toggle("hidden", source !== "prebuilt");
+        els.fileInput.value = "";
+        clearProgrammingFile();
+        setBusy(state.busy);
+    }
+
+    function resetInventory() {
+        inventory = new Map();
+        inventoryCommit = "";
+        els.image.replaceChildren();
+        clearProgrammingFile();
+        setBusy(state.busy);
+    }
+
+    function rawImageUrl(value) {
+        const url = new URL(value.trim());
+        if (url.protocol !== "https:" || url.username || url.password) {
+            throw new Error("Use a public HTTPS URL without embedded credentials.");
+        }
+        if (url.hostname === "github.com") {
+            const parts = url.pathname.split("/");
+            if (parts.length < 6 || parts[3] !== "blob") {
+                throw new Error("Use a GitHub blob file link or a raw binary URL.");
+            }
+            parts.splice(3, 1);
+            return new URL(`https://raw.githubusercontent.com${parts.join("/")}`);
+        }
+        url.hash = "";
+        return url;
+    }
+
+    async function downloadBytes(url, limit) {
+        const response = await fetch(url, {credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(60000)});
+        if (!response.ok) {
+            throw new Error(`Download failed: HTTP ${response.status}`);
+        }
+        if (Number(response.headers.get("Content-Length")) > limit) {
+            throw new Error("Download exceeds the browser safety limit.");
+        }
+        // Enforce the limit even when Content-Length is absent or incorrect.
+        const reader = response.body.getReader();
+        const chunks = [];
+        let size = 0;
+        try {
+            while (true) {
+                const {done, value} = await reader.read();
+                if (done) break;
+                size += value.byteLength;
+                if (size > limit) throw new Error("Download exceeds the browser safety limit.");
+                chunks.push(value);
+            }
+        } finally {
+            await reader.cancel();
+        }
+        return new Blob(chunks);
+    }
+
+    async function listImages(preselected = "") {
+        if (state.busy || imageLoading) return;
+        resetInventory();
+        imageLoading = true;
+        setBusy(false);
+        try {
+            const ref = els.ref.value.trim();
+            if (!ref) throw new Error("Enter a Git branch, tag or commit.");
+            const info = JSON.parse(await (await downloadBytes(`https://api.github.com/repos/${imageRepository}/commits/${encodeURIComponent(ref)}`, 2 * 1024 * 1024)).text());
+            if (!/^[a-f0-9]{40}$/i.test(info.sha)) throw new Error("Invalid Git commit response.");
+            // Pin inventory and image to one commit so a moving branch cannot mix versions.
+            const base = `https://raw.githubusercontent.com/${imageRepository}/${info.sha}/bin/`;
+            const manifest = await (await downloadBytes(`${base}INVENTORY.sha256`, 1024 * 1024)).text();
+            const entries = new Map();
+            for (const line of manifest.split(/\r?\n/)) {
+                const match = /^([a-f0-9]{64})\s+\*?(fpga_ulx3s_[a-z0-9_-]+\.bit)$/i.exec(line);
+                if (match) entries.set(match[2], match[1].toLowerCase());
+            }
+            if (!entries.size) throw new Error("No ULX3S bitstreams found in the inventory.");
+            if (preselected && !entries.has(preselected)) throw new Error("Requested FPGA image is absent from the inventory.");
+            inventory = entries;
+            inventoryCommit = info.sha;
+            for (const name of inventory.keys()) {
+                els.image.add(new Option(name, name));
+            }
+            if (preselected) els.image.value = preselected;
+            appendLog(`Listed ${inventory.size} FPGA images from ${imageRepository} at ${inventoryCommit}.`, "ok");
+        } catch (error) {
+            appendLog(`Could not list FPGA images: ${error.message}`, "error");
+        } finally {
+            imageLoading = false;
+            setBusy(false);
+        }
+    }
+
+    async function retrieveImage() {
+        if (state.busy || imageLoading) return;
+        clearProgrammingFile();
+        imageLoading = true;
+        setBusy(false);
+        setProgress(0, "Retrieving image...");
+        try {
+            const prebuilt = els.source.value === "prebuilt";
+            const url = prebuilt
+                ? new URL(`https://raw.githubusercontent.com/${imageRepository}/${inventoryCommit}/bin/${encodeURIComponent(els.image.value)}`)
+                : rawImageUrl(els.url.value);
+            const name = decodeURIComponent(url.pathname.split("/").pop());
+            // Remote SVF can contain arbitrary JTAG commands, including persistent writes.
+            // Limit remote sources to bitstreams converted by our SRAM-only generator.
+            if (!/^[^/\\]+\.bit$/i.test(name)) throw new Error("Remote images must be .bit files; use local selection for SVF.");
+            appendLog(`Retrieving FPGA image: ${url.origin}${url.pathname}`);
+            const blob = await downloadBytes(url, maxImageBytes);
+            if (prebuilt) {
+                const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+                const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+                if (actual !== inventory.get(name)) throw new Error("FPGA image SHA-256 does not match inventory.");
+                appendLog(`SHA-256 matches inventory: ${actual}`, "ok");
+            } else {
+                appendLog("Custom URL: no trusted inventory checksum available.");
+            }
+            await loadProgrammingFile(new File([blob], name, {type: "application/octet-stream"}));
+            setProgress(0, state.file ? "Image ready - program manually" : "Image validation failed");
+        } catch (error) {
+            appendLog(`Could not retrieve FPGA image: ${error.message}`, "error");
+            setProgress(0, "Image retrieval failed");
+        } finally {
+            imageLoading = false;
+            setBusy(false);
+        }
+    }
+
+    async function copyImageLink() {
+        const url = new URL(window.location.href);
+        url.search = "";
+        url.hash = "";
+        url.searchParams.set("fpga", els.image.value.replace(/^fpga_/, "").replace(/\.bit$/i, ""));
+        url.searchParams.set("ref", inventoryCommit);
+        try {
+            await navigator.clipboard.writeText(url.href);
+            appendLog(`Copied image link: ${url.href}`, "ok");
+        } catch (error) {
+            appendLog(`Could not copy image link: ${error.message}. Link: ${url.href}`, "error");
+        }
+    }
+
+    function initializeImageLink() {
+        const params = new URLSearchParams(window.location.search);
+        if (!params.has("fpga")) return;
+        const image = params.get("fpga");
+        els.source.value = "prebuilt";
+        els.ref.value = params.get("ref") || "main";
+        els.section.open = true;
+        const parent = els.section.parentElement.closest("details");
+        if (parent) parent.open = true;
+        updateImageSource();
+        if (!/^ulx3s_[a-z0-9_-]+$/i.test(image)) {
+            appendLog("Invalid FPGA image link.", "error");
+            return;
+        }
+        // A link selects an inventory entry only; downloading and programming require clicks.
+        void listImages(`fpga_${image}.bit`);
+    }
+
     async function loadProgrammingFile(file) {
         state.file = null;
         state.svfText = "";
+        state.expectedId = null;
+        state.programmed = false;
         els.fileName.textContent = "No FPGA image selected";
         els.fileDetails.textContent = "";
         setBusy(state.busy);
@@ -1139,6 +1499,7 @@
             }
             state.file = file;
             state.svfText = text;
+            state.expectedId = svfExpectedIdcode(text);
             els.fileName.textContent = file.name;
             els.fileDetails.textContent = `${(file.size / 1024).toFixed(1)} KiB${conversionNote}, ${parsed.commands.length.toLocaleString()} SVF commands`;
             appendLog(`Loaded ${file.name}: ${parsed.commands.length.toLocaleString()} programming commands.`);
@@ -1167,6 +1528,9 @@
         if (!state.tap || !state.svfText || state.busy) {
             return;
         }
+        programmingActive = true;
+        state.programmed = false;
+        tutorialRestarted = false;
         setBusy(true);
         setProgress(1, "Checking target...");
         const started = performance.now();
@@ -1190,11 +1554,17 @@
 
             appendLog(`Programming ${state.file.name} into ${actualName} FPGA SRAM...`);
             const executor = new SvfExecutor(state.tap, ({commandIndex, commandCount, percent, keyword}) => {
-                setProgress(percent, `${Math.floor(percent)}% - ${keyword} ${commandIndex.toLocaleString()}/${commandCount.toLocaleString()}`);
+                const elapsed = (performance.now() - started) / 1000;
+                // SVF byte progress is only a proxy for work; suppress early unstable estimates.
+                const remaining = percent >= 5 && percent < 100 && elapsed >= 5
+                    ? ` - approx. ${Math.ceil(elapsed * (100 - percent) / percent)} s left` : "";
+                setProgress(percent, `${Math.floor(percent)}% - ${keyword} ${commandIndex.toLocaleString()}/${commandCount.toLocaleString()} - ${Math.floor(elapsed)} s elapsed${remaining}`);
             });
             const result = await executor.execute(state.svfText);
 
             const elapsed = (performance.now() - started) / 1000;
+            programmingElapsed = elapsed;
+            state.programmed = !!state.transport;
             setProgress(100, `Programming complete in ${elapsed.toFixed(1)} s`);
             appendLog(`Programming stream completed successfully in ${elapsed.toFixed(1)} s (${result.commandCount.toLocaleString()} commands).`, "ok");
         } catch (error) {
@@ -1207,11 +1577,13 @@
                 // The USB/JTAG connection may already be gone; preserve the original error.
             }
         } finally {
+            programmingActive = false;
             setBusy(false);
         }
     }
 
     function initialize() {
+        initializeTutorial();
         updateHostOperatingSystemUi();
         clearIdcode();
         setProgress(0, "Idle");
@@ -1221,8 +1593,30 @@
             appendLog("WebUSB is unavailable. Use current Chrome/Edge over HTTPS or localhost.", "error");
         }
 
-        els.fileInput.addEventListener("change", () => {
-            void loadProgrammingFile(els.fileInput.files?.[0] || null);
+        els.repository.textContent = imageRepository;
+        els.source.addEventListener("change", updateImageSource);
+        els.ref.addEventListener("input", resetInventory);
+        els.image.addEventListener("change", () => {
+            clearProgrammingFile();
+            setBusy(state.busy);
+        });
+        els.url.addEventListener("input", () => {
+            clearProgrammingFile();
+            setBusy(state.busy);
+        });
+        els.inventoryButton.addEventListener("click", () => void listImages());
+        els.retrieveButton.addEventListener("click", () => void retrieveImage());
+        els.shareButton.addEventListener("click", () => void copyImageLink());
+        els.fileInput.addEventListener("change", async () => {
+            if (imageLoading || state.busy) return;
+            imageLoading = true;
+            setBusy(false);
+            try {
+                await loadProgrammingFile(els.fileInput.files?.[0] || null);
+            } finally {
+                imageLoading = false;
+                setBusy(false);
+            }
         });
         els.connectButton.addEventListener("click", () => void connectFlasher());
         els.disconnectButton.addEventListener("click", () => void disconnectFlasher());
@@ -1245,6 +1639,7 @@
             });
         }
         setBusy(false);
+        initializeImageLink();
     }
 
     initialize();

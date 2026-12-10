@@ -88,6 +88,7 @@ you plenty to explore.
 Start here
 ----------
 
+* :doc:`video-demos` - Watch the project video demonstrations.
 * :doc:`about/index` - understand what the project is and what you can learn from it.
 * :doc:`getting-started/no-install` - run a ULX3S from prebuilt images with the browser Device Tool and no FPGA build toolchain.
 * :doc:`getting-started/quick-start` - install the development tools and build the FPGA, resident monitor, and Doom image from source.
@@ -117,6 +118,7 @@ Explore further
 
    whats-new
    about/index
+   video-demos
 
 .. toctree::
    :maxdepth: 2
