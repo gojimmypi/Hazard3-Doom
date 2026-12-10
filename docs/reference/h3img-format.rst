@@ -75,6 +75,11 @@ H3IMG is not an ELF container. The host build prepares the bytes to load and
 packages them with the H3IMG header; ELF program headers, relocations, symbol
 tables, and debugging information are not transmitted as H3IMG metadata.
 
+The separate RX and RW ELF load segments described in
+:doc:`../architecture/memory-map` do not introduce new H3IMG fields or change
+the load address, entry point, or BSS contract. The monitor does not receive
+or enforce the ELF segment permissions.
+
 UART upload (H3L)
 -----------------
 

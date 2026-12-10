@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 122
+Files inventoried: 123
 
-Total bytes: 1101691
+Total bytes: 1107026
 
 ## Verification
 
@@ -49,6 +49,7 @@ should be identified before a public release.
 | `build-ulx5m-gs-sweep_summary.md` | 15073 | `6cc010df2db46fc0e8ccd3a9275f0b600e547bdfef2f1f17c335636b10f734d3` | REVIEW | Markdown documentation |
 | `build-xpack.cmd` | 9704 | `8672fbf2aab466a9478fdc2cc93f01604659d1ad302243d82307204db43a66b3` | REVIEW | File |
 | `build.sh` | 6086 | `571499aede44acc30c59e8403aac1d5975e44c33c68d6ceb23438502433cbb48` | REVIEW | Shell script |
+| `check-elf-segments.py` | 5335 | `850ddd5aa66a33e986fe615a4243e02d19338bc12bfe60888f83fe0ae433fa7d` | REVIEW | File |
 | `check-executable.sh` | 3297 | `1317c862f081f22633d205ba10f3249e15810e3489c6948a8bb8761ca9ffae8b` | REVIEW | Shell script |
 | `check-nettype.sh` | 4540 | `f20f1011753d02d0c618baab5998c4ae6c4403cc7b2df46177ff6c5584468ef2` | REVIEW | Shell script |
 | `check-system-requirements.sh` | 6871 | `02422db7b932b6d2e36646be4d0822df497d0c5ad8b93dbba02a3a56b51cb3fc` | REVIEW | Shell script |

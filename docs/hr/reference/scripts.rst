@@ -396,6 +396,50 @@ CoreMark i analiza ELF-a
    konačne ISA atribute. Bez argumenata pregledava baseline CoreMark build pod
    ``build/coremark/baseline/``.
 
+``scripts/check-elf-segments.py``
+   Provjerava jednu ili više izvršnih RISC-V ELF32 little-endian datoteka
+   pomoću Pythona 3 bez vanjskih paketa. Odbija segmente za učitavanje koji
+   su istodobno zapisivi i izvršni (RWE), provjerava je li ulazna točka u
+   izvršnom segmentu s podacima u datoteci te provjerava pokrivenost i dozvole
+   alociranih sekcija. Neobavezni referentni ELF (``--baseline``) smije
+   sadržavati RWE segmente; usporedba zahtijeva jednake ulazne točke, nazive
+   alociranih sekcija, virtualne i fizičke adrese, veličine, zastavice,
+   poravnanja i bajtove sekcija s podacima u datoteci. Pomaci u datoteci i
+   bajtovi popune između sekcija ne uspoređuju se. Neuspjeh vraća izlazni kod
+   različit od nule. Pogledajte :doc:`../architecture/memory-map` za regije i
+   predviđene dozvole.
+
+Pokrenite iz korijena repozitorija nakon povezivanja firmwarea. Na primjer,
+na Linuxu ili WSL-u:
+
+.. code-block:: bash
+
+   python3 scripts/check-elf-segments.py build/ulx3s-85f/doom-image/hazard3-doom.elf
+
+U Windows PowerShellu s Pythonom 3 u PATH-u:
+
+.. code-block:: powershell
+
+   python scripts/check-elf-segments.py build/ulx3s-85f/doom-image/hazard3-doom.elf
+
+Za usporedbu spremljenih ELF datoteka prije i poslije promjene, izgrađenih
+iz istih izvora firmwarea s istim postavkama, navedite njihove stvarne
+putanje. Na primjer, ako su spremljene u korijenu repozitorija kao
+``before.elf`` i ``after.elf``, na Linuxu ili WSL-u koristite:
+
+.. code-block:: bash
+
+   python3 scripts/check-elf-segments.py --baseline before.elf after.elf
+
+U Windows PowerShellu:
+
+.. code-block:: powershell
+
+   python scripts/check-elf-segments.py --baseline before.elf after.elf
+
+Usporedba je regresijska provjera na razini ELF sekcija, a ne test izvođenja
+na hardveru niti usporedba potpunih pakiranih H3IMG datoteka.
+
 Higijena repozitorija i generirani inventar
 -------------------------------------------
 

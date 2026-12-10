@@ -25,6 +25,12 @@ MEMORY
     DOOM_IMAGE (rwx) : ORIGIN = 0x20100000, LENGTH = 3M
 }
 
+PHDRS
+{
+    text PT_LOAD FLAGS(5); /* R + X */
+    data PT_LOAD FLAGS(6); /* R + W */
+}
+
 SECTIONS
 {
     . = ORIGIN(DOOM_IMAGE);
@@ -39,7 +45,7 @@ SECTIONS
         *(.rodata.*)
         *(.srodata)
         *(.srodata.*)
-    } > DOOM_IMAGE
+    } > DOOM_IMAGE :text
     . = ALIGN(16);
     .data :
     {
@@ -68,7 +74,7 @@ SECTIONS
         KEEP(*(.ctors))
         KEEP(*(.dtors))
         __doom_data_end = .;
-    } > DOOM_IMAGE
+    } > DOOM_IMAGE :data
     .bss ALIGN(16) (NOLOAD) :
     {
         /* The packaged payload is padded through this aligned address. */
@@ -82,7 +88,7 @@ SECTIONS
         *(COMMON)
         . = ALIGN(16);
         __doom_bss_end = .;
-    } > DOOM_IMAGE
+    } > DOOM_IMAGE :data
     __doom_image_end = .;
     /DISCARD/ :
     {

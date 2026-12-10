@@ -436,6 +436,48 @@ CoreMark and ELF analysis
    and final ISA attributes. With no arguments it examines the baseline CoreMark
    build under ``build/coremark/baseline/``.
 
+``scripts/check-elf-segments.py``
+   Validate one or more executable, little-endian RISC-V ELF32 files using
+   Python 3 without third-party packages. The checker rejects writable and
+   executable load segments (RWE), verifies that the entry point is in a
+   file-backed executable segment, and checks allocated section coverage and
+   permissions. An optional ``--baseline`` ELF may contain RWE segments;
+   comparison requires the same entry point, allocated section names, virtual
+   and physical addresses, sizes, flags, alignment, and file-backed section
+   bytes. File offsets and inter-section padding bytes are not compared.
+   Failures return a nonzero exit status. See :doc:`../architecture/memory-map`
+   for the linker regions and expected permissions.
+
+Run from the repository root after linking the firmware. For example, on
+Linux or WSL:
+
+.. code-block:: bash
+
+   python3 scripts/check-elf-segments.py build/ulx3s-85f/doom-image/hazard3-doom.elf
+
+On Windows PowerShell with Python 3 on PATH:
+
+.. code-block:: powershell
+
+   python scripts/check-elf-segments.py build/ulx3s-85f/doom-image/hazard3-doom.elf
+
+To compare saved before/after ELF files built from the same firmware sources
+and settings, supply their actual paths. For example, if saved in the
+repository root as ``before.elf`` and ``after.elf``, use Linux or WSL:
+
+.. code-block:: bash
+
+   python3 scripts/check-elf-segments.py --baseline before.elf after.elf
+
+On Windows PowerShell:
+
+.. code-block:: powershell
+
+   python scripts/check-elf-segments.py --baseline before.elf after.elf
+
+The comparison is an ELF section-level regression check, not a hardware
+runtime test or a comparison of complete packaged H3IMG files.
+
 Repository hygiene and generated inventory
 ------------------------------------------
 
