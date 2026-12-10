@@ -28,6 +28,9 @@ class Page(HTMLParser):
         self.in_head = False
         self.in_footer = False
         self.build_info = []
+        self.test_site_banners = []
+        self.test_site_links = []
+        self.in_test_site = False
         self.build_times = []
         self.build_revisions = []
         self.language = None
@@ -49,6 +52,11 @@ class Page(HTMLParser):
             self.in_language_nav = True
         if self.in_language_nav and tag == "a":
             self.language_links.append(attrs)
+        if "h3-test-site" in attrs.get("class", "").split():
+            self.test_site_banners.append(attrs)
+            self.in_test_site = True
+        if self.in_test_site and tag == "a":
+            self.test_site_links.append(attrs.get("href"))
         if attrs.get("id") == "h3-build-info":
             self.build_info.append((self.in_footer, attrs))
         if self.in_footer and tag == "time" and attrs.get("datetime"):
@@ -64,6 +72,8 @@ class Page(HTMLParser):
                 self.assets[name].append((value, self.in_head, attrs))
 
     def handle_endtag(self, tag):
+        if tag == "div" and self.in_test_site:
+            self.in_test_site = False
         if tag == "nav" and self.in_language_nav:
             self.in_language_nav = False
         if tag == "head":
@@ -84,6 +94,15 @@ def check_page(path, output):
             raise AssertionError(f"{path}: invalid local asset URL {url}")
         if not in_head or (name.endswith(".js") and ("defer" in attrs or "async" in attrs)):
             raise AssertionError(f"{path}: {name} must load in the head before rendering")
+
+
+def check_test_site_banner(path, output):
+    page = Page(path.read_text(encoding="utf-8"))
+    assert len(page.test_site_banners) == 1, f"{path}: expected one test-site banner"
+    lang = (page.language or "").lower().replace("_", "-").split("-")[0]
+    suffix = quote(path.relative_to(output).as_posix())
+    expected = f"https://hazard3-doom.readthedocs.io/{lang}/latest/{suffix}"
+    assert page.test_site_links == [expected], f"{path}: incorrect production link"
 
 
 def check_language_links(path, output, version=""):
@@ -165,6 +184,7 @@ def check_output(output):
     for path in pages:
         check_page(path, output)
         check_language_links(path, output)
+        check_test_site_banner(path, output)
         identities.add(check_build_info(path))
     assert len(identities) == 1, f"{output}: inconsistent build metadata across pages"
     print(f"[PASS] Shared language links in {len(pages)} generated pages: {output}")
@@ -326,6 +346,31 @@ class PresentationTests(unittest.TestCase):
                 page.write_text(bad, encoding="utf-8")
                 with self.assertRaises(AssertionError):
                     check_language_links(page, output, version)
+
+    def test_test_site_template(self):
+        from jinja2 import DictLoader, Environment, StrictUndefined
+
+        source = (DOCS / "_templates/layout.html").read_text(encoding="utf-8")
+        parent = ('<head>{% block extrahead %}{% endblock %}</head>'
+                  '<body>{% block content %}Stock content{% endblock %}</body>')
+        env = Environment(loader=DictLoader({"layout.html": source, "!layout.html": parent}),
+                          autoescape=True, undefined=StrictUndefined)
+        origin = "https://hazard3-doom.readthedocs.io"
+        for lang, label in (("en", "TEST SITE"), ("fr", "SITE DE TEST"), ("hr", "TESTNA STRANICA")):
+            for name in ("index", "walkthroughs/renode", "search", "genindex"):
+                for canonical in (None, origin + "/en/latest/index.html",
+                                  origin + ".example/en/latest/index.html"):
+                    with self.subTest(lang=lang, page=name, canonical=canonical):
+                        rendered = env.get_template("layout.html").render(
+                            language=lang, pagename=name, pageurl=canonical,
+                            pathto=lambda *args: args[0],
+                        )
+                        self.assertEqual(rendered.count('class="h3-test-site"'), 1)
+                        self.assertIn(f"<strong>{label}</strong>", rendered)
+                        self.assertIn(f'href="{origin}/{lang}/latest/{name}.html"', rendered)
+                        fallback = "true" if canonical and canonical.startswith(origin + "/") else "false"
+                        self.assertIn(f'data-h3-canonical-production="{fallback}"', rendered)
+                        self.assertIn("Stock content", rendered)
 
     def test_language_url_configuration(self):
         old_path = sys.path[:]

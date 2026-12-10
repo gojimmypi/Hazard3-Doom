@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 7
 
-Total bytes: 85321
+Total bytes: 117393
 
 ## Verification
 
@@ -27,10 +27,10 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `browser_presentation.py` | 35389 | `8f1567f0a456e7c03d3c655efa7af607f210ccebecc737a1f847af106bb6e67d` | REVIEW | File |
+| `browser_presentation.py` | 47258 | `8b4bfdfc2be59c85b77d2c1e121e73e7d7ed83f87b0d0950de2c68a4679c538a` | REVIEW | File |
 | `test_glossary.py` | 8223 | `814d8e92c86f82e3a265a56669c0602d6748b8295036ef843864694f570eef95` | REVIEW | File |
 | `test_language_imports.py` | 2183 | `c01c68111bdcdbea99fced220ab97a12965a4290a7ce77a3f63889ae3fb92565` | REVIEW | File |
-| `test_presentation.py` | 5024 | `cdbf2a31a3ac915e327c8c985cddeb83771c2d759b9d4195ea065b9904ae41b3` | REVIEW | File |
-| `test_preview_docs.py` | 2520 | `8ba64f3e5dd07cb929aeed4f78fb21b8c93a0a7ab5880032d680d001ee4b57c4` | REVIEW | File |
+| `test_presentation.py` | 23631 | `c811b4967fb22c461fa63cfe954445a76b3c5632fee2846b99792252dd2e8b9f` | REVIEW | File |
+| `test_preview_docs.py` | 4116 | `2a538b6d64d758d21a04c7b6a2f0b1e7e6dcf5e821f44ff03d3c285408d23dbd` | REVIEW | File |
 | `test_whats_new.py` | 11812 | `e2787bc5d081b6c2e360991d2a3bdea040417c113184e72b9b3abd3304182081` | REVIEW | File |
 | `whats_new_baseline.json` | 20170 | `818eeb67183be754e78a9c32423e10fdba232dafd4c48afc99126a8e90c3e576` | REVIEW | File |

@@ -22,3 +22,22 @@
   {% endfor %}
 </nav>
 {% endblock %}
+
+{% block content %}
+{# Link to the published latest version even when the current build is a
+   local preview or a test-only branch/version. Keep the document language. #}
+{% set language_code = (language or 'en')|lower|replace('_', '-') %}
+{% set language_code = language_code.split('-')[0] %}
+{% set production = 'https://hazard3-doom.readthedocs.io' %}
+{% set words = {
+    'en': ['TEST SITE', 'View this page on the production site'],
+    'fr': ['SITE DE TEST', 'Voir cette page sur le site de production'],
+    'hr': ['TESTNA STRANICA', 'Pogledajte ovu stranicu na produkcijskoj web-stranici']
+}.get(language_code, ['TEST SITE', 'View this page on the production site']) %}
+{# The canonical URL is only a fallback when the early hostname script
+   cannot run. The browser hostname takes precedence when it can. #}
+<div class="h3-test-site" data-h3-canonical-production="{{ 'true' if (pageurl|default('', true)).startswith(production + '/') else 'false' }}">
+  <strong>{{ words[0] }}</strong> - <a href="{{ production }}/{{ language_code }}/latest/{{ pagename|urlencode }}.html">{{ words[1] }}</a>
+</div>
+{{ super() }}
+{% endblock %}

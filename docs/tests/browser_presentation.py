@@ -472,6 +472,7 @@ def fixture_tests(browser, base, release_image):
     history_expansion_tests(browser)
     hosted_selector_tests(browser)
     shared_language_button_tests(browser)
+    test_site_banner_tests(browser)
 
 
 def generated_history_navigation(page):
@@ -496,6 +497,11 @@ def site_tests(browser, base):
     errors = []
     page = open_document(context, base, "/index.html", errors)
     theme(page, "light", "system")
+    # The generated local build must show the banner without server injection.
+    expect(page.locator(".h3-test-site")).to_be_visible()
+    lang = page.locator("html").get_attribute("lang")
+    expect(page.locator(".h3-test-site a")).to_have_attribute(
+        "href", f"https://hazard3-doom.readthedocs.io/{lang}/latest/index.html")
     generated_history_navigation(page)
     # Exercise the real Sphinx search index, not a preview-only search override.
     if page.locator("html").get_attribute("lang") == "en":
@@ -627,6 +633,67 @@ def history_expansion_tests(browser):
         context.close()
 
 
+def test_site_banner_tests(browser):
+    """Exercise the shared banner with simulated hostnames, without navigation."""
+    from jinja2 import DictLoader, Environment
+
+    source = (DOCS / "_templates/layout.html").read_text(encoding="utf-8")
+    css = (DOCS / "_static/presentation.css").read_text(encoding="utf-8")
+    js = (DOCS / "_static/presentation.js").read_text(encoding="utf-8")
+    parent = ('<!doctype html><html lang="{{ language }}"><head>'
+              '{% block extrahead %}{% endblock %}</head><body>'
+              '<main class="wy-nav-content">{% block content %}Stock content{% endblock %}'
+              '</main></body></html>')
+    env = Environment(loader=DictLoader({"layout.html": source, "!layout.html": parent}), autoescape=True)
+    origin = "https://hazard3-doom.readthedocs.io"
+    for enabled in (True, False):
+        context = browser.new_context(java_script_enabled=enabled)
+        try:
+            # Simulate production, a lookalike host, the RTD test project and
+            # the versionless local layout without contacting any real server.
+            for hostname, production in (
+                ("hazard3-doom.readthedocs.io", True),
+                ("hazard3-doom.readthedocs.io.example", False),
+                ("hazard3-doom-gojimmypi-test.readthedocs.io", False),
+                ("localhost", False),
+                ("", False),
+            ):
+                for lang in ("en", "fr", "hr"):
+                    # With scripts, deliberately provide opposite canonical metadata
+                    # to prove that the actual hostname wins over build metadata.
+                    canonical = origin + "/en/latest/index.html" if production != enabled else None
+                    # Shadow only the window interface used by this fixture;
+                    # execute the unchanged presentation script in the browser.
+                    simulated = (f"(function(window){{{js}\n}})({{location:{{hostname:'{hostname}'}},"
+                                 "matchMedia:window.matchMedia.bind(window),"
+                                 "addEventListener:window.addEventListener.bind(window)});")
+                    html = env.get_template("layout.html").render(
+                        language=lang, pageurl=canonical, pagename="walkthroughs/renode",
+                        pathto=lambda *args: args[0],
+                    ).replace('<script src="_static/presentation.js"></script>',
+                              f"<style>{css}</style><script>{simulated}</script>")
+                    page = context.new_page()
+                    page.set_content(html, wait_until="domcontentloaded")
+                    banner = page.locator(".h3-test-site")
+                    expect(banner).to_have_count(1)
+                    expect(banner.locator("a")).to_have_attribute(
+                        "href", f"{origin}/{lang}/latest/walkthroughs/renode.html")
+                    for scheme in ("light", "dark"):
+                        page.emulate_media(color_scheme=scheme)
+                        if production:
+                            expect(banner).to_be_hidden()
+                        else:
+                            expect(banner).to_be_visible()
+                            expect(banner).to_have_css("background-color", "rgb(255, 223, 134)")
+                            expect(banner.locator("a")).to_have_css("color", "rgb(48, 32, 0)")
+                    page.emulate_media(media="print")
+                    expect(banner).to_be_hidden()
+                    page.close()
+        finally:
+            context.close()
+    print("[PASS] Test-site banner: exact hostname, all languages, local/hosted links, light/dark, print and no-script fallback")
+
+
 def memory_tests(browser):
     """Exercise DOM and CSS without an HTTP server or OS clipboard access."""
     css = (DOCS / "_static/presentation.css").read_text(encoding="utf-8")
@@ -721,6 +788,7 @@ def memory_tests(browser):
     history_expansion_tests(browser)
     hosted_selector_tests(browser)
     shared_language_button_tests(browser)
+    test_site_banner_tests(browser)
 
 
 def main():
