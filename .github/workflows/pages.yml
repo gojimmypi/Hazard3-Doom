@@ -61,6 +61,11 @@ jobs:
               with:
                   path: web
 
+            # Work around GitHub artifact listing propagation delays.
+            # See https://github.com/actions/deploy-pages/issues/451
+            - name: Wait for artifact availability
+              run: sleep 60
+
             - name: Deploy
               id: deployment
               uses: actions/deploy-pages@v5
