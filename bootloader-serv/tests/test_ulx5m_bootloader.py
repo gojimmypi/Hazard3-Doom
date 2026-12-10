@@ -10,11 +10,19 @@ import ulx5m_flash_install as installer
 from ulx5m_bootloader import (
     BOOTSTRAP, BOOTSTRAP_SHA, BOOTADDR, PINMAP,
     check_clock_topology, check_timing, derive_image, fingerprint,
-    rom_text, sha, validate_manifest,
+    rom_text, routed_clocks, sha, validate_manifest,
 )
 from cfgcmd_codec import packet, CMD_CHG_STATUS, CMD_CFGRST, CMD_JUMP
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Independent fixture requirements: changing the qualifier must not change its tests.
+CFG_MHZ = 25.0
+USB_MHZ = 48.0
+CFG_CLOCK = 'cfg25_i.clk25'
+USB_CLOCK = 'bram_i.clk'
+NATIVE_CLOCK = 'clk25'
+PRIMARY_ROUTED = ((CFG_CLOCK, 36.4, CFG_MHZ), (USB_CLOCK, 50.5, USB_MHZ))
 
 
 def sample_netlist():
@@ -32,14 +40,33 @@ def sample_netlist():
     }}}}
 
 
-def sample_log(fail=False):
-    text = "Info: constraining clock net 'clk25' to 25.00 MHz\n"
-    for name, actual, requested in [('clk_cfg25', 36.4, 25), ('clk48', 50.5, 48)]:
-        text += ("Max frequency for clock '%s': %.2f MHz (%s at %.2f MHz)\n" %
-                 (name, actual, 'FAIL' if fail and requested == 48 else 'PASS', requested))
-    for signal, pad in PINMAP.items():
+def timing_report(clock, actual_mhz, required_mhz, status=None):
+    # An explicit status allows negative tests with inconsistent tool output.
+    if status is None:
+        status = 'PASS' if actual_mhz >= required_mhz else 'FAIL'
+    return ("Info: Max frequency for clock '%s': %.2f MHz (%s at %.2f MHz)\n" %
+            (clock, actual_mhz, status, required_mhz))
+
+
+def timing_log(routed, pins, *, placement=(), routing_completed=True,
+               normally_finished=True):
+    # Match nextpnr's report order: pin constraints, placement, then final routing.
+    text = "Info: constraining clock net '%s' to %.2f MHz\n" % (NATIVE_CLOCK, CFG_MHZ)
+    for signal, pad in pins.items():
         text += "Constraining '%s' to pad '%s'\n" % (signal, pad)
+    text += ''.join(timing_report(*clock) for clock in placement)
+    if routing_completed:
+        text += "Info: Router2 time 1.00s\n"
+    text += ''.join(timing_report(*clock) for clock in routed)
+    if normally_finished:
+        text += "Info: Program finished normally.\n"
     return text
+
+
+def sample_log(fail=False, *, routed=None, pins=PINMAP, **kwargs):
+    if routed is None:
+        routed = PRIMARY_ROUTED if not fail else (PRIMARY_ROUTED[0], (USB_CLOCK, 40.0, USB_MHZ))
+    return timing_log(routed, pins, **kwargs)
 
 
 class BootloaderOffline(unittest.TestCase):
@@ -113,9 +140,41 @@ class BootloaderOffline(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'timing failed'):
             check_timing(sample_log(fail=True))
         with self.assertRaisesRegex(ValueError, 'flash pad'):
-            check_timing(sample_log().replace('IO_WA_B7', 'IO_WA_B9'))
+            check_timing(sample_log(pins={signal: ('IO_WA_B9' if pad == 'IO_WA_B7' else pad)
+                                          for signal, pad in PINMAP.items()}))
         with self.assertRaisesRegex(ValueError, '25 MHz'):
-            check_timing(sample_log().replace('at 25.00 MHz)', 'at 24.00 MHz)'))
+            check_timing(sample_log(routed=((CFG_CLOCK, 36.4, CFG_MHZ - 1), PRIMARY_ROUTED[1])))
+
+    def test_timing_uses_only_completed_router2_report(self):
+        # Reproduce the December toolchain's placement FAIL and routed PASS.
+        placement = ((CFG_CLOCK, 58.36, CFG_MHZ), (USB_CLOCK, 25.90, USB_MHZ))
+        self.assertEqual(check_timing(sample_log(placement=placement)),
+                         [(36.4, 'PASS', CFG_MHZ), (50.5, 'PASS', USB_MHZ)])
+        # A passing placement estimate must not hide a later routed failure.
+        with self.assertRaisesRegex(ValueError, 'timing failed'):
+            check_timing(sample_log(fail=True, placement=PRIMARY_ROUTED))
+        with self.assertRaisesRegex(ValueError, 'routing completion marker'):
+            check_timing(sample_log(placement=placement, routing_completed=False))
+        with self.assertRaisesRegex(ValueError, 'normal routing completion'):
+            check_timing(sample_log(placement=placement, normally_finished=False))
+        with self.assertRaisesRegex(ValueError, 'missing two'):
+            check_timing(sample_log(routed=PRIMARY_ROUTED[:1], placement=placement))
+        with self.assertRaisesRegex(ValueError, 'duplicate routed clock'):
+            check_timing(sample_log(routed=PRIMARY_ROUTED + PRIMARY_ROUTED[1:], placement=placement))
+
+    def test_literal_nextpnr_timing_format(self):
+        # Keep an independent excerpt from the December log, including its aligned clock names.
+        report = ("Info: Router2 time 34.37s\n"
+                  "Info: Max frequency for clock 'cfg25_i.clk25': 79.16 MHz (PASS at 25.00 MHz)\n"
+                  "Info: Max frequency for clock    'bram_i.clk': 58.46 MHz (PASS at 48.00 MHz)\n"
+                  "Info: Program finished normally.\n")
+        self.assertEqual(routed_clocks(report), [(79.16, 'PASS', CFG_MHZ), (58.46, 'PASS', USB_MHZ)])
+        # Reject either an explicit FAIL or a reported PASS below the required frequency.
+        for actual, status in ((58.46, 'FAIL'), (40.0, 'PASS')):
+            with self.subTest(actual=actual, status=status):
+                inconsistent = sample_log(routed=(PRIMARY_ROUTED[0], (USB_CLOCK, actual, USB_MHZ, status)))
+                with self.assertRaisesRegex(ValueError, 'timing failed'):
+                    check_timing(inconsistent)
 
     def test_manifest_rejects_modified_source(self):
         names = ['Makefile.ulx5m-gs', 'rtl/sysmgr_gatemate.v']
@@ -525,22 +584,30 @@ class NativeSecondaryOffline(unittest.TestCase):
                 'ports': {'clk25': {'direction': 'input', 'bits': [1]},
                           'led_n': {'direction': 'output', 'bits': list(range(2, 10))}},
                 'cells': {}}}}), encoding='ascii')
-            valid_log = "Info: constraining clock net 'clk25' to 25.00 MHz\n"
-            valid_log += "Max frequency for clock 'clk25': 40.00 MHz (PASS at 25.00 MHz)\n"
+            native_pins = {}
             for i, pad in enumerate(pins):
                 # Real nextpnr GateMate logs use led_n_7..led_n, not [7]..[0].
                 signal = 'led_n' if i == 0 else 'led_n_%d' % i
-                valid_log += "Constraining '$iopadmap$top_ulx5m_gs_secondary.%s' to pad '%s'\n" % (signal, pad)
+                native_pins['$iopadmap$top_ulx5m_gs_secondary.%s' % signal] = pad
+            placement = ((NATIVE_CLOCK, 20.0, CFG_MHZ),)
+            routed = ((NATIVE_CLOCK, 40.0, CFG_MHZ),)
+            valid_log = timing_log(routed, native_pins, placement=placement)
             log.write_text(valid_log, encoding='ascii')
             args = SimpleNamespace(bit=bit, source_sha=manifest, stamp=stamp,
                                    json=netlist, pnr_log=log, seed=160,
                                    inputs=['rtl/top_ulx5m_gs_secondary.v'])
             qualify_native(args)
+            log.write_text(timing_log(placement, native_pins, placement=routed), encoding='ascii')
+            with self.assertRaisesRegex(ValueError, 'native routed timing failed'):
+                qualify_native(args)
+            log.write_text(valid_log, encoding='ascii')
             args.seed = 161
             with self.assertRaisesRegex(ValueError, 'stamp'):
                 qualify_native(args)
             args.seed = 160
-            log.write_text(valid_log.replace('IO_SB_A0', 'IO_SB_B0'), encoding='ascii')
+            wrong_pins = dict(native_pins)
+            wrong_pins['$iopadmap$top_ulx5m_gs_secondary.led_n'] = pins[1]
+            log.write_text(timing_log(routed, wrong_pins, placement=placement), encoding='ascii')
             with self.assertRaisesRegex(ValueError, 'pin changed'):
                 qualify_native(args)
             log.write_text(valid_log, encoding='ascii')

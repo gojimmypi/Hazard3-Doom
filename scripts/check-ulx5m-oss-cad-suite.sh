@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Verify the known OSS CAD Suite 2026-07-20 tool builds for ULX5M-GS sweeps.
+# Verify the known OSS CAD Suite 2026-12-05 tool builds for ULX5M-GS sweeps.
 set -euo pipefail
 
-expected_suite=2026-07-20
-expected_yosys='Yosys 0.67+47 (git sha1 5f29546d8'
-expected_nextpnr='nextpnr-0.10-95-gddc6c8c8'
+# DO NOT EDITT ONLY VERSION! also update following two lines.
+expected_suite=2026-12-05
+expected_yosys='Yosys 0.71+207 (git sha1 1813f7b2b'
+expected_nextpnr='nextpnr-0.11.1-146-gff473630'
+
 nextpnr=${NEXTPNR:-nextpnr-himbaechel}
 
 if [[ ${OSS_CAD_SUITE_VERSION:-$expected_suite} != "$expected_suite" ]]; then

@@ -110,14 +110,38 @@ def check_clock_topology(data):
     return True
 
 
+def routed_clocks(pnrtxt):
+    # GateMate router2 reports placement estimates before routing completes.
+    # Require the actual final report, not stale estimates from a partial log.
+    marker = 'Info: Router2 time '
+    if marker not in pnrtxt:
+        raise ValueError('routing completion marker missing')
+    final = pnrtxt.rsplit(marker, 1)[1]
+    finished = 'Info: Program finished normally.'
+    if finished not in final:
+        raise ValueError('normal routing completion missing')
+    final = final.split(finished, 1)[0]
+    clocks = {}
+    for line in final.splitlines():
+        if 'Max frequency for clock' not in line:
+            continue
+        match = re.fullmatch(
+            r"(?:Info|Warning):\s+Max frequency for clock\s+'([^']+)':\s*"
+            r'([0-9.]+) MHz\s*\((PASS|FAIL) at ([0-9.]+) MHz\)',
+            line, re.I)
+        if not match:
+            raise ValueError('unrecognized routed clock timing: ' + line)
+        name, actual, result, required = match.groups()
+        if name in clocks:
+            raise ValueError('duplicate routed clock timing: ' + name)
+        clocks[name] = (float(actual), result.upper(), float(required))
+    return list(clocks.values())
+
+
 def check_timing(pnrtxt):
     if not re.search(r"constraining clock net 'clk25' to 25\.00 MHz", pnrtxt, re.I):
         raise ValueError('25 MHz external oscillator constraint missing')
-    rows = re.findall(
-        r'Max frequency for clock\s+[^:\n]+:\s*([0-9.]+) MHz\s*\((PASS|FAIL) at ([0-9.]+) MHz\)',
-        pnrtxt, re.I)
-    clocks = [(float(actual), result.upper(), float(required))
-              for actual, result, required in rows]
+    clocks = routed_clocks(pnrtxt)
     if len(clocks) < 2:
         raise ValueError('missing two independently constrained clock domains')
     if any(result != 'PASS' or actual + 1e-6 < required
@@ -180,13 +204,11 @@ def qualify_native(args):
     pnrtxt = args.pnr_log.read_text(encoding='utf-8')
     if not re.search(r"constraining clock net 'clk25' to 25\.00 MHz", pnrtxt, re.I):
         raise ValueError('native 25 MHz oscillator constraint missing')
-    clocks = re.findall(
-        r'Max frequency for clock\s+[^:\n]+:\s*([0-9.]+) MHz\s*\((PASS|FAIL) at ([0-9.]+) MHz\)',
-        pnrtxt, re.I)
-    if not clocks or any(result.upper() != 'PASS' or float(actual) < float(required)
+    clocks = routed_clocks(pnrtxt)
+    if not clocks or any(result != 'PASS' or actual < required
                          for actual, result, required in clocks):
         raise ValueError('native routed timing failed')
-    if not any(abs(float(required) - 25.0) < 0.01 for _, _, required in clocks):
+    if not any(abs(required - 25.0) < 0.01 for _, _, required in clocks):
         raise ValueError('native 25 MHz routed clock timing missing')
     pads = ('IO_SB_A0', 'IO_SB_B0', 'IO_SB_A1', 'IO_SB_B1',
             'IO_SB_B2', 'IO_SB_A2', 'IO_SB_B3', 'IO_SB_A3')

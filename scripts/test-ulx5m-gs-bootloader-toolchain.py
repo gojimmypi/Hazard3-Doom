@@ -38,14 +38,14 @@ class ToolchainGateTests(unittest.TestCase):
         self.fakebin = fakebin
         write_exe(fakebin / "yosys", '''#!/bin/sh
 if [ "$1" = '-V' ]; then
-    printf '%s\\n' "${FAKE_YOSYS_VERSION:-Yosys 0.67+47 (git sha1 5f29546d8-dirty, Release, Clang /usr/bin/clang++ 18.1.8)}"
+    printf '%s\\n' "${FAKE_YOSYS_VERSION:-Yosys 0.71+207 (git sha1 1813f7b2b, Release, Clang /usr/bin/clang++ 21.1.8)}"
 else
     exit 40
 fi
 ''')
         write_exe(fakebin / "nextpnr-himbaechel", '''#!/bin/sh
 if [ "$1" = '--version' ]; then
-    printf '%s\\n' "${FAKE_NEXTPNR_VERSION:-\"nextpnr-himbaechel\" -- Next Generation Place and Route (Version nextpnr-0.10-95-gddc6c8c8)}" >&2
+    printf '%s\\n' "${FAKE_NEXTPNR_VERSION:-\"nextpnr-himbaechel\" -- Next Generation Place and Route (Version nextpnr-0.11.1-146-gff473630)}" >&2
 else
     exit 41
 fi
@@ -100,6 +100,20 @@ printf "Info: Max frequency for clock 'bram_i.clk': 50.06 MHz (PASS at 48.00 MHz
         result = self.run_wrapper(OSS_CAD_SUITE_VERSION="2026-01-01")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("requires OSS CAD Suite", result.stderr)
+        self.assertFalse(self.calls.exists())
+
+    def test_previous_july_release_is_rejected(self):
+        result = self.run_wrapper(OSS_CAD_SUITE_VERSION="2026-07-20")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires OSS CAD Suite 2026-12-05", result.stderr)
+        self.assertFalse(self.calls.exists())
+        result = self.run_wrapper(FAKE_YOSYS_VERSION="Yosys 0.67+47 (git sha1 5f29546d8")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpected Yosys build", result.stderr)
+        self.assertFalse(self.calls.exists())
+        result = self.run_wrapper(FAKE_NEXTPNR_VERSION="nextpnr-0.10-95-gddc6c8c8")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpected nextpnr build", result.stderr)
         self.assertFalse(self.calls.exists())
 
     def test_help_has_no_toolchain_or_make_side_effect(self):
