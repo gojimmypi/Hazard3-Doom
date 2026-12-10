@@ -89,6 +89,7 @@ inspecter et modifier de bout en bout, Hazard3-Doom est conçu pour être explor
 Commencer ici
 -------------
 
+* :doc:`video-demos` - Regarder les démonstrations vidéo du projet.
 * :doc:`about/index` - comprendre le projet et ce que vous pouvez y apprendre.
 * :doc:`getting-started/no-install` - exécuter une ULX3S avec des images précompilées et le Device Tool, sans chaîne de build FPGA.
 * :doc:`getting-started/quick-start` - installer les outils de développement et construire le FPGA, le moniteur résident et l'image Doom depuis les sources.
@@ -117,6 +118,7 @@ Pour aller plus loin
 
    Nouveautés <whats-new>
    about/index
+   video-demos
 
 .. toctree::
    :maxdepth: 2

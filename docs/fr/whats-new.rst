@@ -14,6 +14,18 @@ résument les changements importants ; les retouches et traductions seules sont
 généralement omises. Les liens mènent aux pages actuelles de la version choisie,
 non à des instantanés historiques.
 
+.. _whats-new-2026-12-10:
+
+2026-12-10
+----------
+
+.. _whats-new-2026-12-10-01:
+
+Démonstrations vidéo
+~~~~~~~~~~~~~~~~~~~~
+
+* **Ajout :** :doc:`video-demos` - Liens vers les deux démonstrations vidéo de Hazard3-Doom.
+
 .. _whats-new-2026-12-04:
 
 2026-12-04

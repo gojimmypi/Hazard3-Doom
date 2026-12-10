@@ -14,6 +14,18 @@ summarize significant changes rather than every commit; routine maintenance
 and translation-only edits are generally omitted. Links lead to current pages
 in the selected documentation version, not historical snapshots.
 
+.. _whats-new-2026-12-10:
+
+2026-12-10
+----------
+
+.. _whats-new-2026-12-10-01:
+
+Video demonstrations
+~~~~~~~~~~~~~~~~~~~~
+
+* **Added:** :doc:`video-demos` - Links to the two Hazard3-Doom video demonstrations.
+
 .. _whats-new-2026-12-04:
 
 2026-12-04

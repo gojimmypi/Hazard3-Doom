@@ -25,12 +25,14 @@ from test_whats_new import Navigation, check_navigation, navigation_title
 
 DOCS = Path(__file__).resolve().parents[1]
 ASSETS = {"presentation.css": "link", "presentation.js": "script"}
+VIDEO_HOSTS = {"youtu.be", "youtube.com", "www.youtube.com", "m.youtube.com"}
 
 
 class Page(HTMLParser):
     def __init__(self, text):
         super().__init__()
         self.assets = {name: [] for name in ASSETS}
+        self.links = []
         self.in_head = False
         self.in_footer = False
         self.build_info = []
@@ -51,6 +53,8 @@ class Page(HTMLParser):
         if tag == "footer":
             self.in_footer = True
         attrs = dict(attrs)
+        if tag == "a" and "href" in attrs:
+            self.links.append(attrs["href"])
         if tag == "html":
             self.language = attrs.get("lang")
         if tag == "nav" and "h3-language-buttons" in attrs.get("class", "").split():
@@ -178,6 +182,37 @@ def check_hardware_navigation(output):
     print(f"[PASS] Direct hardware board navigation and legacy anchor: {path}")
 
 
+def video_demo_urls(directory):
+    """Read the demo list from the documentation, not a second hard-coded list."""
+    path = directory / "video-demos.rst"
+    urls = re.findall(r"<([^>]+)>`_", path.read_text(encoding="utf-8"))
+    assert urls, f"{path}: no demo links"
+    assert len(urls) == len(set(urls)), f"{path}: duplicate demo links"
+    for url in urls:
+        parts = urlsplit(url)
+        assert parts.scheme == "https" and parts.netloc in VIDEO_HOSTS and parts.path.strip("/"), (
+            f"{path}: invalid YouTube URL {url}"
+        )
+    return urls
+
+
+def check_video_demos(output):
+    """Check the rendered links and direct project navigation in each language."""
+    path = output / "video-demos.html"
+    page = Page(path.read_text(encoding="utf-8"))
+    # Check all YouTube links, including unexpected ones, against the English source.
+    expected = video_demo_urls(DOCS)
+    assert [link for link in page.links if urlsplit(link).hostname in VIDEO_HOSTS] == expected, (
+        f"{path}: missing, duplicate, unexpected or reordered demo links"
+    )
+    home = output / "index.html"
+    nav = Navigation(home.read_text(encoding="utf-8"))
+    assert any(level == 1 and href == "video-demos.html" for level, _, href, _ in nav.items), (
+        f"{home}: missing direct video demos navigation"
+    )
+    print(f"[PASS] Video demos and navigation: {path}")
+
+
 def check_output(output):
     output = output.resolve()
     for required in ("index.html", "walkthroughs/renode.html", "glossary.html", "search.html"):
@@ -198,9 +233,63 @@ def check_output(output):
     print(f"[PASS] Presentation assets in {len(pages)} generated pages: {output}")
     check_navigation(output)
     check_hardware_navigation(output)
+    check_video_demos(output)
 
 
 class PresentationTests(unittest.TestCase):
+    def test_video_demos_sources(self):
+        expected = video_demo_urls(DOCS)
+        for lang in ("en", "fr", "hr"):
+            with self.subTest(language=lang):
+                directory = DOCS if lang == "en" else DOCS / lang
+                self.assertEqual(video_demo_urls(directory), expected)
+                home = (directory / "index.rst").read_text(encoding="utf-8")
+                self.assertIn("* :doc:`video-demos`", home)
+                self.assertIn("   about/index\n   video-demos\n", home)
+
+    def test_video_demo_url_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            path = directory / "video-demos.rst"
+            good = "* `Demo <https://youtu.be/abcdefghijk?t=71>`_\n"
+            path.write_text(good, encoding="utf-8")
+            self.assertEqual(video_demo_urls(directory), ["https://youtu.be/abcdefghijk?t=71"])
+            for bad in ("", good + good, good.replace("https:", "http:"),
+                        good.replace("youtu.be", "example.com")):
+                with self.subTest(source=bad):
+                    path.write_text(bad, encoding="utf-8")
+                    with self.assertRaises(AssertionError):
+                        video_demo_urls(directory)
+
+    def test_video_demos_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            home = output / "index.html"
+            home.write_text('<ul><li class="toctree-l1"><a href="video-demos.html">Video Demos</a></li></ul>',
+                            encoding="utf-8")
+            page = output / "video-demos.html"
+            # Use an independent temporary source to prove that the HTML checker
+            # follows additions and reordering without changing the test code.
+            source = output / "video-demos.rst"
+            urls = ["https://youtu.be/abcdefghijk?t=71", "https://youtu.be/lmnopqrstuv"]
+            with patch(__name__ + ".DOCS", output):
+                for expected in (urls, list(reversed(urls)) + ["https://youtu.be/12345678901"]):
+                    source.write_text("".join(f"* `Demo <{url}>`_\n" for url in expected), encoding="utf-8")
+                    links = [f'<a href="{url}">Demo</a>' for url in expected]
+                    good = "".join(links)
+                    page.write_text(good, encoding="utf-8")
+                    check_video_demos(output)
+                    for bad in (links[1:], links + links[:1], list(reversed(links)),
+                                links + ['<a href="https://youtu.be/ABCDEFGHIJK">Unexpected</a>']):
+                        with self.subTest(expected=expected, links=bad):
+                            page.write_text("".join(bad), encoding="utf-8")
+                            with self.assertRaises(AssertionError):
+                                check_video_demos(output)
+            page.write_text(good, encoding="utf-8")
+            home.write_text("", encoding="utf-8")
+            with patch(__name__ + ".DOCS", output), self.assertRaises(AssertionError):
+                check_video_demos(output)
+
     def test_hardware_navigation(self):
         # Exercise the generated-HTML checker with the same RTD toctree levels
         # used by the site. The old extra heading must cause a failure.
