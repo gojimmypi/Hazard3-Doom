@@ -397,6 +397,62 @@ scripts\check_submodules.bat
 - `hazard3-debug.gdb` - GDB command definitions used for source-level Hazard3 debugging through OpenOCD.
 - `return-to-monitor.py` - Sends Ctrl-X over UART to stop a running Doom instance and return to the resident monitor; defaults to `/dev/ttyS7` at 115200 baud.
 - `restart-from-monitor.py` - Sends monitor command `j` over UART to start the already loaded Doom image; defaults to `/dev/ttyS7` at 115200 baud.
+- `install-ulx5m-runtime.py` - Guided ULX5M-GS runtime bootloader and blinky installation. Uses the existing qualified images and guarded installers; no flash writes in the default preflight mode.
+
+For ULX5M runtime installation, run from the repository root in WSL:
+
+```bash
+python3 scripts/install-ulx5m-runtime.py install
+```
+
+The installer qualifies existing build receipts, tests the primary in SRAM,
+and requests separate authorization for each flash write. After the SRAM USB
+test, power off both boards, reseat both SW1 sections fully OFF then ON,
+then power ULX5M before Tigard with no BTN2 press. Six matching 4 KiB
+read-only flash samples with the correct JEDEC ID and GateMate sync are
+required before authorizing the primary write. Follow the physical
+SW1, BTN2 and power prompts. Initial JTAG detection runs before the BTN2
+prompt and retries up to three times per attempt group; after three failures,
+check the hardware and explicitly retry or cancel. READY prompts are
+case-insensitive; flash write authorization tokens are case-sensitive.
+All other failures stop the workflow, without automatically retrying writes. Retain the
+guarded installer recovery session. Do not blindly repeat `install` after a
+flash write; use the appropriate separate stage after checking the failure.
+Use `build --seed 160` to build both images offline, `test-primary` for a
+non-persistent JTAG/USB test, or `claim` to test an already loaded primary.
+Use `test-jtag-flash` for the read-only cold JTAG/SPI test, or
+`resume-primary --tested-primary-sha256 <digest>` only after a successful
+physical SRAM/USB test of that exact primary on the same board. Resume still
+requires offline qualification, the six flash samples, explicit authorization,
+and the guarded full-chip backups and readback verification.
+Use `install-secondary` only with the opt-in primary installed, and
+`test-return` to verify USB-only return after a normal power cycle.
+WSL invokes native Windows Python (`py.exe -3`, PyUSB and the repository
+libusb DLL); Linux USB passthrough is not required. On native Windows,
+`py -3 scripts/install-ulx5m-runtime.py claim` and `enter-dfu` are also
+available. `--help` lists all stages. Run the offline orchestration tests with
+`python3 scripts/test-install-ulx5m-runtime.py`.
+
+### ULX5M native USB maintenance (read only)
+
+Use the existing primary's native SPI controller to diagnose flash reads
+without the JTAG-to-SPI bypass. From WSL, `sram-probe` runs the existing
+volatile primary test, then verifies three matching 4 KiB native USB reads
+against an independent SHA-256 supplied with `--expected-sha256`.
+
+```bash
+python3 scripts/ulx5m-usb-maintenance.py sram-probe --expected-sha256 <digest>
+```
+
+The digest must come from a known-good read of this same board's current
+flash. With an already running DFU primary, `probe` checks the JEDEC ID,
+GateMate sync and repeated reads; `backup` additionally saves two matching
+4 MiB dumps and a checksum manifest under `bootloader-serv/build-ulx5m-gs/`.
+The full backup uses 32-byte control reads and can be slow. From Windows,
+use `py -3 scripts/ulx5m-usb-maintenance.py probe` or `backup`; WSL delegates
+USB to native Windows Python. Neither mode writes flash. Do not use these
+backups with the JTAG installer as a substitute for its preflight checks.
+Run `python3 scripts/test-ulx5m-usb-maintenance.py` for offline tests.
 
 ### GDB command files
 

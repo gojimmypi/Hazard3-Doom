@@ -245,12 +245,12 @@ def parser_main(argv=None):
     st.add_argument('--bit', required=True, type=Path)
     st.add_argument('--output', required=True, type=Path)
     st.add_argument('--seed', type=int, required=True)
-    st.add_argument('--profile', choices=('FWTN', 'FWTF'))
+    st.add_argument('--profile', choices=('FWTN', 'FWTF', 'FWTN-RUNTIME', 'FWTF-RUNTIME'))
     q = sub.add_parser('qualify')
     for flag in ('bit', 'hex', 'json', 'pnr-log', 'source-sha', 'stamp'):
         q.add_argument('--' + flag, required=True, type=Path)
     q.add_argument('--seed', type=int, required=True)
-    q.add_argument('--profile', choices=('FWTN', 'FWTF'), required=True)
+    q.add_argument('--profile', choices=('FWTN', 'FWTF', 'FWTN-RUNTIME', 'FWTF-RUNTIME'), required=True)
     q.add_argument('--inputs', nargs='+', required=True)
     n = sub.add_parser('qualify-native')
     for flag in ('bit', 'json', 'pnr-log', 'source-sha', 'stamp'):

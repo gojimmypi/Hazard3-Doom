@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 20
+Files inventoried: 25
 
-Total bytes: 148636
+Total bytes: 172596
 
 ## Verification
 
@@ -33,17 +33,22 @@ should be identified before a public release.
 | `qualify-ulx5m-bootloader.py` | 4960 | `86e58536e5d594fc7fb01ee20b4fe9235b7c2ec4187de244acbe0ea329af0a3d` | REVIEW | File |
 | `tb_ulx5m_btn2_boot_select.v` | 2110 | `df87d910d7da6b7e3b3289e325d57efc2c4520d6f0274e21cc74cb5060ae59c8` | REVIEW | File |
 | `tb_ulx5m_cfg_autoboot_25.v` | 3069 | `e8cff18f9fb80b54aca466337961d90f7aaa364b88809f68eb6a93b07aa83e41` | REVIEW | File |
+| `tb_ulx5m_cfg_return.v` | 3142 | `81890acba8e0d7eb02cf3667001e4a52e6aa4c582c6c49eafaf5c582d3623745` | REVIEW | File |
+| `tb_ulx5m_dfu_entry_window.v` | 1489 | `1720bf781d022e5388dfd6d387c4c70ea92b0bc1b6e72fd16b4ae79b9969fe4d` | REVIEW | File |
 | `tb_ulx5m_gs_secondary.v` | 791 | `568f4a04808fcdc6a52ac9f53a132dd2810984f7da0e6e952f8f738f54bcdd38` | REVIEW | File |
 | `tb_ulx5m_normal_boot_reset.v` | 1779 | `8dfd1c56369638c2ca3d0252460ae1ce9a0dd8335b7f3352e1d0b3d7e3d746e3` | REVIEW | File |
+| `test-ulx5m-dfu-runtime.c` | 4228 | `5479d7de8da7118291c70fe0d91f896bcf20d9ade84087be5d87e4450412213b` | REVIEW | File |
 | `test-ulx5m-recover-secondary.py` | 683 | `4879c244f495e87a8bbee1bcc48a3ba70efaab04f59bc6a479d0fa23c5bfbc5f` | REVIEW | File |
 | `test-ulx5m-serv-at25ql321-chain.c` | 20317 | `4680001fcd63d7315560a12819e23e5dd78e1b23b89cec463a5666cad64ee2e3` | REVIEW | File |
 | `test-ulx5m-serv-at25ql321-protected.c` | 1062 | `929ce293f3db9e0e9a2cf9d68f2d11ef4dea15f955c3745570b5e12f432ba918` | REVIEW | File |
 | `test-ulx5m-serv-at25ql321.c` | 3562 | `b4019f4ac6d43b63c19980da2ed15c6259614602f161094b4bfec5627914408b` | REVIEW | File |
 | `test-ulx5m-serv-flash-program-protected.c` | 1606 | `69d6dc7de59ab1690798a977aebaea51e1d97237e0015e698301f346bd2d5163` | REVIEW | File |
-| `test_ulx5m_bootloader.py` | 33282 | `9aba7c98d959d53b66d002d4abf72cf4cfc6a0f808952a42f86d0ab2bf88e8e5` | REVIEW | File |
+| `test_ulx5m_bootloader.py` | 31593 | `07dde462129d6e8c7c0e22a7f4723503cea9869ada236182ce3b4cc0ca7a2bbf` | REVIEW | File |
+| `test_ulx5m_runtime.py` | 4069 | `8d6aa61a0c20e4006020a91de658a68761cc972a303720d52e0f542056bfa500` | REVIEW | File |
 | `ulx5m-at25ql321-mock.c` | 4185 | `30ada14a13d6f1306558a729c14bab54e39f7b7628abf6a118f92925937284ae` | REVIEW | File |
 | `ulx5m-at25ql321-mock.h` | 799 | `696efd553b06cd9f6188b7d0d37b86850d788e78657a9ffdde6cfa0205f50aeb` | REVIEW | File |
 | `ulx5m_acceptance.py` | 23981 | `adbee81221988cf41c9fba6ecebcee9602d78864a2802718965dd9194125449e` | REVIEW | File |
-| `ulx5m_bootloader.py` | 13818 | `34cc29ee19cb4c503dcff3e8a16e59f68b48de8580b6592db328e6832e34d504` | REVIEW | File |
-| `ulx5m_dfu_update.py` | 9552 | `24aa5a467dc0384a748987c8ce0ffd46370364ceafcc47da764132c450f473f8` | REVIEW | File |
-| `ulx5m_flash_install.py` | 14846 | `04327b12367a075e547573aa111a501036de05f532acca2e89ff60dae6075ca9` | REVIEW | File |
+| `ulx5m_bootloader.py` | 13882 | `4907fb4a4fb4e8a32950d2e3ab2d113bf734c8543d858c52aaa0be3c8aed6571` | REVIEW | File |
+| `ulx5m_dfu_update.py` | 10425 | `bcf332af68eafca0e75032874c6dfc364dc393d9e05f6d3c6d426af5e3da38a1` | REVIEW | File |
+| `ulx5m_flash_install.py` | 15599 | `c0d514cab95797dc371471aecebb5a5c077116645eace56df8e5ae3bef000fe1` | REVIEW | File |
+| `ulx5m_runtime.py` | 11031 | `47e704e08ee3cdfb9072e5ea4f293a677227df413b6ce1d653a68a4e059cb308` | REVIEW | File |

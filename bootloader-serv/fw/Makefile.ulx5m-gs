@@ -1,6 +1,6 @@
 # Canonical ULX5M-GS SERV/DFU firmware, built for local GateMate qualification.
 # This is an explicitly limited native application-sector test profile.
-# No other ULX5M firmware profiles are supported by this Makefile.
+# Optional runtime firmware and a claim-capable primary use the same toolchain.
 RISCV_PATH_CROSS := $(shell for p in riscv-none-elf- riscv32-unknown-elf- riscv64-unknown-elf- riscv-none-embed-; do \
     if command -v "$${p}gcc" >/dev/null 2>&1; then printf '%s' "$$p"; break; fi; \
     done)
@@ -18,10 +18,11 @@ CC := $(CROSS)gcc
 OBJCOPY := $(CROSS)objcopy
 BUILD_DIR ?= ../build-ulx5m-gs/bootloader
 
-CFLAGS := -DBOARD_ULX5M_GS=1 -Wall -Wextra -Os -march=rv32i -mabi=ilp32 \
+COMMON_CFLAGS := -DBOARD_ULX5M_GS=1 -Wall -Wextra -Os -march=rv32i -mabi=ilp32 \
   -ffreestanding -fno-builtin -fno-pic -fomit-frame-pointer \
   -ffunction-sections -fdata-sections -nostartfiles \
-  -DULX5M_SERV_TEST=1 -DULX5M_NORMAL_MODE=1 \
+  -DULX5M_SERV_TEST=1
+CFLAGS := $(COMMON_CFLAGS) -DULX5M_NORMAL_MODE=1 \
   -DULX5M_DFU_STREAM_ONLY=1
 # Explicit opt-in only. The installed golden primary uses DFU_FULL_IMAGE=0.
 DFU_FULL_IMAGE ?= 0
@@ -32,6 +33,9 @@ else
 CFLAGS += -DULX5M_FLASH_HW_TEST=1 -DULX5M_DFU_HW_TEST_ONLY=1 \
   -DULX5M_FLASH_HW_QUAD_TEST=1 -DULX5M_FLASH_HW_NATIVE_SLOT_TEST=1 \
   -DULX5M_DFU_HW_NATIVE_TEST_ONLY=1
+endif
+ifeq ($(RUNTIME_WINDOW),1)
+CFLAGS += -DULX5M_RUNTIME_WINDOW=1
 endif
 LDFLAGS := -Wl,-Bstatic,-T,lnk-app.lds,--gc-sections
 SRCS := start.S ulx5m_bootloader.c usb_desc_ulx5m.c usb.c \
@@ -69,4 +73,19 @@ $(BUILD_DIR)/ulx5m_bootloader.bin: $(BUILD_DIR)/ulx5m_bootloader.elf
 	$(OBJCOPY) -O binary $< $@
 
 $(BUILD_DIR)/ulx5m_bootloader.hex: $(BUILD_DIR)/ulx5m_bootloader.bin bin2hex.py
+	python3 bin2hex.py $< $@
+
+# Application firmware uses the same USB stack, but links no flash routines.
+RUNTIME_SRCS := start.S ulx5m_runtime_main.c usb_desc_ulx5m_runtime.c \
+  usb_dfu_runtime.c usb.c usb_ctrl_ep0.c usb_ctrl_std.c console.c mini-printf.c
+.PHONY: runtime
+runtime: $(BUILD_DIR)/ulx5m_runtime.hex
+
+$(BUILD_DIR)/ulx5m_runtime.elf: $(RUNTIME_SRCS) $(wildcard *.h) lnk-app.lds Makefile.ulx5m-gs | $(BUILD_DIR) check-toolchain
+	$(CC) $(COMMON_CFLAGS) $(LDFLAGS) -o $@ $(RUNTIME_SRCS)
+
+$(BUILD_DIR)/ulx5m_runtime.bin: $(BUILD_DIR)/ulx5m_runtime.elf
+	$(OBJCOPY) -O binary $< $@
+
+$(BUILD_DIR)/ulx5m_runtime.hex: $(BUILD_DIR)/ulx5m_runtime.bin bin2hex.py
 	python3 bin2hex.py $< $@

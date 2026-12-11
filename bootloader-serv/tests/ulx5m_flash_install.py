@@ -25,6 +25,7 @@ PRIMARY_SIZE = 0x80000
 FLASH_READ_CHUNK = 0x20000
 SECONDARY = 0x201000
 CONFIRM_INSTALL = 'I_AUTHORIZE_ULX5M_PRIMARY_512K_WITH_VERIFIED_ROLLBACK'
+CONFIRM_RUNTIME_INSTALL = 'I_AUTHORIZE_ULX5M_RUNTIME_PRIMARY_512K_WITH_VERIFIED_ROLLBACK'
 CONFIRM_RESTORE = 'I_AUTHORIZE_ULX5M_PRIMARY_512K_ROLLBACK'
 
 
@@ -47,20 +48,24 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def candidate():
+def candidate(runtime_primary=False):
     stamp = json.loads(STAMP.read_text(encoding='ascii'))
     seed = stamp['seed']
     require(type(seed) is int and seed >= 0, 'invalid build seed')
     image = BIT.read_bytes()
     require(10000 <= len(image) <= PRIMARY_SIZE,
             'packed bitstream does not fit the 512 KiB primary partition')
-    require(stamp.get('profile') == 'FWTF',
+    profile = 'FWTF-RUNTIME' if runtime_primary else 'FWTF'
+    require(stamp.get('profile') == profile,
             'primary installation requires an explicit FWTF full-image build receipt')
     require(stamp['sha256'] == digest(image), 'candidate does not match build.ok')
     # Invoke the existing canonical qualifier (includes command ROM, timing,
     # source fingerprints and flash pinout). Never substitute sweep results.
-    subprocess.run(['make', '-f', 'Makefile.ulx5m-gs', 'qualify',
-                    'SEED=%d' % seed, 'DFU_FULL_IMAGE=1'], cwd=ROOT, check=True)
+    command = ['make', '-f', 'Makefile.ulx5m-gs', 'qualify',
+               'SEED=%d' % seed, 'DFU_FULL_IMAGE=1']
+    if runtime_primary:
+        command.append('RUNTIME_WINDOW=1')
+    subprocess.run(command, cwd=ROOT, check=True)
     return image, seed
 
 
@@ -240,8 +245,8 @@ def state(session, record, value):
         json.dumps(record, indent=2, sort_keys=True) + '\n', encoding='ascii')
 
 
-def install():
-    image, seed = candidate()
+def install(runtime_primary=False):
+    image, seed = candidate(runtime_primary=True) if runtime_primary else candidate()
     detect()
     session = unique_session()
     print('[RECOVERY] Session:', session, flush=True)
@@ -312,22 +317,28 @@ def restore(session):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     modes = p.add_subparsers(dest='mode', required=True)
-    modes.add_parser('preflight', help='Offline qualify local bitstream, no hardware access')
+    preflight_parser = modes.add_parser('preflight', help='Offline qualify local bitstream, no hardware access')
+    preflight_parser.add_argument('--runtime-primary', action='store_true')
     install_parser = modes.add_parser('install', help='Back up, guarded-write, verify and roll back on failure')
     install_parser.add_argument('--confirm', required=True)
+    install_parser.add_argument('--runtime-primary', action='store_true')
     restore_parser = modes.add_parser('restore', help='Restore from retained full-chip backups')
     restore_parser.add_argument('--session', required=True)
     restore_parser.add_argument('--confirm', required=True)
     args = p.parse_args(argv)
     try:
         if args.mode == 'preflight':
-            image, seed = candidate()
+            image, seed = candidate(runtime_primary=True) if args.runtime_primary else candidate()
             print('[PASS] Offline-qualified seed %d: %d bytes; SHA256 %s' %
                   (seed, len(image), digest(image)))
             print('[SAFETY] No hardware was accessed')
         elif args.mode == 'install':
-            require(args.confirm == CONFIRM_INSTALL, 'explicit install authorization missing')
-            install()
+            expected = CONFIRM_RUNTIME_INSTALL if args.runtime_primary else CONFIRM_INSTALL
+            require(args.confirm == expected, 'explicit install authorization missing')
+            if args.runtime_primary:
+                install(runtime_primary=True)
+            else:
+                install()
         else:
             require(args.confirm == CONFIRM_RESTORE, 'explicit rollback authorization missing')
             restore(args.session)
