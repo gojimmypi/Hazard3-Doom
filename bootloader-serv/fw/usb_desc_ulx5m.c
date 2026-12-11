@@ -89,7 +89,9 @@ static const struct usb_dev_desc probe_dev = {
     .bMaxPacketSize0 = 64,
     .idVendor = 0x1d50,
     .idProduct = 0x614b,
-#ifdef ULX5M_RUNTIME_WINDOW
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+    .bcdDevice = 0x0003, /* SRAM maintenance only; never a normal primary */
+#elif defined(ULX5M_RUNTIME_WINDOW)
     .bcdDevice = 0x0002, /* host-claim capable primary */
 #else
     .bcdDevice = 0x0001,

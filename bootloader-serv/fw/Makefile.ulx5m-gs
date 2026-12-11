@@ -37,6 +37,15 @@ endif
 ifeq ($(RUNTIME_WINDOW),1)
 CFLAGS += -DULX5M_RUNTIME_WINDOW=1
 endif
+ifeq ($(PRIMARY_MAINTENANCE),1)
+ifneq ($(DFU_FULL_IMAGE):$(RUNTIME_WINDOW),1:0)
+$(error Maintenance requires DFU_FULL_IMAGE=1 RUNTIME_WINDOW=0)
+endif
+ifneq ($(BUILD_DIR),../build-ulx5m-gs/maintenance)
+$(error Maintenance must use its dedicated output directory)
+endif
+CFLAGS += -DULX5M_PRIMARY_MAINTENANCE=1
+endif
 LDFLAGS := -Wl,-Bstatic,-T,lnk-app.lds,--gc-sections
 SRCS := start.S ulx5m_bootloader.c usb_desc_ulx5m.c usb.c \
   usb_ctrl_ep0.c usb_ctrl_std.c console.c mini-printf.c \

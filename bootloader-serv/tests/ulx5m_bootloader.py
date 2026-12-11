@@ -186,6 +186,46 @@ def qualify(args):
     print('[BLOCK] PACK-ONLY; no physical automatic-boot confirmation')
 
 
+def qualify_maintenance(args):
+    # Maintenance must have no fabric reconfiguration path. In contrast to the
+    # primary, only the PLL-driven SERV/USB clock needs a routed timing report.
+    from ulx5m_dfu_update import check_image
+    packed = args.bit.read_bytes()
+    if json.loads(args.stamp.read_text(encoding='ascii')) != {
+            'sha256': sha(packed), 'seed': args.seed, 'profile': 'FWPM'}:
+        raise ValueError('maintenance receipt missing or stale')
+    validate_manifest(args.source_sha.read_text(encoding='ascii'), args.inputs)
+    check_image(packed)
+    from cfgcmd_codec import parse_commands, CMD_JUMP
+    if any(record[1] == CMD_JUMP for record in parse_commands(packed)):
+        raise ValueError('maintenance must not contain a packed JUMP')
+    data = json.loads(args.json.read_text(encoding='utf-8'))
+    if cells_by_type(data, 'CC_CFG_CTRL'):
+        raise ValueError('maintenance must not contain CC_CFG_CTRL')
+    pll = cells_by_type(data, 'CC_PLL')
+    if len(pll) != 1 or not any(pin(c, 'Y') == pin(pll[0][1], 'CLK_REF')
+                                for _, c in cells_by_type(data, 'CC_IBUF')):
+        raise ValueError('maintenance PLL reference missing')
+    if not any(pin(c, 'I') == pin(pll[0][1], 'CLK0')
+               for _, c in cells_by_type(data, 'CC_BUFG')):
+        raise ValueError('maintenance PLL output is not globally buffered')
+    if len(cells_by_type(data, 'CC_BRAM_20K')) + len(cells_by_type(data, 'CC_BRAM_40K')) < 4:
+        raise ValueError('maintenance SERV/USB BRAM structure missing')
+    log = args.pnr_log.read_text(encoding='utf-8')
+    if not re.search(r"constraining clock net 'clk25' to 25\.00 MHz", log, re.I):
+        raise ValueError('maintenance reference clock constraint missing')
+    clocks = routed_clocks(log)
+    if not any(abs(req - 48.0) < 0.01 for _, _, req in clocks) or any(
+            result != 'PASS' or actual < req for actual, result, req in clocks):
+        raise ValueError('maintenance routed timing failed')
+    for signal, pad in PINMAP.items():
+        if not re.search(r"Constraining '" + re.escape(signal) +
+                         r"' to pad '" + re.escape(pad) + r"'", log):
+            raise ValueError('maintenance flash pin missing: ' + signal)
+    print('[PASS] FWPM SRAM-only candidate SHA256 ' + sha(packed))
+    print('[LIMIT] No physical write qualification; never install FWPM in flash')
+
+
 def qualify_native(args):
     # A new, source-built LED test image, not a regeneration of native v41.
     from ulx5m_dfu_update import check_image
@@ -245,7 +285,7 @@ def parser_main(argv=None):
     st.add_argument('--bit', required=True, type=Path)
     st.add_argument('--output', required=True, type=Path)
     st.add_argument('--seed', type=int, required=True)
-    st.add_argument('--profile', choices=('FWTN', 'FWTF', 'FWTN-RUNTIME', 'FWTF-RUNTIME'))
+    st.add_argument('--profile', choices=('FWTN', 'FWTF', 'FWTN-RUNTIME', 'FWTF-RUNTIME', 'FWPM'))
     q = sub.add_parser('qualify')
     for flag in ('bit', 'hex', 'json', 'pnr-log', 'source-sha', 'stamp'):
         q.add_argument('--' + flag, required=True, type=Path)
@@ -257,6 +297,11 @@ def parser_main(argv=None):
         n.add_argument('--' + flag, required=True, type=Path)
     n.add_argument('--seed', type=int, required=True)
     n.add_argument('--inputs', nargs='+', required=True)
+    m = sub.add_parser('qualify-maintenance')
+    for flag in ('bit', 'json', 'pnr-log', 'source-sha', 'stamp'):
+        m.add_argument('--' + flag, required=True, type=Path)
+    m.add_argument('--seed', type=int, required=True)
+    m.add_argument('--inputs', nargs='+', required=True)
     a = p.parse_args(argv)
     try:
         if a.action == 'bootstrap':
@@ -287,6 +332,8 @@ def parser_main(argv=None):
             print('[PASS] build stamp created (not hardware qualification)')
         elif a.action == 'qualify-native':
             qualify_native(a)
+        elif a.action == 'qualify-maintenance':
+            qualify_maintenance(a)
         else:
             qualify(a)
     except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:

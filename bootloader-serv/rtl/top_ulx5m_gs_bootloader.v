@@ -174,7 +174,11 @@ module top_ulx5m_gs_bootloader (
 
     // Firmware is compiled into this word-addressed RAM image before
     // GateMate synthesis. No ECP5 ecpbram patching is needed.
+`ifdef ULX5M_PRIMARY_MAINTENANCE
+    localparam FW_IMAGE = "build-ulx5m-gs/maintenance/ulx5m_bootloader.hex";
+`else
     localparam FW_IMAGE = "build-ulx5m-gs/bootloader/ulx5m_bootloader.hex";
+`endif
     soc_bram #(.AW(RAM_AW), .INIT_FILE(FW_IMAGE)) bram_i (
         .addr(bram_addr), .rdata(bram_rdata),
         .wdata(bram_wdata), .wmsk(bram_wmsk),
@@ -304,10 +308,15 @@ module top_ulx5m_gs_bootloader (
         assign dfu_claimed = 1'b0;
     end endgenerate
     assign wb_rdata[5] = {31'd0, dfu_claimed};
+`ifdef ULX5M_PRIMARY_MAINTENANCE
+    // Maintenance cannot reconfigure out of SRAM, even if BTN2 was missed.
+    assign release_spi_for_config = 1'b0;
+`else
     ulx5m_cfg_autoboot_25 cfg25_i (
         .clk25(clk_cfg25), .normal_mode(mode_valid && !dfu_selected),
         .release_spi(release_spi_for_config)
     );
+`endif
 
 endmodule
 `default_nettype wire

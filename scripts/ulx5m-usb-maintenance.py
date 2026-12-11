@@ -12,6 +12,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
+import runpy
 import subprocess
 import sys
 
@@ -59,11 +61,29 @@ def read_flash(device, address, length, progress=None):
     return bytes(data)
 
 
-def probe(device, expected=None, sram=False):
+def writer_identity(device):
+    require(device.bcdDevice == 0x0003, 'Expected SRAM maintenance revision 0x0003')
+    report = bytes(device.ctrl_transfer(0xc0, 0x5d, 0, 0, 24, timeout=30000))
+    require(len(report) == 24 and report[:4] == b'FWPM', 'Unexpected maintenance identity')
+    phase, size, crc, received, error = struct.unpack_from('<5I', report, 4)
+    # A read-only probe must never accept an armed, failed or active writer.
+    require((phase, size, crc, received, error) == (0, 0, 0, 0, 0),
+            'Maintenance writer is not freshly disarmed')
+    layout = bytes(device.ctrl_transfer(0xc0, 0x58, 0, 0, 32, timeout=30000))
+    require(layout == b'FLM1' + struct.pack('<7I', FLASH_SIZE, 4096, 256,
+                                           0x80000, FLASH_SIZE - 0x80000, 1, 0),
+            'Maintenance protected range does not match 512 KiB primary-only policy')
+    print('[PASS] FWPM identity and disarmed primary-only policy', flush=True)
+
+
+def probe(device, expected=None, sram=False, writer=False):
     # The original installed primary and the claim-capable candidate have
     # distinct device revisions. Require the latter after a guided SRAM load.
-    require(device.bcdDevice in ((0x0002,) if sram else (0x0001, 0x0002)),
-            'Unexpected USB primary revision')
+    if writer:
+        writer_identity(device)
+    else:
+        require(device.bcdDevice in ((0x0002,) if sram else (0x0001, 0x0002)),
+                'Unexpected USB primary revision')
     intf = device[0][(0, 0)]
     require((intf.bInterfaceClass, intf.bInterfaceSubClass,
              intf.bInterfaceProtocol) == (0xfe, 1, 2), 'Not a DFU-mode primary')
@@ -136,7 +156,8 @@ def native_usb(args):
                 backup(device, ROOT / 'bootloader-serv/build-ulx5m-gs' /
                        ('usb-maintenance-' + stamp), args.expected_sha256)
             else:
-                probe(device, args.expected_sha256, sram=args.sram)
+                probe(device, args.expected_sha256, sram=args.sram,
+                      writer=args.mode == 'writer-probe')
         finally:
             usb.util.dispose_resources(device)
     finally:
@@ -152,11 +173,47 @@ def delegate(argv):
     subprocess.run([launcher, '-3', path, *argv], cwd=ROOT, check=True)
 
 
+def verified_backup(directory, expected):
+    record = json.loads((directory / 'manifest.json').read_text(encoding='ascii'))
+    require(record.get('state') == 'READ_ONLY_BACKUP_VERIFIED' and
+            record.get('transport') == 'native-usb-spi' and
+            record.get('flash_bytes') == FLASH_SIZE, 'Not a verified native USB backup')
+    first = (directory / 'flash-before-a.bin').read_bytes()
+    second = (directory / 'flash-before-b.bin').read_bytes()
+    require(len(first) == FLASH_SIZE and first == second, 'Full-chip backup pair differs or is incomplete')
+    require(digest(first) == record.get('original_sha256'), 'Backup manifest checksum mismatch')
+    require(first.startswith(SYNC) and digest(first[:SAMPLE_SIZE]) == expected ==
+            record.get('sample_sha256'), 'Backup does not match the independent flash sample')
+    print('[PASS] Verified two complete backup files and their manifest:', directory, flush=True)
+
+
+def sram_writer_probe():
+    # Reuse only the existing read-only detection, qualification and volatile
+    # JTAG operations. Never invoke the flash installer or send an ARM request.
+    workflow = runpy.run_path(str(ROOT / 'scripts/install-ulx5m-runtime.py'))
+    boot = ROOT / 'bootloader-serv'
+    image = boot / 'build-ulx5m-gs/maintenance/top_ulx5m_gs_bootloader-SRAM-MAINTENANCE.bit'
+    seed = workflow['seed_from_receipt'](image)
+    workflow['make']('maintenance-qualify', seed)
+    tested_hash = digest(image.read_bytes())
+    workflow['usb_command']()
+    workflow['prompt']('Power off both boards; set SW1 ON/ON. Power ULX5M then Tigard.\n'
+                       'Do not press BTN2 yet.', 'READY')
+    sys.path.insert(0, str(boot / 'tests'))
+    from ulx5m_flash_install import detect, jtag, toolpath
+    workflow['detect_with_retry'](detect)
+    workflow['prompt']('Hold BTN2 before loading SRAM and until D4 lights.', 'READY')
+    require(digest(image.read_bytes()) == tested_hash, 'Maintenance image changed after qualification')
+    jtag('-m', toolpath(image))
+    workflow['prompt']('Release BTN2 once D4 lights. Leave both boards powered.', 'READY')
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('probe', 'sram-probe', 'backup'))
+    parser.add_argument('mode', choices=('probe', 'sram-probe', 'backup', 'writer-probe', 'sram-writer-probe'))
     parser.add_argument('--expected-sha256', help='SHA256 of independent first 4 KiB flash sample')
     parser.add_argument('--sram', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--backup-session', type=Path, help='Verified full-chip backup directory required before SRAM writer probe')
     args = parser.parse_args(argv)
     try:
         if args.expected_sha256 is not None:
@@ -164,6 +221,14 @@ def main(argv=None):
             require(len(args.expected_sha256) == 64 and
                     all(c in '0123456789abcdef' for c in args.expected_sha256),
                     'Expected SHA256 must contain 64 hexadecimal characters')
+        if args.mode in ('writer-probe', 'sram-writer-probe'):
+            require(args.expected_sha256 is not None, 'Writer probe requires independent reference SHA256')
+        if args.mode == 'sram-writer-probe':
+            require(sys.platform == 'linux', 'Run sram-writer-probe from WSL or native Linux')
+            require(args.backup_session is not None, 'Complete --backup-session required before SRAM writer probe')
+            verified_backup(args.backup_session, args.expected_sha256)
+            sram_writer_probe()
+            args.mode = 'writer-probe'
         if args.mode == 'sram-probe':
             require(sys.platform == 'linux', 'Run sram-probe from WSL or native Linux')
             require(args.expected_sha256 is not None, 'sram-probe requires independent reference SHA256')

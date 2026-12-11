@@ -42,10 +42,16 @@ flush_page(struct ulx5m_flash_program *s)
         return ULX5M_PROGRAM_OK;
 
     const uint32_t address = s->next_page_address;
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+    if (address >= ULX5M_PRIMARY_BYTES ||
+        s->pending_length > ULX5M_FLASH_PAGE_BYTES ||
+        s->pending_length > ULX5M_PRIMARY_BYTES - address)
+#else
     if (address < ULX5M_FLASH_CANDIDATE_START ||
         address >= ULX5M_FLASH_BYTES ||
         s->pending_length > ULX5M_FLASH_PAGE_BYTES ||
         s->pending_length > ULX5M_FLASH_BYTES - address)
+#endif
         return fail(s, ULX5M_PROGRAM_RANGE);
 
     if (address == s->next_sector_address) {
@@ -93,6 +99,11 @@ ulx5m_flash_program_begin(struct ulx5m_flash_program *s,
         return fail(s, ULX5M_PROGRAM_STATE);
     if (!size || size > ULX5M_FLASH_CANDIDATE_BYTES)
         return fail(s, ULX5M_PROGRAM_RANGE);
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+    /* A complete partition image is required for both install and restore. */
+    if (size != ULX5M_PRIMARY_BYTES)
+        return fail(s, ULX5M_PROGRAM_RANGE);
+#endif
 #ifdef ULX5M_DFU_FULL_IMAGE_TEST
     /* Packed GateMate images have this four-byte synchronization prefix. */
     if (size < ULX5M_FLASH_PAGE_BYTES)

@@ -4,6 +4,7 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import struct
 import unittest
 from unittest.mock import patch
 
@@ -37,6 +38,24 @@ class Device:
         return self.data[address:address + length - int(self.short)]
 
 
+class WriterDevice(Device):
+    bcdDevice = 3
+
+    def __init__(self, data):
+        super().__init__(data)
+        self.writer_status = b'FWPM' + bytes(20)
+        self.layout = b'FLM1' + struct.pack('<7I', m.FLASH_SIZE, 4096, 256,
+                                           0x80000, m.FLASH_SIZE - 0x80000, 1, 0)
+
+    def ctrl_transfer(self, kind, req, value, index, length, timeout):
+        assert kind == 0xc0
+        if req == 0x5d:
+            return self.writer_status
+        if req == 0x58:
+            return self.layout
+        return super().ctrl_transfer(kind, req, value, index, length, timeout)
+
+
 class Tests(unittest.TestCase):
     def setUp(self):
         self.data = m.SYNC + bytes(range(256)) * 512
@@ -46,6 +65,39 @@ class Tests(unittest.TestCase):
         reference = self.data[:m.SAMPLE_SIZE]
         self.assertEqual(m.probe(self.device, m.digest(reference), sram=True), reference)
         self.assertEqual(sum(c[0] == 0x5b for c in self.device.calls), 384)
+
+    def test_writer_probe(self):
+        writer = WriterDevice(self.data)
+        reference = self.data[:m.SAMPLE_SIZE]
+        self.assertEqual(m.probe(writer, m.digest(reference), writer=True), reference)
+        with self.assertRaisesRegex(ValueError, 'revision'):
+            m.probe(writer)
+        with self.assertRaisesRegex(ValueError, 'revision'):
+            m.probe(self.device, writer=True)
+
+    def test_writer_rejects_armed_and_wrong_layout(self):
+        writer = WriterDevice(self.data)
+        writer.writer_status = b'FWPM' + struct.pack('<5I', 1, 0x80000, 0, 0, 0)
+        with self.assertRaisesRegex(ValueError, 'disarmed'):
+            m.probe(writer, writer=True)
+        writer.writer_status = b'FWPM' + bytes(20)
+        writer.layout = b'FLM1' + bytes(28)
+        with self.assertRaisesRegex(ValueError, 'protected range'):
+            m.probe(writer, writer=True)
+        self.assertFalse(writer.calls)
+
+    def test_sram_writer_delegates_read_only(self):
+        expected = 'a' * 64
+        with patch.object(m, 'is_wsl', return_value=True), \
+                patch.object(m, 'verified_backup') as backup, \
+                patch.object(m, 'sram_writer_probe') as load, patch.object(m, 'delegate') as delegate:
+            self.assertEqual(m.main(['sram-writer-probe', '--expected-sha256', expected]), 1)
+            load.assert_not_called()
+            self.assertEqual(m.main(['sram-writer-probe', '--expected-sha256', expected,
+                                     '--backup-session', 'session']), 0)
+            backup.assert_called_once_with(Path('session'), expected)
+            load.assert_called_once_with()
+            delegate.assert_called_once_with(['writer-probe', '--expected-sha256', expected])
 
     def test_wrong_jedec(self):
         self.device.report = b'A251\x0f\xa1\x0b\0'
@@ -93,6 +145,10 @@ class Tests(unittest.TestCase):
             self.assertEqual((session / 'flash-before-a.bin').read_bytes(), self.device.data)
             self.assertEqual((session / 'flash-before-b.bin').read_bytes(), self.device.data)
             self.assertTrue((session / 'manifest.json').is_file())
+            m.verified_backup(session, m.digest(self.device.data[:m.SAMPLE_SIZE]))
+            (session / 'flash-before-b.bin').write_bytes(b'incomplete')
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                m.verified_backup(session, m.digest(self.device.data[:m.SAMPLE_SIZE]))
             with self.assertRaises(FileExistsError):
                 m.backup(self.device, session)
 

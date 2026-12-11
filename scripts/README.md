@@ -454,6 +454,13 @@ USB to native Windows Python. Neither mode writes flash. Do not use these
 backups with the JTAG installer as a substitute for its preflight checks.
 Run `python3 scripts/test-ulx5m-usb-maintenance.py` for offline tests.
 
+For the dedicated SRAM primary writer, first complete the full-chip backup and
+build `maintenance-build` in `bootloader-serv`. Run `sram-writer-probe` with
+`--backup-session` and `--expected-sha256` to qualify the read-only access path.
+The helper refuses incomplete backups, unexpected firmware identities and
+incorrect protected ranges. It never arms the writer or programs flash.
+See [SRAM-only primary maintenance](../bootloader-serv/ulx5m-gs-dfu-runtime.md#sram-only-primary-maintenance).
+
 ### GDB command files
 
 The `gdb/` directory contains focused command scripts for monitor and SAO tests.

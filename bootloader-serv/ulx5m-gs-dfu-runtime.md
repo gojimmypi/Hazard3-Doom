@@ -110,3 +110,47 @@ With a verified rollback path and SW1 in the existing normal SPI boot setting:
 Offline qualification alone does not establish that reverse GateMate
 reconfiguration works on the physical board or that either candidate meets
 hardware timing and USB interoperability requirements.
+
+## SRAM-only primary maintenance
+
+The dedicated `maintenance-build` target produces an SRAM-only firmware image
+with USB revision `0x0003` and writer identity `FWPM`. It requires BTN2 at
+startup, has no fabric configuration controller or automatic boot handoff,
+and never uses the JTAG-to-SPI bypass. The firmware accepts only an explicitly
+armed, ordered, complete 512 KiB primary partition stream. The SPI driver and
+programming state machine independently bound writes to `0x000000..0x07ffff`.
+Normal primary firmware continues to protect this range.
+
+With OSS CAD Suite and RISC-V GCC on the WSL or Linux PATH:
+
+```sh
+make -f Makefile.ulx5m-gs maintenance-host-test
+make -f Makefile.ulx5m-gs maintenance-build SEED=160
+make -f Makefile.ulx5m-gs maintenance-qualify SEED=160
+```
+
+The candidate is stored separately in `build-ulx5m-gs/maintenance/`. Never
+install this maintenance image to persistent flash. Shared source changes
+invalidate previous normal-primary and secondary source manifests; preserve
+previously tested binaries and receipts, and rebuild/requalify normal images
+before using the normal installer again.
+
+Before probing the maintenance candidate, complete a verified native USB
+full-chip backup using `scripts/ulx5m-usb-maintenance.py backup`. From the
+repository root, supply that session directory and the independently measured
+first-4-KiB flash SHA-256 to `sram-writer-probe`:
+
+```sh
+python3 scripts/ulx5m-usb-maintenance.py sram-writer-probe \
+    --backup-session /path/to/usb-maintenance-session \
+    --expected-sha256 <first-4-KiB-SHA256>
+```
+
+The helper verifies the backup pair before touching hardware, qualifies the
+maintenance image, guides the BTN2 SRAM load, and checks the disarmed writer
+identity, protected range, JEDEC ID and three identical reference reads. It
+uses native Windows USB from WSL and does not send any write commands.
+
+The maintenance image is an experimental firmware-side writer. Offline tests
+and read-only hardware probing do not qualify physical primary programming.
+The host utility intentionally exposes no persistent write or rollback action.

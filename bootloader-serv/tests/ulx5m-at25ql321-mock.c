@@ -100,7 +100,11 @@ static int spi_end(void *ctx)
             m->address % ULX5M_FLASH_ERASE_BYTES ||
             m->address > ULX5M_FLASH_BYTES - ULX5M_FLASH_ERASE_BYTES)
             return -1;
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+        if (m->address >= ULX5M_PRIMARY_BYTES)
+#else
         if (m->address < ULX5M_AT25QL321_CANDIDATE_START)
+#endif
             m->writes_to_factory++;
         memset(m->memory + m->address, 0xff, ULX5M_FLASH_ERASE_BYTES);
         m->erases++;
@@ -114,7 +118,11 @@ static int spi_end(void *ctx)
             m->address > ULX5M_FLASH_BYTES - m->payload_len ||
             m->payload_len > ULX5M_FLASH_PAGE_BYTES - (m->address % ULX5M_FLASH_PAGE_BYTES))
             return -1;
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+        if (m->address >= ULX5M_PRIMARY_BYTES)
+#else
         if (m->address < ULX5M_AT25QL321_CANDIDATE_START)
+#endif
             m->writes_to_factory++;
         for (unsigned i = 0; i < m->payload_len; ++i)
             m->memory[m->address + i] &= m->pending[i];
