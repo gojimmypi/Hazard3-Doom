@@ -259,6 +259,17 @@ class WorkflowTests(unittest.TestCase):
                                              call('ulx5m_runtime.py', 'claim-dfu')])
         sleep.assert_called_once_with(15)
 
+    def test_enter_dfu_verbose_is_forwarded_without_programming(self):
+        with patch.object(workflow, 'usb_command') as usb:
+            self.assertEqual(workflow.main(['enter-dfu']), 0)
+            self.assertEqual(workflow.main(['enter-dfu', '--verbose']), 0)
+        self.assertEqual(usb.call_args_list, [call('ulx5m_runtime.py', 'enter-dfu'),
+                                             call('ulx5m_runtime.py', 'enter-dfu', '--verbose')])
+        with patch.object(workflow, 'usb_command') as usb:
+            with self.assertRaises(SystemExit):
+                workflow.main(['install', '--verbose'])
+        usb.assert_not_called()
+
     def test_noninteractive_confirmation_fails_closed(self):
         with patch.object(workflow.sys.stdin, 'isatty', return_value=False), \
                 patch('builtins.input') as read:

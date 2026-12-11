@@ -433,6 +433,17 @@ libusb DLL); Linux USB passthrough is not required. On native Windows,
 available. `--help` lists all stages. Run the offline orchestration tests with
 `python3 scripts/test-install-ulx5m-runtime.py`.
 
+For USB-only return, use `python3 scripts/install-ulx5m-runtime.py enter-dfu --verbose`
+from WSL or `py -3 scripts/install-ulx5m-runtime.py enter-dfu --verbose` from Windows.
+Windows uses a fresh native Python/libusb process for each rediscovery attempt
+because an existing process can retain the runtime descriptor after FPGA
+reconfiguration. Linux retains in-process polling. The helper checks the same
+physical USB port, rejects multiple devices and verifies the primary revision,
+DFU interface and dfuIDLE before reporting success. DETACH is sent once;
+rediscovery does not write flash or require BTN2. After normal boot, repeat
+USB-only return and verify `claim` after 20 seconds to check DFU retention.
+The offline USB handoff tests are in `bootloader-serv/tests/test_ulx5m_runtime.py`.
+
 ### ULX5M native USB maintenance (read only)
 
 Use the existing primary's native SPI controller to diagnose flash reads

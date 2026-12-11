@@ -309,7 +309,10 @@ def main(argv=None):
         help='install guides both writes; other modes allow safe stage-by-stage use')
     parser.add_argument('--seed', type=int, help='build only; default 160, existing receipts used otherwise')
     parser.add_argument('--tested-primary-sha256', help='resume-primary only; SHA256 from a successful physical SRAM/USB test on this board')
+    parser.add_argument('--verbose', action='store_true', help='enter-dfu only; trace USB discovery and claim attempts')
     args = parser.parse_args(argv)
+    if args.verbose and args.mode != 'enter-dfu':
+        parser.error('--verbose is only valid with enter-dfu')
     if args.mode == 'resume-primary':
         digest = args.tested_primary_sha256 or ''
         if len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
@@ -329,7 +332,7 @@ def main(argv=None):
         elif args.mode == 'resume-primary':
             resume_primary(args.tested_primary_sha256)
         elif args.mode == 'enter-dfu':
-            usb_command('ulx5m_runtime.py', 'enter-dfu')
+            usb_command('ulx5m_runtime.py', 'enter-dfu', *(['--verbose'] if args.verbose else []))
         else:
             {'preflight': preflight, 'claim': claim, 'test-primary': test_primary, 'test-jtag-flash': test_jtag_flash,
              'install-primary': install_primary, 'install-secondary': install_secondary,

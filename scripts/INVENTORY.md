@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 129
 
-Total bytes: 1187194
+Total bytes: 1188910
 
 ## Verification
 
@@ -27,7 +27,7 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 61136 | `3ddd495e7344662139ed000feb8e69ec406c8190430d93c4534ce1ccc1d6a752` | REVIEW | Markdown documentation |
+| `README.md` | 61930 | `1c1725956fb6567e491115be2878aa46ddc7e064b0e4b9a9079b78988687ad1d` | REVIEW | Markdown documentation |
 | `apply-doom-noncombat.py` | 6775 | `3a8062684727b572d903c3a53ef729d64438b6f3c2bdfdd5c426bfe5bec08658` | REVIEW | File |
 | `build-coremark.sh` | 7696 | `bf3456ab3951439cde96e6301f961526893f80e51e02ca5d19f0de933008e2f6` | REVIEW | Shell script |
 | `build-doom-noncombat.sh` | 5708 | `1a904b485825762b1502ede99245f64db1121e3d8a3d2fee944fad9a08218b23` | REVIEW | Shell script |
@@ -85,7 +85,7 @@ should be identified before a public release.
 | `install-optional-tools.sh` | 4166 | `318a255637deee605003778dbbe4235c7712ac8b343d5b58c4b051910e0d24b4` | REVIEW | Shell script |
 | `install-oss-cad-suite.sh` | 10391 | `4c2e831d0d4b2b77f40ab510d3fdf2136033cb905a2f2338092ff235ae4140aa` | REVIEW | Shell script |
 | `install-riscv-toolchain.sh` | 7289 | `23aa7c22b9298fd52ad9db6c7697bf73adfb56aa1a7cefc71c7c3b4f36ea90ec` | REVIEW | Shell script |
-| `install-ulx5m-runtime.py` | 15324 | `89bd2b25b8e721eb12f9cf7c5deb9f3dfcd19d02fd723657d48aa76667717a3b` | REVIEW | File |
+| `install-ulx5m-runtime.py` | 15600 | `1c1cafed52e80f426f0cd46cd64c48238a2880c02a7e854f1a6643a291828bb7` | REVIEW | File |
 | `install-yosys.sh` | 8872 | `80324337142dc1305b74ee38ed69ba1328a4e554b22f003ed77f0e2f923a19f0` | REVIEW | Shell script |
 | `inventory.sh` | 22843 | `91b545777577357a2dc6af6a7e7eecb9c29a84efd0df7fb7c77d65bde66eb16d` | Hazard3-Doom repository | Shell script |
 | `load-firmware-12f.sh` | 5005 | `cb8b0ec2524e760b63656af0cd894459ec5015b37f14d88f4eba4283da87cc66` | REVIEW | Shell script |
@@ -142,7 +142,7 @@ should be identified before a public release.
 | `test-fixtures/fpga-regression/test-scripts.sh` | 135 | `0f69241a5527b42134442e6c4376dbc1c382e78992f33d0c3ca788be85927568` | REVIEW | Shell script |
 | `test-fpga-regression.py` | 8243 | `0c587745bb71ade0d2897c85d30035f2e38fa1b91d7f23e9eb7bd213daa3f1d4` | REVIEW | File |
 | `test-fpga-regression.sh` | 16276 | `ff2bb6eddaa6a25d92bab1f7829516e87de487de2922c54d6387c93ab0a0eaf7` | REVIEW | Shell script |
-| `test-install-ulx5m-runtime.py` | 14550 | `5204d86661aba9f757aa71ef2e60b223c53d204a963bc94a4db68994a42816c8` | REVIEW | File |
+| `test-install-ulx5m-runtime.py` | 15196 | `302297ca60a022bf59ed20c1eda7c9b96c36500b6aa735386153e4c8e9adac52` | REVIEW | File |
 | `test-readthedocs.sh` | 15479 | `8057f8885ab56dac5aa359e7e32c4a3f6386376b59290cff8913ed3b846693cc` | REVIEW | Shell script |
 | `test-scripts.sh` | 31008 | `05c73cab50be85b0f4a650402cd2a480510d8f93b1d6249fb9c1546009760068` | REVIEW | Shell script |
 | `test-sweep-ecp5-clocks.py` | 20431 | `ba68ea2aac4f08cae1bb8c49e041d1149ef9272a9f96512a1c994a54132e0df9` | REVIEW | File |

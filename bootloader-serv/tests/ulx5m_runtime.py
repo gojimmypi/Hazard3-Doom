@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 
@@ -13,6 +14,7 @@ from ulx5m_bootloader import BOOTSTRAP, cells_by_type, pin, routed_clocks, sha, 
 VID, PID = 0x1d50, 0x614b  # inherited, bench-only identity
 RUNTIME_REVISION, PRIMARY_REVISION = 0x0100, 0x0002
 PRIMARY_ADDR = 0
+USB_RETRY_EXIT = 75  # Distinct from argparse usage errors (2).
 
 
 def derive_return(image):
@@ -133,38 +135,113 @@ def claim(device):
         raise ValueError('primary not in dfuIDLE after claim: %r' % state)
 
 
-def enter_dfu(find_devices, dispose, usb_error, timeout=30):
+def trace(verbose, message):
+    if verbose:
+        print('[USB] ' + message, flush=True)
+
+
+def detach_runtime(find_devices, dispose):
     devices = list(find_devices())
     if len(devices) != 1 or devices[0].bcdDevice != RUNTIME_REVISION:
         raise ValueError('connect exactly one ULX5M runtime candidate before DETACH')
     runtime = devices[0]
-    path = device_path(runtime)
-    check_interface(runtime, 1)
-    runtime.set_configuration()
-    state = bytes(runtime.ctrl_transfer(0xa1, 5, 0, 0, 1, timeout=1000))
-    if state != b'\x00':
-        raise ValueError('runtime is not in appIDLE')
-    if runtime.ctrl_transfer(0x21, 0, 1000, 0, b'', timeout=1000) != 0:
-        raise ValueError('unexpected DFU_DETACH response')
-    dispose(runtime)
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        devices = list(find_devices())
-        if len(devices) > 1:
-            raise ValueError('multiple matching USB devices; refuse claim')
-        if devices and devices[0].bcdDevice == PRIMARY_REVISION:
-            primary = devices[0]
-            if device_path(primary) != path:
-                raise ValueError('primary appeared on a different physical USB port')
-            try:
-                claim(primary)
-            except usb_error:
-                # OS driver binding may still be settling; stay within timeout.
-                dispose(primary)
-            else:
-                dispose(primary)
-                return
-        time.sleep(0.1)
+    try:
+        path = device_path(runtime)
+        check_interface(runtime, 1)
+        runtime.set_configuration()
+        state = bytes(runtime.ctrl_transfer(0xa1, 5, 0, 0, 1, timeout=1000))
+        if state != b'\x00':
+            raise ValueError('runtime is not in appIDLE')
+        if runtime.ctrl_transfer(0x21, 0, 1000, 0, b'', timeout=1000) != 0:
+            raise ValueError('unexpected DFU_DETACH response')
+        return path
+    finally:
+        dispose(runtime)
+
+
+def claim_returned_primary(find_devices, dispose, usb_error, path, verbose=False):
+    devices = list(find_devices())
+    if len(devices) > 1:
+        raise ValueError('multiple matching USB devices; refuse claim')
+    if not devices:
+        trace(verbose, 'No matching device')
+        return False
+    device = devices[0]
+    try:
+        if device_path(device) != path:
+            raise ValueError('device appeared on a different physical USB port')
+        trace(verbose, 'REV_%04X at %r' % (device.bcdDevice, path))
+        if device.bcdDevice == RUNTIME_REVISION:
+            return False
+        if device.bcdDevice != PRIMARY_REVISION:
+            raise ValueError('unexpected USB device revision; refuse claim')
+        try:
+            claim(device)
+        except usb_error as exc:
+            # OS driver binding may still be settling; stay within timeout.
+            trace(verbose, 'Primary USB not ready: %s' % exc)
+            return False
+        trace(verbose, 'Primary claimed in dfuIDLE')
+        return True
+    finally:
+        dispose(device)
+
+
+def parse_port_path(value):
+    # The internal worker receives only the bus and port chain, never a USB address
+    # (the address may change when the FPGA re-enumerates).
+    path = json.loads(value)
+    if (not isinstance(path, list) or len(path) != 2 or
+            type(path[0]) is not int or path[0] < 0 or
+            not isinstance(path[1], list) or not path[1] or
+            any(type(port) is not int or port <= 0 for port in path[1])):
+        raise ValueError('invalid physical USB port path')
+    return path[0], tuple(path[1])
+
+
+def fresh_windows_claim(path, remaining, verbose=False):
+    # Windows libusb can retain the runtime descriptor across FPGA reconfiguration.
+    # A fresh native Python process uses a fresh backend, while the existing
+    # launcher supplies the repository DLL and its Windows DLL search directory.
+    launcher = Path(__file__).resolve().parents[2] / 'scripts/install-ulx5m-runtime.py'
+    command = [sys.executable, str(launcher), '_windows-usb', 'ulx5m_runtime.py',
+               '_claim-returned-primary', json.dumps(path)]
+    if verbose:
+        command.append('--verbose')
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=remaining)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError('primary USB discovery timed out; recover with BTN2 if needed') from exc
+    if verbose and result.stdout:
+        print(result.stdout, end='', flush=True)
+    # Only the worker's explicit retry result is transient. Other errors stop
+    # immediately rather than retrying a mismatched device or invalid claim.
+    if result.returncode == USB_RETRY_EXIT:
+        return False
+    if result.returncode != 0:
+        raise ValueError('primary USB discovery failed: ' +
+                         (result.stderr.strip() or result.stdout.strip() or
+                          'exit status %d' % result.returncode))
+    return True
+
+
+def enter_dfu(find_devices, dispose, usb_error, timeout=30, verbose=False, fresh_claim=None):
+    path = detach_runtime(find_devices, dispose)
+    trace(verbose, 'DETACH sent at %r; runtime handle released' % (path,))
+    start = time.monotonic()
+    deadline = start + timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        trace(verbose, 'Rediscovery at %.3fs after DETACH' % (timeout - remaining))
+        if fresh_claim is not None:
+            ready = fresh_claim(path, remaining, verbose)
+        else:
+            ready = claim_returned_primary(find_devices, dispose, usb_error, path, verbose)
+        if ready:
+            return
+        time.sleep(min(0.1, max(0, deadline - time.monotonic())))
     raise ValueError('claim-capable primary did not enter DFU; recover with BTN2 if needed')
 
 
@@ -182,7 +259,11 @@ def main(argv=None):
         q.add_argument('--' + name, type=Path, required=True)
     q.add_argument('--seed', type=int, required=True)
     q.add_argument('--inputs', nargs='+', required=True)
-    modes.add_parser('enter-dfu', help='DETACH runtime, wait for same-port primary, claim DFU')
+    enter = modes.add_parser('enter-dfu', help='DETACH runtime, wait for same-port primary, claim DFU')
+    enter.add_argument('--verbose', action='store_true', help='Trace USB discovery and claim attempts')
+    worker = modes.add_parser('_claim-returned-primary', help='Internal same-port discovery worker')
+    worker.add_argument('port_path', help='JSON bus and physical port chain')
+    worker.add_argument('--verbose', action='store_true')
     modes.add_parser('claim-dfu', help='Claim an already enumerated opt-in primary')
     args = parser.parse_args(argv)
     try:
@@ -208,7 +289,15 @@ def main(argv=None):
                 return usb.core.find(find_all=True, idVendor=VID, idProduct=PID)
 
             if args.mode == 'enter-dfu':
-                enter_dfu(find_devices, usb.util.dispose_resources, usb.core.USBError)
+                # Linux retains in-process polling; WSL delegates here to native Windows.
+                fresh = fresh_windows_claim if sys.platform == 'win32' else None
+                enter_dfu(find_devices, usb.util.dispose_resources, usb.core.USBError,
+                          verbose=args.verbose, fresh_claim=fresh)
+            elif args.mode == '_claim-returned-primary':
+                ready = claim_returned_primary(find_devices, usb.util.dispose_resources,
+                                               usb.core.USBError, parse_port_path(args.port_path),
+                                               args.verbose)
+                return 0 if ready else USB_RETRY_EXIT
             else:
                 devices = list(find_devices())
                 if len(devices) != 1:
