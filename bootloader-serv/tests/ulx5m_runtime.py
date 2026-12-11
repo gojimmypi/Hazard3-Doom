@@ -273,6 +273,7 @@ def main(argv=None):
     worker.add_argument('port_path', help='JSON bus and physical port chain')
     worker.add_argument('--verbose', action='store_true')
     modes.add_parser('claim-dfu', help='Claim an already enumerated opt-in primary')
+    modes.add_parser('require-no-device', help='Require no matching USB device before SRAM load')
     args = parser.parse_args(argv)
     try:
         if args.mode == 'bootstrap':
@@ -296,6 +297,14 @@ def main(argv=None):
             def find_devices():
                 return usb.core.find(find_all=True, idVendor=VID, idProduct=PID)
 
+            if args.mode == 'require-no-device':
+                devices = list(find_devices())
+                for device in devices:
+                    usb.util.dispose_resources(device)
+                if devices:
+                    raise ValueError('ULX5M USB already present before SRAM load; check SW1, power and other devices')
+                print('[PASS] No matching USB device before SRAM load')
+                return 0
             if args.mode == 'enter-dfu':
                 # Linux retains in-process polling; WSL delegates here to native Windows.
                 fresh = fresh_windows_claim if sys.platform == 'win32' else None

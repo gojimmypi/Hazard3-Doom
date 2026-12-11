@@ -8,6 +8,7 @@ Default preflight is offline. No flash writes without separate authorization.
 
 import argparse
 import hashlib
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -206,12 +207,21 @@ def test_primary():
     sys.path.insert(0, str(BOOT / 'tests'))
     from ulx5m_flash_install import detect, jtag, toolpath
     detect_with_retry(detect)
+    # A pre-existing USB primary is not proof of a successful SRAM load.
+    usb_command('ulx5m_runtime.py', 'require-no-device')
     prompt('Hold BTN2 BEFORE starting the SRAM load and keep holding until it finishes.', 'READY')
     if hashlib.sha256(PRIMARY.read_bytes()).hexdigest() != digest:
         raise ValueError('Primary image changed after qualification')
-    jtag('-m', toolpath(PRIMARY))
-    prompt('Keep BTN2 held until the primary has started (D4 lights), then release.\n'
-           'Keep both boards powered and native USB connected.', 'READY')
+    BUILD.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix='factory-sram-', dir=BUILD))
+    log = directory / 'jtag.log'
+    print('[LOG] SRAM programmer output:', log, flush=True)
+    jtag('-m', toolpath(PRIMARY), log=log)
+    print('[CHECK] JTAG transfer complete; FPGA execution is not yet verified.', flush=True)
+    prompt('Keep BTN2 held until D4 lights and D7 blinks, then release BTN2.\n'
+           'If the user LEDs remain dark or D7 does not blink, press Enter to abort.\n'
+           'Do not confirm based on the configuration LEDs or programmer Done alone.\n'
+           'Keep both boards powered and native USB connected.', 'PRIMARY-RUNNING')
     claim()
     print('[CHECK] Verify DFU remains available beyond the startup window.', flush=True)
     time.sleep(15)
@@ -248,17 +258,23 @@ def probe_flash(jtag, toolpath, require_flash_id, native_sample=None):
 
 
 def test_jtag_flash(native_sample=None):
-    prompt('Power off both boards completely. Reseat BOTH SW1 sections fully OFF then ON.\n'
-           'Leave SW1 ON/ON. Power ULX5M then Tigard, WITHOUT pressing BTN2.\n'
-           'Keep Tigard connected. This stage only reads flash.', 'READY')
+    prompt('Power off both boards completely; confirm SW1 is ON/ON.\n'
+           'Power ULX5M then Tigard, WITHOUT pressing BTN2.\n'
+           'Keep Tigard connected. User LEDs may remain dark; this stage only reads flash.', 'READY')
     sys.path.insert(0, str(BOOT / 'tests'))
     from ulx5m_flash_install import detect, jtag, toolpath, require_flash_id
     detect_with_retry(detect)
-    probe_flash(jtag, toolpath, require_flash_id, native_sample)
+    BUILD.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix='factory-jtag-probe-', dir=BUILD))
+    log = directory / 'jtag.log'
+    print('[LOG] JTAG sample programmer output:', log, flush=True)
+    probe_flash(partial(jtag, log=log), toolpath, require_flash_id, native_sample)
 
 
 def native_snapshot(directory, name):
     output = directory / name
+    if output.exists():
+        raise ValueError('Refusing existing native SPI snapshot: ' + str(output))
     run(sys.executable, ROOT / 'scripts/ulx5m-usb-maintenance.py',
         'factory-read', '--output', output)
     data = output.read_bytes()

@@ -48,6 +48,17 @@ class FakeDevice:
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_require_no_device_is_read_only_and_rejects_existing_primary(self):
+        primary = FakeDevice(runtime.PRIMARY_REVISION, 2)
+        core = SimpleNamespace(find=mock.Mock(side_effect=[[], [primary]]))
+        util = SimpleNamespace(dispose_resources=mock.Mock())
+        usb = SimpleNamespace(core=core, util=util)
+        with mock.patch.dict(runtime.sys.modules, {'usb': usb, 'usb.core': core, 'usb.util': util}):
+            self.assertEqual(runtime.main(['require-no-device']), 0)
+            self.assertEqual(runtime.main(['require-no-device']), 1)
+        self.assertEqual(primary.calls, [])
+        util.dispose_resources.assert_called_once_with(primary)
+
     def test_return_rom(self):
         self.assertEqual(runtime.derive_return(runtime_image()), BOOTSTRAP)
         no_gpio_status = bytes.fromhex('1F 10 00 21 C3 00 00 00 00 00 00 00')

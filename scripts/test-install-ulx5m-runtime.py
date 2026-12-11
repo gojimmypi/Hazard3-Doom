@@ -235,6 +235,50 @@ class WorkflowTests(unittest.TestCase):
                 workflow.prompt('write?', workflow.SECONDARY_CONFIRM)
             workflow.prompt('write?', workflow.SECONDARY_CONFIRM)
 
+    def test_dark_sram_aborts_before_usb_claim(self):
+        sys.path.insert(0, str(workflow.BOOT / 'tests'))
+        import ulx5m_flash_install as installer
+        with tempfile.TemporaryDirectory() as td:
+            primary = Path(td) / 'primary.bit'
+            primary.write_bytes(b'candidate')
+            digest = hashlib.sha256(primary.read_bytes()).hexdigest()
+            with patch.object(workflow, 'BUILD', Path(td)), \
+                    patch.object(workflow, 'PRIMARY', primary), \
+                    patch.object(workflow, 'qualify_primary', return_value=digest), \
+                    patch.object(workflow, 'usb_command'), \
+                    patch.object(workflow, 'detect_with_retry'), \
+                    patch.object(installer, 'toolpath', return_value='candidate'), \
+                    patch.object(installer, 'jtag'), \
+                    patch.object(workflow, 'prompt', side_effect=[None, None, ValueError('cancelled')]) as prompt, \
+                    patch.object(workflow, 'claim') as claim:
+                with self.assertRaisesRegex(ValueError, 'cancelled'):
+                    workflow.test_primary()
+                self.assertEqual(prompt.call_args.args[1], 'PRIMARY-RUNNING')
+                self.assertIn('press Enter to abort', prompt.call_args.args[0])
+                claim.assert_not_called()
+
+    def test_existing_usb_device_stops_before_sram_load(self):
+        sys.path.insert(0, str(workflow.BOOT / 'tests'))
+        import ulx5m_flash_install as installer
+        with patch.object(workflow, 'qualify_primary', return_value='digest'), \
+                patch.object(workflow, 'usb_command', side_effect=[None, ValueError('USB already present')]) as usb, \
+                patch.object(workflow, 'detect_with_retry'), \
+                patch.object(workflow, 'prompt'), \
+                patch.object(installer, 'jtag') as jtag:
+            with self.assertRaisesRegex(ValueError, 'USB already present'):
+                workflow.test_primary()
+            self.assertEqual(usb.call_args_list, [call(), call('ulx5m_runtime.py', 'require-no-device')])
+            jtag.assert_not_called()
+
+    def test_existing_native_snapshot_is_rejected_before_usb(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / 'flash.bin'
+            path.write_bytes(b'old snapshot')
+            with patch.object(workflow, 'run') as run:
+                with self.assertRaisesRegex(ValueError, 'existing native SPI snapshot'):
+                    workflow.native_snapshot(Path(td), path.name)
+                run.assert_not_called()
+
     def test_primary_failure_in_sram_prevents_confirmation(self):
         with patch.object(workflow, 'test_primary', side_effect=ValueError('no USB')), \
                 patch.object(workflow, 'prompt') as prompt, \

@@ -420,7 +420,7 @@ class BootloaderOffline(unittest.TestCase):
             with self.subTest(bad_chunk=bad_chunk), tempfile.TemporaryDirectory() as td:
                 path = Path(td) / 'backup.bin'
                 reads = []
-                def fake_jtag(*options, capture=False):
+                def fake_jtag(*options, capture=False, log=None):
                     self.assertTrue(capture)
                     reads.append(options)
                     path.with_name(path.name + '.chunk').write_bytes(b'12345678')
@@ -437,6 +437,66 @@ class BootloaderOffline(unittest.TestCase):
                 self.assertIn('possible one-bit receive shift', str(caught.exception))
                 self.assertEqual(len(reads), bad_chunk + 1)
                 self.assertFalse(path.exists())
+                self.assertFalse(path.with_name(path.name + '.partial').exists())
+
+    def test_jtag_rejects_zero_exit_errors_and_incomplete_transfer(self):
+        good = 'Read Flash JEDEC ID: 0x1f4216\nRead flash : 100.00%\nDone\n'
+        for output in (good + 'Error: flash read failed\n',
+                       good.replace('100.00%', '50.00%'),
+                       good.replace('Done\n', '')):
+            with self.subTest(output=output), tempfile.TemporaryDirectory() as td:
+                log = Path(td) / 'jtag.log'
+                result = subprocess.CompletedProcess(['fake'], 0, stdout=output)
+                with mock.patch.object(installer, 'PROGRAMMER', Path(__file__)), \
+                     mock.patch.object(installer.subprocess, 'run', return_value=result):
+                    with self.assertRaises(ValueError):
+                        installer.jtag('--dump-flash', capture=True, log=log)
+                self.assertIn(output, log.read_text())
+                self.assertIn('[EXIT] 0', log.read_text())
+        with tempfile.TemporaryDirectory() as td:
+            log = Path(td) / 'jtag.log'
+            result = subprocess.CompletedProcess(['fake'], 0, stdout=good)
+            with mock.patch.object(installer, 'PROGRAMMER', Path(__file__)), \
+                 mock.patch.object(installer.subprocess, 'run', return_value=result):
+                self.assertEqual(installer.jtag('--dump-flash', capture=True, log=log), good)
+            self.assertIn(good, log.read_text())
+
+    def test_jtag_rejects_conflicting_identity(self):
+        good = 'Read Flash JEDEC ID: 0x1f4216\n'
+        for extra in ('Read Flash JEDEC ID: 0x0fa10b\n',
+                      'JEDEC ID: 0f\nMemory type: a1\nMemory capacity: 0b\n',
+                      'Memory type: unknown\n'):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                installer.require_flash_id(good + extra, 0)
+
+    def test_jtag_dump_rejects_stale_missing_or_wrong_chunk_immediately(self):
+        for mode in ('stale', 'missing', 'short', 'wrong', 'success'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as td:
+                path = Path(td) / 'backup.bin'
+                chunk = path.with_name(path.name + '.chunk')
+                path.write_bytes(b'old backup')
+                chunk.write_bytes(b'12345678')
+                reads = []
+                def fake_jtag(*options, capture=False, log=None):
+                    self.assertFalse(chunk.exists())
+                    reads.append(options)
+                    if mode not in ('stale', 'missing'):
+                        chunk.write_bytes(b'bad' if mode == 'short' else
+                                          b'87654321' if mode == 'wrong' else b'12345678')
+                    return 'Read Flash JEDEC ID: 0x1f4216\n'
+                with mock.patch.object(installer, 'FLASH_SIZE', 16), \
+                     mock.patch.object(installer, 'FLASH_READ_CHUNK', 8), \
+                     mock.patch.object(installer, 'jtag', side_effect=fake_jtag), \
+                     mock.patch.object(installer, 'toolpath', return_value='fake'):
+                    if mode == 'success':
+                        self.assertEqual(installer.dump(path, reference=b'12345678' * 2), b'12345678' * 2)
+                        self.assertEqual(len(reads), 2)
+                    else:
+                        with self.assertRaises(ValueError):
+                            installer.dump(path, reference=b'12345678' * 2)
+                        self.assertEqual(len(reads), 1)
+                        self.assertFalse(path.exists())
+                self.assertFalse(chunk.exists())
                 self.assertFalse(path.with_name(path.name + '.partial').exists())
 
     def test_guarded_installer_rejects_identical_shifted_backups(self):
@@ -529,7 +589,7 @@ class BootloaderOffline(unittest.TestCase):
                     reference.write_bytes(original)
                     image = b'N' * 10000
                     flash = bytearray(original)
-                    def dump(path):
+                    def dump(path, reference=None):
                         path.write_bytes(flash)
                         return bytes(flash)
                     def program(path):
