@@ -1,275 +1,464 @@
 #!/usr/bin/env python3
-"""Guarded first-time ULX5M-GS bootloader and secondary installation."""
+# SPDX-License-Identifier: Apache-2.0
+"""Guarded ULX5M-GS bootloader and runtime installation.
 
+Packaged images by default; --from-build selects qualified local outputs.
+Default preflight is offline. No flash writes without separate authorization.
+"""
+
+import argparse
 import hashlib
+import json
 import os
-import platform
-import pathlib
+from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 
-if not __debug__:
-    raise RuntimeError("Do not run with Python optimization enabled")
-root = pathlib.Path(__file__).resolve().parent.parent
-# Match the WSL detection used by scripts/start-openocd.sh.
-is_wsl = sys.platform == "linux" and (
-    bool(os.environ.get("WSL_DISTRO_NAME"))
-    or bool(os.environ.get("WSL_INTEROP"))
-    or "microsoft" in platform.release().lower()
-)
+ROOT = Path(__file__).resolve().parents[1]
+BOOT = ROOT / 'bootloader-serv'
+BUILD = BOOT / 'build-ulx5m-gs'
+BUILD_PRIMARY = BUILD / 'bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit'
+BUILD_SECONDARY = BUILD / 'runtime-secondary/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit'
+PACKAGE_PRIMARY = ROOT / 'bin/fpga_ulx5m_gs_bootloader.bit'
+PACKAGE_SECONDARY = ROOT / 'bin/fpga_ulx5m_gs_runtime.bit'
+PRIMARY = PACKAGE_PRIMARY
+SECONDARY = PACKAGE_SECONDARY
+FROM_BUILD = False
+WRITE_POSSIBLE = False
+PRIMARY_CONFIRM = 'I_AUTHORIZE_ULX5M_RUNTIME_PRIMARY_512K_WITH_VERIFIED_ROLLBACK'
+SECONDARY_CONFIRM = 'REPLACE-SECONDARY-0x201000'
 
-if sys.platform == "win32":
-    environment = "Windows"
-    loader = root / "bin/openFPGALoader.exe"
-elif is_wsl:
-    environment = "Ubuntu/Linux under WSL (Windows JTAG)"
-    loader = root / "bin/openFPGALoader.exe"
-    if not shutil.which("wslpath"):
-        sys.exit("ERROR: WSL requires wslpath for Windows JTAG file paths.")
-    if not (os.environ.get("WSL_INTEROP")
-            or pathlib.Path("/proc/sys/fs/binfmt_misc/WSLInterop").exists()
-            or shutil.which("cmd.exe")):
-        sys.exit("ERROR: Windows interoperability is unavailable in WSL.")
-    # Keep flash images and backups on a Windows-mounted drive.
-    windows_root = subprocess.check_output(
-        ["wslpath", "-w", str(root)], text=True
-    ).strip()
-    if not (len(windows_root) >= 3 and windows_root[0].isascii()
-            and windows_root[0].isalpha() and windows_root[1:3] == ":\\"):
-        sys.exit("ERROR: Under WSL, use a repository on a Windows drive (e.g. /mnt/c).")
-elif sys.platform == "linux":
-    environment = "Native Linux"
-    native_loader = shutil.which("openFPGALoader")
-    if not native_loader:
-        sys.exit("ERROR: Native openFPGALoader not found on PATH.")
-    loader = pathlib.Path(native_loader)
-else:
-    sys.exit(f"ERROR: Unsupported platform: {sys.platform}")
-
-if not loader.is_file():
-    sys.exit(f"ERROR: openFPGALoader not found: {loader}")
-loader = str(loader)
-print(f"Environment: {environment}", flush=True)
-print(f"Executable:  {loader}", flush=True)
-expected_version = "openFPGALoader v1.2.0"
-try:
-    actual_version = subprocess.check_output(
-        [loader, "--version"], stderr=subprocess.STDOUT, text=True
-    ).strip()
-except (OSError, subprocess.CalledProcessError) as exc:
-    sys.exit(f"ERROR: Cannot execute {loader}: {exc}")
-print(f"Version:     {actual_version}", flush=True)
-if actual_version != expected_version:
-    sys.exit(f"ERROR: Unsupported openFPGALoader version. Expected: {expected_version}")
+# Only these existing host utilities can be delegated to Windows Python.
+USB_HELPERS = ('ulx5m_runtime.py', 'ulx5m_dfu_update.py')
 
 
-write_attempted = False
+def is_wsl():
+    release = Path('/proc/sys/kernel/osrelease')
+    return release.is_file() and 'microsoft' in release.read_text(encoding='ascii').lower()
 
 
-def stop(message, hardware_hint=False):
-    print(f"\nERROR: {message}", file=sys.stderr)
-    if hardware_hint:
-        print("Check the ULX5M and Tigard connections and power.\n"
-              "With both powered off, set both SW1 switches ON.\n"
-              "Power the ULX5M first, then the Tigard.\n"
-              "Check that no other application is using the Tigard.", file=sys.stderr)
-    if write_attempted:
-        print("A flash write was attempted. Flash contents may have changed.\n"
-              "Keep all backups; do not restart blindly.", file=sys.stderr)
+def run(*args):
+    command = [str(arg) for arg in args]
+    print('[RUN]', subprocess.list2cmdline(command), flush=True)
+    subprocess.run(command, cwd=BOOT, check=True)
+
+
+def winpath(path):
+    return subprocess.check_output(['wslpath', '-w', str(path.resolve())], text=True).strip()
+
+
+def windows_usb(script=None, *args):
+    # Keep the DLL directory handle alive throughout the delegated USB call.
+    # The tests directory must be importable when using runpy rather than -c.
+    bin_dir = ROOT / 'bin'
+    if not (bin_dir / 'libusb-1.0.dll').is_file():
+        raise ValueError('Missing repository bin/libusb-1.0.dll')
+    os.environ['PATH'] = str(bin_dir) + os.pathsep + os.environ.get('PATH', '')
+    with os.add_dll_directory(str(bin_dir)):
+        import usb.backend.libusb1
+        if usb.backend.libusb1.get_backend() is None:
+            raise ValueError('No Windows libusb backend; check repository DLL and PyUSB.')
+        if script:
+            if script not in USB_HELPERS:
+                raise ValueError('Unknown USB helper')
+            path = BOOT / 'tests' / script
+            sys.path.insert(0, str(path.parent))
+            sys.argv = [str(path), *(str(arg) for arg in args)]
+            runpy.run_path(str(path), run_name='__main__')
+
+
+def usb_command(script=None, *args):
+    if is_wsl():
+        launcher = shutil.which('py.exe')
+        if launcher is None:
+            raise ValueError('Windows py.exe not found on WSL PATH; install native Windows Python.')
+        # Invoke this same file rather than forwarding a multi-line -c command
+        # through WSL/Windows quoting. Never require USB passthrough to WSL.
+        command = [launcher, '-3', winpath(Path(__file__)), '_windows-usb']
+        if script:
+            command += [script, *(winpath(arg) if isinstance(arg, Path) else arg for arg in args)]
+        run(*command)
+    elif sys.platform == 'win32':
+        command = [sys.executable, Path(__file__).resolve(), '_windows-usb']
+        if script:
+            command += [script, *args]
+        run(*command)
+    elif script:
+        run(sys.executable, BOOT / 'tests' / script, *args)
     else:
-        print("No flash programming was attempted.", file=sys.stderr)
-    sys.exit(1)
+        run(sys.executable, '-c', 'import usb.backend.libusb1, sys; '
+            'sys.exit(0) if usb.backend.libusb1.get_backend() else sys.exit(1)')
 
 
-def jtag(*args):
-    # Only pathlib.Path arguments are filenames; options and offsets are not.
-    # wslpath also handles output files that do not exist yet.
-    command = [loader, "-c", "tigard", "--freq", "1000k"]
-    for arg in args:
-        if is_wsl and isinstance(arg, pathlib.Path):
-            command.append(subprocess.check_output(
-                ["wslpath", "-w", str(arg)], text=True
-            ).strip())
-        else:
-            command.append(str(arg))
-    print(f"\n[JTAG] {subprocess.list2cmdline(command)}", flush=True)
-    try:
-        result = subprocess.run(command, check=False,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, errors="replace")
-    except OSError as exc:
-        stop(f"Cannot run openFPGALoader: {exc}", hardware_hint=True)
-    print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", flush=True)
-    if result.returncode != 0:
-        stop(f"openFPGALoader exited with status {result.returncode} during {args[0]}.",
-             hardware_hint=True)
-    return result.stdout.lower()
-
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
-
-def read_bitstream(relative_path, maximum_size):
-    path = root / relative_path
-    try:
-        data = path.read_bytes()
-    except OSError as exc:
-        sys.exit(f"ERROR: Cannot read {relative_path}: {exc}")
-    if not 0 < len(data) <= maximum_size:
-        sys.exit(f"ERROR: Invalid bitstream size for {relative_path}: {len(data)} bytes")
-    if data[:4] != bytes.fromhex("d901ed96"):
-        sys.exit(f"ERROR: Invalid GateMate bitstream header: {relative_path}")
-    return data
+def helper(script, *args):
+    run(sys.executable, BOOT / 'tests' / script, *args)
 
 
-def verify_release_hash(relative_path, data):
-    # Match inventory.sh: two spaces separate the hash and the filename,
-    # and filenames are relative to the directory containing the manifest.
-    manifest = root / "bin/INVENTORY.sha256"
-    name = (root / relative_path).relative_to(manifest.parent).as_posix()
-    try:
-        lines = manifest.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeError) as exc:
-        sys.exit(f"ERROR: Cannot read {manifest}: {exc}. No flash operations attempted.")
-
-    matches = []
-    for line in lines:
-        recorded_hash, separator, recorded_name = line.partition("  ")
-        if separator and recorded_name == name:
-            matches.append(recorded_hash)
-
-    if len(matches) != 1:
-        sys.exit(f"ERROR: Expected exactly one entry for {name} in bin/INVENTORY.sha256; "
-                 f"found {len(matches)}. No flash operations attempted.")
-
-    expected = matches[0].lower()
-    if len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected):
-        sys.exit(f"ERROR: Invalid SHA-256 for {name} in bin/INVENTORY.sha256. "
-                 "No flash operations attempted.")
-
-    actual = sha(data)
-    print(f"\nFile:      {relative_path}")
-    print(f"Size:      {len(data)} bytes")
-    print(f"Inventory: {expected}")
-    print(f"Current:   {actual}")
-    if expected != actual:
-        sys.exit(f"ERROR: File SHA-256: DIFFERENT ({relative_path} does not match "
-                 "bin/INVENTORY.sha256). No flash operations attempted.")
-    print(f"File SHA-256: SAME ({relative_path} matches bin/INVENTORY.sha256)")
+def make(target, seed, primary=False):
+    args = ['make', '-f', 'Makefile.ulx5m-gs', target, 'SEED=%d' % seed]
+    if primary:
+        args += ['DFU_FULL_IMAGE=1', 'RUNTIME_WINDOW=1']
+    run(*args)
 
 
-def stage(number, message):
-    print(f"\n=== Step {number}/7: {message} ===", flush=True)
+def seed_from_receipt(image):
+    receipt = json.loads((image.parent / 'build.ok').read_text(encoding='ascii'))
+    seed = receipt['seed']
+    if type(seed) is not int or seed < 0:
+        raise ValueError('Invalid seed in receipt for ' + str(image))
+    return seed
 
 
-stage(1, "Verify local installation bitstreams (no hardware writes)")
-primary_path = "bin/fpga_ulx5m_gs_bootloader.bit"
-secondary_path = "bin/fpga_ulx5m_gs_blinky.bit"
-primary = read_bitstream(primary_path, 0x80000)
-secondary = read_bitstream(secondary_path, 0x1ff000)
-verify_release_hash(primary_path, primary)
-verify_release_hash(secondary_path, secondary)
-stage(2, "Detect ULX5M over JTAG (read-only)")
-print("Hardware: both SW1 switches ON; power ULX5M first, then Tigard.", flush=True)
-if "0x20000001" not in jtag("--detect"):
-    stop("Expected GateMate JTAG ID 0x20000001 not found.", hardware_hint=True)
-folder = root / "ulx5m-factory-backup"
-try:
-    folder.mkdir()  # refuses to overwrite an existing session
-except FileExistsError:
-    stop(f"Backup folder already exists: {folder}\n"
-         "Rename or move the previous backup folder before retrying. "
-         "Do not delete original factory backups.")
-except OSError as exc:
-    stop(f"Cannot create backup folder {folder}: {exc}")
+def image_digest(image):
+    return hashlib.sha256(image.read_bytes()).hexdigest()
 
-def dump(name):
-    data = bytearray()
-    print(f"[READ] ULX5M SPI flash -> {folder / name} (4 MiB, 32 chunks)", flush=True)
-    for offset in range(0, 0x400000, 0x20000):
-        chunk = folder / (name + ".chunk")
-        log = jtag("--dump-flash", "--file-size", 0x20000, "-o", offset, chunk)
-        if "read flash fail" in log or "read id failed" in log:
-            stop(f"SPI flash read failed at offset 0x{offset:06X}. "
-                 "JTAG detection alone does not confirm SPI flash access.\n"
-                 f"Incomplete backup directory retained: {folder}", hardware_hint=True)
-        if "read flash jedec id: 0x1f4216" not in log:
-            stop(f"Expected SPI flash JEDEC ID 0x1F4216 not confirmed at offset "
-                 f"0x{offset:06X}. Backup stopped.\n"
-                 f"Incomplete backup directory retained: {folder}", hardware_hint=True)
+
+def primary_options():
+    return () if FROM_BUILD else ('--packaged',)
+
+
+def qualify_primary():
+    digest = image_digest(PRIMARY)
+    helper('ulx5m_flash_install.py', 'preflight', '--runtime-primary', *primary_options())
+    if image_digest(PRIMARY) != digest:
+        raise ValueError('Primary image changed during qualification')
+    return digest
+
+
+def qualify_secondary():
+    digest = image_digest(SECONDARY)
+    if FROM_BUILD:
+        make('runtime-secondary-qualify', seed_from_receipt(SECONDARY))
+    else:
+        sys.path.insert(0, str(BOOT / 'tests'))
+        from ulx5m_flash_install import packaged_image
+        if hashlib.sha256(packaged_image('secondary')).hexdigest() != digest:
+            raise ValueError('Secondary image differs from trusted package')
+    helper('ulx5m_dfu_update.py', '--runtime-image', '--image', SECONDARY)
+    if image_digest(SECONDARY) != digest:
+        raise ValueError('Secondary image changed during qualification')
+    return digest
+
+
+def preflight():
+    qualify_primary()
+    qualify_secondary()
+    print('[PASS] Both images qualified offline; no hardware accessed.')
+
+
+def build(seed):
+    run('bash', ROOT / 'scripts/check-ulx5m-oss-cad-suite.sh')
+    make('build', seed, primary=True)
+    make('runtime-secondary-build', seed)
+    preflight()
+
+
+def prompt(message, token):
+    # Require interactive, separate authorization; EOF or a wrong answer stops.
+    if not sys.stdin.isatty():
+        raise ValueError('Hardware stages require an interactive terminal.')
+    print('\n' + message, flush=True)
+    answer = input('Type %s to continue: ' % token).strip()
+    # Readiness is case-insensitive; flash-write authorization remains exact.
+    if (answer.upper() if token == 'READY' else answer) != token:
+        raise ValueError('Cancelled; no further operations performed.')
+
+
+def claim():
+    usb_command('ulx5m_runtime.py', 'claim-dfu')
+
+
+def detect_with_retry(detect):
+    # Retry only the read-only IDCODE check; never retry SRAM or flash writes.
+    # A missing tool or invalid tool version is not a transient JTAG failure.
+    while True:
+        for attempt in range(1, 4):
+            print('[CHECK] JTAG detection %d/3' % attempt, flush=True)
+            try:
+                detect()
+                return
+            except subprocess.CalledProcessError as exc:
+                for output in (exc.stdout, exc.stderr):
+                    if output:
+                        print(output, end='' if output.endswith('\n') else '\n', flush=True)
+                print('[WARN]', exc, flush=True)
+            except ValueError as exc:
+                if 'incorrect/missing GateMate JTAG IDCODE' not in str(exc):
+                    raise
+                print('[WARN]', exc, flush=True)
+            if attempt < 3:
+                time.sleep(2)
+        prompt('JTAG detection failed. Check Tigard USB and power-cycle both boards.\n'
+               'SW1 ON/ON; power ULX5M then Tigard, without pressing BTN2.\n'
+               'Type READY to retry detection, or press Enter to cancel.', 'READY')
+
+
+def test_primary():
+    digest = qualify_primary()
+    usb_command()
+    prompt('Power off both boards; set SW1 ON/ON. Power ULX5M then Tigard.\n'
+           'Do not press BTN2 yet.', 'READY')
+    # Reuse the guarded installer's JTAG ID check and path conversion. SRAM only.
+    sys.path.insert(0, str(BOOT / 'tests'))
+    from ulx5m_flash_install import detect, jtag, toolpath
+    detect_with_retry(detect)
+    prompt('Hold BTN2 BEFORE starting the SRAM load and keep holding until it finishes.', 'READY')
+    if hashlib.sha256(PRIMARY.read_bytes()).hexdigest() != digest:
+        raise ValueError('Primary image changed after qualification')
+    jtag('-m', toolpath(PRIMARY))
+    prompt('Keep BTN2 held until the primary has started (D4 lights), then release.\n'
+           'Keep both boards powered and native USB connected.', 'READY')
+    claim()
+    print('[CHECK] Verify DFU remains available beyond the startup window.', flush=True)
+    time.sleep(15)
+    claim()
+    print('[PASS] SRAM primary USB claim and hold verified; no flash written.')
+    print('[PASS] SRAM-tested primary SHA256:', digest)
+    return digest
+
+
+def probe_flash(jtag, toolpath, require_flash_id, native_sample=None):
+    # Use the same 1 MHz path as the guarded installer. An IDCODE alone does
+    # not establish SPI receive alignment; reject shifted or differing reads.
+    BUILD.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='jtag-probe-', dir=BUILD) as directory:
+        sample = Path(directory) / 'sample.bin'
+        reference = None
+        for attempt in range(1, 7):
+            if sample.exists():
+                sample.unlink()
+            print('[CHECK] Read-only flash sample %d/6' % attempt, flush=True)
+            output = jtag('--dump-flash', '--file-size', '4096', '-o', '0',
+                          toolpath(sample), capture=True)
+            require_flash_id(output, 0)
+            data = sample.read_bytes()
+            if len(data) != 4096 or (native_sample is None and data[:4] != bytes.fromhex('d901ed96')):
+                raise ValueError('Invalid flash sample length or GateMate sync; no flash written')
+            if native_sample is not None and data != native_sample:
+                raise ValueError('JTAG sample differs from native SPI sample; no flash written')
+            if reference is not None and data != reference:
+                raise ValueError('Repeated flash samples differ; no flash written')
+            reference = data
+        print('[PASS] Six identical 4096-byte flash reads; SHA256:',
+              hashlib.sha256(reference).hexdigest(), flush=True)
+
+
+def test_jtag_flash(native_sample=None):
+    prompt('Power off both boards completely. Reseat BOTH SW1 sections fully OFF then ON.\n'
+           'Leave SW1 ON/ON. Power ULX5M then Tigard, WITHOUT pressing BTN2.\n'
+           'Keep Tigard connected. This stage only reads flash.', 'READY')
+    sys.path.insert(0, str(BOOT / 'tests'))
+    from ulx5m_flash_install import detect, jtag, toolpath, require_flash_id
+    detect_with_retry(detect)
+    probe_flash(jtag, toolpath, require_flash_id, native_sample)
+
+
+def native_snapshot(directory, name):
+    output = directory / name
+    run(sys.executable, ROOT / 'scripts/ulx5m-usb-maintenance.py',
+        'factory-read', '--output', output)
+    data = output.read_bytes()
+    if len(data) != 0x400000:
+        raise ValueError('Incomplete independent native SPI flash read')
+    return output, data
+
+
+def install_tested_primary(digest, inspect_only=False):
+    global WRITE_POSSIBLE
+    if hashlib.sha256(PRIMARY.read_bytes()).hexdigest() != digest:
+        raise ValueError('Primary image changed after SRAM test; retest before writing')
+    # Read the flash through the SRAM-loaded primary before resetting it for
+    # JTAG. All-FF alone cannot establish correct JTAG receive alignment.
+    BUILD.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix='factory-native-', dir=BUILD))
+    print('[RECOVERY] Native SPI reference:', directory, flush=True)
+    native_path, native = native_snapshot(directory, 'flash-before-native.bin')
+    sys.path.insert(0, str(BOOT / 'tests'))
+    from ulx5m_flash_install import factory_flash_kind
+    print('[CHECK] Initial flash:', factory_flash_kind(native), flush=True)
+    # Cold JTAG access and correct SPI alignment are distinct checks. Perform
+    # both before requesting authorization, then let the guarded installer
+    # independently check all 4 MiB twice before any persistent write.
+    test_jtag_flash(native[:4096])
+    reference_args = ('--native-reference', native_path, '--native-sha256',
+                      hashlib.sha256(native).hexdigest())
+    if inspect_only:
+        helper('ulx5m_flash_install.py', 'install', '--runtime-primary', *primary_options(),
+               '--expected-sha256', digest, '--no-auto-rollback', *reference_args,
+               '--inspect-only', '--confirm', 'READ-ONLY')
+        return
+    prompt('Keep both boards powered; do not change SW1 or press BTN2.\n'
+           'The guarded installer will check JTAG, retain two 4 MiB backups,\n'
+           'replace only the 512 KiB primary, and verify all flash.\n'
+           'Retain its recovery session. Do not disconnect power during writes.\n'
+           'Tested primary SHA256: ' + digest, PRIMARY_CONFIRM)
+    if hashlib.sha256(PRIMARY.read_bytes()).hexdigest() != digest:
+        raise ValueError('Primary image changed after SRAM test; retest before writing')
+    WRITE_POSSIBLE = True
+    helper('ulx5m_flash_install.py', 'install', '--runtime-primary', *primary_options(),
+           '--expected-sha256', digest, '--no-auto-rollback', *reference_args, '--confirm', PRIMARY_CONFIRM)
+    print('[PASS] Primary installer completed; retain its recovery directory.')
+
+
+def install_primary():
+    install_tested_primary(test_primary())
+
+
+def test_factory_flash():
+    install_tested_primary(test_primary(), inspect_only=True)
+
+
+def resume_primary(digest):
+    # Repeat the volatile test so the independent native SPI snapshot is
+    # obtained from the tested image on this board, not a stale USB session.
+    if qualify_primary() != digest:
+        raise ValueError('Primary image changed since previous SRAM test')
+    if test_primary() != digest:
+        raise ValueError('Primary image changed during repeated SRAM test')
+    install_tested_primary(digest)
+
+
+def verify_secondary_flash(before, after, image):
+    # The firmware erases only sectors touched by the image. The remainder
+    # of the last sector must be erased; all other bytes must be unchanged.
+    start = 0x201000
+    end = start + ((len(image) + 4095) // 4096) * 4096
+    expected = before[:start] + image.ljust(end - start, b'\xff') + before[end:]
+    if len(before) != 0x400000 or len(after) != 0x400000 or end > 0x400000 or after != expected:
+        raise ValueError('Secondary full-chip verification mismatch; retain recovery files')
+
+
+def install_secondary():
+    global WRITE_POSSIBLE
+    digest = qualify_secondary()
+    usb_command()
+    prompt('Power off both boards; set SW1 OFF/OFF. Leave Tigard off.\n'
+           'Hold BTN2 before powering ULX5M, release after D4 lights.\n'
+           'Connect native USB and keep the board powered.', 'READY')
+    claim()
+    if image_digest(SECONDARY) != digest:
+        raise ValueError('Secondary image changed after qualification')
+    image = SECONDARY.read_bytes()
+    if hashlib.sha256(image).hexdigest() != digest:
+        raise ValueError('Secondary image changed before native SPI backup')
+    BUILD.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix='factory-secondary-', dir=BUILD))
+    print('[RECOVERY] Secondary flash reference:', directory, flush=True)
+    _, before = native_snapshot(directory, 'flash-before-secondary.bin')
+    prompt('Replace secondary at 0x201000 (not atomic). SHA256: ' + digest + '\n'
+           'Keep power connected; on failure recover with BTN2, not normal boot.', SECONDARY_CONFIRM)
+    # The updater independently checks this hash, firmware profile and JEDEC.
+    if image_digest(SECONDARY) != digest:
+        raise ValueError('Secondary image changed after authorization')
+    WRITE_POSSIBLE = True
+    usb_command('ulx5m_dfu_update.py', '--runtime-image', '--image', SECONDARY,
+                '--expected-sha256', digest, '--confirm', SECONDARY_CONFIRM, '--execute')
+    _, after = native_snapshot(directory, 'flash-after-secondary.bin')
+    verify_secondary_flash(before, after, image)
+    print('[PASS] Secondary and entire 4 MiB flash verified; bytes outside touched sectors unchanged.')
+
+
+def test_return():
+    usb_command()
+    prompt('With SW1 OFF/OFF, power-cycle ULX5M WITHOUT holding BTN2.\n'
+           'Wait for the walking LEDs and runtime USB enumeration (after the boot window).', 'READY')
+    usb_command('ulx5m_runtime.py', 'enter-dfu')
+    time.sleep(20)
+    claim()
+    print('[PASS] USB-only return to primary DFU verified; board left in DFU.')
+
+
+def install():
+    preflight()
+    install_primary()
+    install_secondary()
+    test_return()
+
+
+def report_stop():
+    if WRITE_POSSIBLE:
+        print('No further stages run. Flash may have changed; retain recovery backups.\n'
+              'Do not blindly repeat the full install.', file=sys.stderr)
+    else:
+        print('No flash programming was attempted by this invocation.', file=sys.stderr)
+
+
+def main(argv=None, legacy=False):
+    global PRIMARY, SECONDARY, FROM_BUILD, WRITE_POSSIBLE
+    WRITE_POSSIBLE = False
+    # Internal subprocess entry point for native Windows USB access from WSL.
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ['_windows-usb']:
+        if sys.platform != 'win32':
+            print('[STOP] Windows USB helper requires native Windows Python.', file=sys.stderr)
+            return 1
         try:
-            part = chunk.read_bytes()
-        except OSError as exc:
-            stop(f"Cannot read backup chunk {chunk}: {exc}")
-        if len(part) != 0x20000:
-            stop(f"Incomplete flash read at offset 0x{offset:06X}: "
-                 f"expected 131072 bytes, received {len(part)} bytes.")
-        data.extend(part)
-        chunk.unlink()
-        print(f"[READ] {name}: {len(data) // 0x20000}/32 chunks; "
-              f"{len(data)}/{0x400000} bytes", flush=True)
-    (folder / name).write_bytes(data)
-    print(f"[SAVED] {name}: {len(data)} bytes; SHA-256 {sha(data)}", flush=True)
-    return bytes(data)
+            windows_usb(*argv[1:])
+        except (OSError, ValueError, ImportError) as exc:
+            print('[STOP]', exc, file=sys.stderr)
+            return 1
+        return 0
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mode', nargs='?', default='preflight', choices=(
+        'preflight', 'build', 'claim', 'test-primary', 'test-jtag-flash', 'test-factory-flash', 'install-primary',
+        'resume-primary', 'install-secondary', 'test-return', 'enter-dfu', 'install'),
+        help='install guides both writes; other modes allow safe stage-by-stage use')
+    parser.add_argument('--from-build', action='store_true', help='use both locally qualified build outputs')
+    parser.add_argument('--seed', type=int, help='build only; default 160, existing receipts used otherwise')
+    parser.add_argument('--tested-primary-sha256', help='resume-primary only; SHA256 from a successful physical SRAM/USB test on this board')
+    parser.add_argument('--verbose', action='store_true', help='enter-dfu only; trace USB discovery and claim attempts')
+    args = parser.parse_args(argv)
+    if args.verbose and args.mode != 'enter-dfu':
+        parser.error('--verbose is only valid with enter-dfu')
+    if args.mode == 'resume-primary':
+        digest = args.tested_primary_sha256 or ''
+        if len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
+            parser.error('resume-primary requires the lowercase SHA256 of the physically tested primary')
+    elif args.tested_primary_sha256 is not None:
+        parser.error('--tested-primary-sha256 is only valid with resume-primary')
+    if args.seed is not None and (args.mode != 'build' or args.seed < 1):
+        parser.error('--seed must be positive and is only valid with build')
+    image_modes = ('preflight', 'build', 'test-primary', 'test-factory-flash', 'install-primary', 'resume-primary',
+                   'install-secondary', 'install')
+    if args.from_build and args.mode not in image_modes:
+        parser.error('--from-build is only valid for image qualification and installation stages')
+    source = args.mode == 'build' or args.from_build or (legacy and args.mode in image_modes)
+    if sys.platform not in ('linux', 'win32'):
+        parser.error('Use Windows, WSL or native Linux.')
+    if sys.platform == 'win32' and source:
+        parser.error('Use WSL or native Linux for source-build qualification and installation.')
+    if not __debug__:
+        parser.error('Do not run with Python optimization enabled.')
+    previous = PRIMARY, SECONDARY, FROM_BUILD
+    PRIMARY, SECONDARY = (BUILD_PRIMARY, BUILD_SECONDARY) if source else (PACKAGE_PRIMARY, PACKAGE_SECONDARY)
+    FROM_BUILD = source
+    try:
+        if args.mode == 'build':
+            build(args.seed if args.seed is not None else 160)
+        elif args.mode == 'resume-primary':
+            resume_primary(args.tested_primary_sha256)
+        elif args.mode == 'enter-dfu':
+            usb_command('ulx5m_runtime.py', 'enter-dfu', *(['--verbose'] if args.verbose else []))
+        else:
+            {'preflight': preflight, 'claim': claim, 'test-primary': test_primary, 'test-jtag-flash': test_jtag_flash,
+             'test-factory-flash': test_factory_flash, 'install-primary': install_primary, 'install-secondary': install_secondary,
+             'test-return': test_return, 'install': install}[args.mode]()
+    except (OSError, ValueError, RuntimeError, ImportError, KeyError, EOFError, subprocess.CalledProcessError) as exc:
+        print('[STOP]', exc, file=sys.stderr)
+        report_stop()
+        return 1
+    except KeyboardInterrupt:
+        print('\n[STOP] Interrupted.', file=sys.stderr)
+        report_stop()
+        return 130
+    finally:
+        PRIMARY, SECONDARY, FROM_BUILD = previous
+    return 0
 
-stage(3, "Back up existing SPI flash twice (read-only)")
-print("These backups preserve the original flash; they will NOT be programmed back.", flush=True)
-original = dump("factory-a.bin")
-if original != dump("factory-b.bin"):
-    stop("Factory backups differ. Keep both backups and investigate before retrying.")
-print("[PASS] Both original full-chip backups match byte for byte.", flush=True)
-stage(4, "Prepare NEW installation images and authorize flash programming")
-# Pad only the primary partition and the secondary's final erase sector.
-primary = primary.ljust(0x80000, b"\xff")
-secondary = secondary.ljust((len(secondary) + 4095) // 4096 * 4096, b"\xff")
-expected = bytearray(original)
-expected[:len(primary)] = primary
-expected[0x201000:0x201000 + len(secondary)] = secondary
-images = [
-    (0, primary, primary_path, "install-bootloader.bin", "SERV bootloader"),
-    (0x201000, secondary, secondary_path, "install-blinky.bin", "Blinky application"),
-]
-for offset, payload, source, name, description in images:
-    path = folder / name
-    path.write_bytes(payload)
-    print(f"[PREPARE] {source} -> {path}", flush=True)
-    print(f"          {description}: {len(payload)} bytes including 0xFF padding", flush=True)
-    print(f"          Flash payload: 0x{offset:06X}..0x{offset + len(payload) - 1:06X}", flush=True)
 
-if original == expected:
-    print("[INFO] Existing flash already matches both intended installation images.\n"
-          "Continuing will still erase and reprogram the same data.", flush=True)
-print("\nThe next steps ERASE and WRITE persistent SPI flash using the NEW installation images.\n"
-      "The original factory-a.bin and factory-b.bin backups will remain on this computer.\n"
-      "Flash erase granularity may extend beyond the payload; full-chip readback checks preservation.\n"
-      "Do not disconnect power or JTAG during programming or verification.", flush=True)
-if input("Type INSTALL-ULX5M to program the NEW bootloader and Blinky images: ") != "INSTALL-ULX5M":
-    stop("Installation cancelled; factory backups retained.")
-for offset, payload, source, name, description in images:
-    path = folder / name
-    if offset == 0:
-        stage(5, "Program NEW persistent SERV bootloader, then verify full flash")
-    else:
-        stage(6, "Program NEW Blinky application, then verify full flash")
-    print(f"[WRITE] {path} -> ULX5M SPI flash at 0x{offset:06X}", flush=True)
-    print(f"        Source: {source}; {len(payload)} bytes including padding.\n"
-          "        Erasing/programming now; programmer output follows when the command returns.", flush=True)
-    write_attempted = True
-    jtag("-f", "-o", offset, path)
-    # Verify the entire chip before proceeding to another write.
-    print(f"[VERIFY] Read back all 4 MiB after programming {description}.", flush=True)
-    if offset == 0:
-        intermediate = primary + original[len(primary):]
-        if dump("after-primary.bin") != intermediate:
-            stop("Primary verification failed. Secondary write not attempted.")
-        print("[PASS] Bootloader verified; all other flash bytes match original.", flush=True)
-    else:
-        if dump("after-secondary.bin") != expected:
-            stop("Final full-chip verification failed.")
-        print("[PASS] Both installed images verified; unrelated flash bytes unchanged.", flush=True)
-stage(7, "Flash installation complete")
-print("PASS: full flash verified; original backups retained", flush=True)
-print(f"Backups: {folder / 'factory-a.bin'} and {folder / 'factory-b.bin'}", flush=True)
-print("Next: power off Tigard and ULX5M, disconnect Tigard, set both SW1 switches OFF.\n"
-      "Power on ULX5M and test automatic Blinky boot and BTN2 DFU recovery.\n"
-      "These functional tests are not performed by this script.", flush=True)
+if __name__ == '__main__':
+    sys.exit(main())

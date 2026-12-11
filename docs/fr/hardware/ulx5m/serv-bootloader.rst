@@ -31,19 +31,21 @@ dans ``bootloader-serv/build-ulx5m-gs/``. Voir ``bin/README.md`` et
 ``bin/INVENTORY.sha256`` pour les empreintes exactes. Ne pas intervertir
 les images primaire et secondaire. La sonde USB PicoRV32 n'est plus fournie.
 
-Utiliser ``scripts/install-ulx5m-runtime.py`` pour la procédure protégée.
-Elle utilise les fichiers de compilation qualifiés, et non les copies dans
-``bin/``. Les empreintes des images fournies ne remplacent ni la qualification,
-ni les sauvegardes, ni l'autorisation explicite d'écrire en flash.
+Utiliser ``scripts/factory-install-ulx5m-bootloader.py`` pour l'installation
+protégée. Par défaut, le script vérifie les empreintes de référence et les
+entrées d'inventaire des deux images fournies. L'option ``--from-build``
+sélectionne les deux images compilées et qualifiées localement. Les deux
+modes exigent les contrôles matériels, les sauvegardes et des autorisations
+d'écriture distinctes.
 
 Avec SW1 OFF/OFF, démarrer à froid sans BTN2 et attendre les LED défilantes.
 Il s'agit du mode runtime, pas du mode DFU. Depuis la racine du dépôt sous WSL :
 
 .. code-block:: bash
 
-   python3 scripts/install-ulx5m-runtime.py enter-dfu --verbose && \
+   python3 scripts/factory-install-ulx5m-bootloader.py enter-dfu --verbose && \
        sleep 20 && \
-       python3 scripts/install-ulx5m-runtime.py claim
+       python3 scripts/factory-install-ulx5m-bootloader.py claim
 
 Ces deux opérations ne programment pas la flash. L'hôte envoie DETACH une
 seule fois, redétecte la révision ``0002`` sur le même port USB physique et
@@ -51,6 +53,102 @@ maintient le primaire en ``dfuIDLE``. WSL appelle Python natif Windows.
 Le primaire reste en DFU après claim ; redémarrer à froid sans BTN2 avant
 chaque nouvel essai. Le blinky minimal exige la récupération par BTN2,
 car il ne permet pas le retour DFU par USB seul.
+
+Installation protégée du bootloader et du runtime
+-------------------------------------------------
+
+.. warning:: Programmation persistante de la mémoire flash.
+
+   Réservée à une ULX5M-GS V005. Une flash neuve ou effacée et un primaire
+   GateMate existant, avec ou sans secondaire à ``0x201000``, sont pris en
+   charge. Un contenu primaire non vide et non reconnu nécessite une
+   analyse de récupération distincte. Aucun bootloader ni blinky préalable
+   n'est nécessaire.
+
+Utiliser Tigard en logique 1,8 V, masse commune, VTGT déconnecté
+(:doc:`index`). Installer Python 3 et PyUSB. Utiliser openFPGALoader et
+la DLL libusb fournis sous Windows, ou openFPGALoader v1.2.0 validé et les
+permissions USB sous Linux natif. Sous WSL, conserver le dépôt sur un
+lecteur Windows (par exemple ``/mnt/c``) ; les accès USB et JTAG sont
+confiés à Windows. L'installation des images fournies sous Windows natif
+ne nécessite pas WSL, mais exige également une qualification matérielle.
+
+Depuis la racine du dépôt, la commande par défaut vérifie les deux images
+hors ligne. Seule la commande explicite ``install`` lance l'installation.
+
+**Ubuntu sous WSL (Bash)**
+
+.. code-block:: bash
+
+   cd /mnt/c/workspace/Hazard3-Doom
+   python3 scripts/factory-install-ulx5m-bootloader.py
+
+Pour inspecter la flash sans écriture (SRAM volatile et lectures seules) :
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py test-factory-flash
+
+Pour une installation explicitement autorisée :
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py install
+
+**Windows PowerShell (images fournies)**
+
+.. code-block:: powershell
+
+   cd C:\workspace\Hazard3-Doom
+   py -3 .\scripts\factory-install-ulx5m-bootloader.py preflight
+
+L'équivalent Windows de l'installation guidée est
+``py -3 .\scripts\factory-install-ulx5m-bootloader.py install``.
+Sous Linux natif, utiliser les mêmes commandes Python que sous WSL,
+depuis le dépôt local.
+
+Pour les développeurs, utiliser ``build --seed 160`` sous WSL ou Linux
+natif pour compiler et qualifier les deux images, puis
+``install --from-build`` pour les sélectionner. Cette option s'applique
+également aux étapes individuelles qui utilisent les images. Un reçu
+manquant ou périmé arrête la qualification. Ne pas régénérer l'inventaire
+pour contourner une différence d'empreinte.
+
+Suivre les instructions d'alimentation, SW1 et BTN2. Aucun périphérique
+USB ULX5M correspondant ne doit être présent avant le chargement SRAM.
+Confirmer ``PRIMARY-RUNNING`` uniquement si D4 s'allume et D7 clignote ;
+sinon appuyer sur Entrée pour annuler. Les voyants de configuration et la
+fin du transfert ne prouvent pas l'exécution. Le primaire est maintenu en
+DFU et les 4 Mio sont lus par SPI via USB natif. Pour la lecture JTAG à
+froid, laisser SW1 ON/ON ; les LED utilisateur peuvent rester éteintes.
+Six lectures JTAG identiques de 4 Kio et l'identifiant JEDEC
+AT25QL321 ``1F 42 16`` sont contrôlés avant l'autorisation du primaire.
+Deux sauvegardes JTAG intégrales doivent correspondre à la lecture SPI
+native indépendante, même pour une flash entièrement effacée. Chaque bloc
+de 128 Kio est comparé immédiatement ; toute différence ou erreur du
+programmeur arrête l'opération. Conserver les journaux ``jtag.log`` des
+transferts SRAM et flash dans ``factory-sram-*``, ``factory-jtag-probe-*``
+et ``flash-install-*``. Seule la
+partition primaire de 512 Kio est écrite, puis toute la flash est comparée
+au contenu attendu. Le secondaire est mis à jour par USB DFU natif à
+``0x201000``, avec une autorisation distincte liée au SHA-256 et une
+comparaison intégrale de la flash avant et après la mise à jour. Les
+secteurs non concernés restent inchangés ; les octets inutilisés du dernier
+secteur effacé doivent rester à ``0xFF``. La mise à jour n'est pas atomique.
+Le test final démarre le runtime à froid, vérifie le retour par USB et le
+maintien en DFU pendant 20 secondes.
+
+Utiliser ``--help`` pour les étapes séparées : ``test-primary``,
+``test-jtag-flash`` (primaire GateMate existant), ``test-factory-flash``,
+``install-primary``, ``resume-primary`` avec le SHA-256 précédemment testé
+en SRAM sur la même carte (répète les tests SRAM et les comparaisons), ``install-secondary``,
+``test-return``, ``enter-dfu`` et ``claim``. Conserver les sessions de
+récupération ``bootloader-serv/build-ulx5m-gs/flash-install-*``,
+``factory-native-*`` et ``factory-secondary-*`` dans le même dossier de
+compilation et les copier hors de ce dossier avant tout nettoyage. En cas
+d'échec, arrêter : aucune nouvelle tentative ni restauration automatique
+n'est effectuée par l'installateur. La récupération exige une analyse et
+une autorisation séparées. Ne pas utiliser Python -O.
 
 .. important:: Périmètre des procédures suivantes
 
@@ -75,80 +173,6 @@ et la carte Intergalaktik ULX5M-GS **V005**. Le petit processeur SERV RV32I
 utilisé par le bootloader ne doit pas être confondu avec le processeur
 Hazard3 destiné aux applications Doom. L'application secondaire vérifiée
 est une démonstration à LED défilantes, et non Doom.
-
-Ancienne version : première installation FWTN
----------------------------------------------
-
-.. note::
-
-   Cette procédure utilise des opérations de programmation et de relecture
-   de la mémoire flash via JTAG déjà vérifiées. La séquence d'installation
-   complète n'a pas encore été testée indépendamment sur une carte neuve.
-
-.. warning:: Programmation persistante de la mémoire flash.
-
-   Écriture persistante réservée à une ULX5M-GS V005 neuve, avec autorisation
-   explicite de remplacer la configuration d'usine. L'outil de maintenance
-   exige un secondaire existant et une compilation FWTF qualifiée ; ne pas
-   l'utiliser ici. Ne jamais installer FWTF comme primaire permanent.
-
-Aucune compilation nécessaire pour cette ancienne procédure. Obtenir les
-fichiers d’origine de la même ancienne version
-``bin/ulx5m_gs_bootloader.bit`` (FWTN) et ``bin/ulx5m_gs_blinky.bit``
-et le manifeste ``bin/INVENTORY.sha256`` de la même version. Utiliser Tigard, openFPGALoader
-v1.2.0 et Python 3. Sous Windows utiliser l'exécutable fourni ; sous Ubuntu
-natif installer v1.2.0 dans PATH et configurer les permissions USB.
-Sous WSL, le script utilise l’exécutable Windows fourni via
-l’interopérabilité Windows. Conserver le dépôt sur un lecteur Windows
-(par exemple ``/mnt/c``) ; aucun accès USB natif dans WSL n’est requis.
-
-Les deux appareils hors tension, régler SW1 ON/ON. Relier Tigard en logique
-1,8 V, masse commune, VTGT déconnecté ; vérifier les tensions (:doc:`index`).
-Alimenter d'abord ULX5M puis Tigard, BTN2 relâché. Attendre un seul IDCODE
-``0x20000001`` et JEDEC ``1F 42 16`` ; arrêter en cas d'anomalie.
-
-Avant tout accès JTAG, le script vérifie automatiquement les deux fichiers
-avec leurs entrées dans ``bin/INVENTORY.sha256``. Aucune saisie manuelle
-n'est nécessaire. Un manifeste absent, une entrée absente ou en double,
-un SHA-256 invalide ou différent arrête le script avant tout accès JTAG.
-Utiliser le manifeste de la même version de confiance ; ne pas le régénérer
-pour contourner une différence.
-
-Exécuter ``scripts/factory-install-ulx5m-bootloader.py`` depuis la racine
-du projet. Deux lectures indépendantes de 4 Mio par blocs de 128 Kio précèdent
-la confirmation d'écriture. Conserver les sauvegardes hors des dossiers de
-compilation. Le primaire occupe 512 Kio à zéro ; le secondaire commence à
-``0x201000``. Seuls la partition primaire et les secteurs occupés par le
-secondaire sont remplacés ; tout autre octet doit rester intact. Ne pas
-utiliser Python -O.
-
-**Windows PowerShell**
-
-.. code-block:: powershell
-
-   cd C:\workspace\Hazard3-Doom
-   py -3 .\scripts\factory-install-ulx5m-bootloader.py
-
-**Ubuntu sous WSL (Bash)**
-
-.. code-block:: bash
-
-   cd /mnt/c/workspace/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-**Native Ubuntu / Linux (Bash)**
-
-.. code-block:: bash
-
-   cd ~/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-Après PASS, couper les deux alimentations, débrancher Tigard, régler SW1
-OFF/OFF. Maintenir BTN2 avant la mise sous tension ; relâcher après détection
-USB ``1D50:614B``. Vérifier FWTN avec la requête d'identité ci-dessous.
-Redémarrer à froid sans BTN2 : attendre les LED défilantes du secondaire de
-démonstration. En cas d'échec, arrêter, conserver les sauvegardes et journaux,
-ne pas réessayer ni restaurer automatiquement. Aucun retour arrière automatique.
 
 Fonctions disponibles
 ---------------------
@@ -600,7 +624,8 @@ Installer un nouveau primaire persistant est une **opération de maintenance
 destructive distincte**. ``-m`` ne l'installe pas. L'outil protégé
 ``tests/ulx5m_flash_install.py`` prend en charge les sauvegardes, la
 vérification du primaire et les contrôles de restauration sur une flash
-déjà préparée ; ce n'est pas une recette pour une carte vierge. Conserver
+déjà préparée. Pour une carte vierge, utiliser l'installateur d'usine
+canonique décrit plus haut. Conserver
 deux sauvegardes indépendantes des 4 Mio et les empreintes d'images.
 
 Une mise à jour ``FWTF`` modifie le secondaire **en place** : une coupure

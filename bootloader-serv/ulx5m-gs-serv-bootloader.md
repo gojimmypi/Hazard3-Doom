@@ -319,11 +319,22 @@ release it after DFU startup. A `--probe` should now show `FWTN` instead of
 `FWTF`. On a separate BTN2-released cold boot with Tigard powered off,
 normal configuration should launch the walking-LED secondary.
 
-### Persistent primary installation: guarded maintenance only
+### Persistent primary installation: factory provisioning and guarded maintenance
 
 A new or blank board is **not** provisioned by simply running `build`.
-The primary installer, `tests/ulx5m_flash_install.py`, is intentionally
-restricted to a previously initialized flash with a present secondary.
+For initial provisioning of a new or erased board, use the canonical
+`../scripts/factory-install-ulx5m-bootloader.py` from the repository root
+with `test-factory-flash` for read-only inspection or `install` for guided
+installation of both packaged images. Use `install --from-build` for
+qualified local images. Before loading SRAM, no matching ULX5M USB device
+may be present. Confirm `PRIMARY-RUNNING` only when D4 lights and D7 blinks;
+otherwise cancel. During direct JTAG flash reads, user LEDs may remain dark.
+Each 128 KiB JTAG backup chunk is compared against native SPI immediately;
+any mismatch or programmer error stops inspection. Retain `jtag.log` in
+`factory-sram-*`, `factory-jtag-probe-*` and `flash-install-*`.
+The older direct maintenance invocation of
+`tests/ulx5m_flash_install.py` below requires a previously initialized
+flash with a present secondary.
 For an already provisioned, independently recoverable board, the supported
 maintenance workflow is: offline qualify candidate, JTAG-detect the device,
 run the guarded installer, retain its two equal full 4 MiB pre-install
@@ -345,8 +356,8 @@ python3 tests/ulx5m_flash_install.py install \
 **Do not run that install command on the proven golden primary as part of
 normal setup or merely to test new DFU firmware.** It is a maintenance
 operation that changes persistent flash, not a prerequisite for SRAM and
-USB testing. The installer refuses an erased/missing secondary and does
-not replace a factory-provisioning procedure for a blank chip. Preserve
+USB testing. Use the canonical factory installer for an erased/missing
+secondary or a blank chip instead of the legacy invocation above. Preserve
 `build-ulx5m-gs/flash-install-*` recovery sessions outside the build tree
 before cleaning or rebuilding. Restoring a recorded primary requires the
 separate guarded `restore` mode and its explicit authorization; it cannot

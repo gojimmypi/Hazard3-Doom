@@ -61,6 +61,35 @@ class Tests(unittest.TestCase):
         self.data = m.SYNC + bytes(range(256)) * 512
         self.device = Device(self.data)
 
+    def test_factory_read_blank_and_wrong_identity(self):
+        class FactoryDevice(Device):
+            profile = b'FWTF' + bytes(20)
+            def ctrl_transfer(self, kind, req, value, index, length, timeout):
+                assert kind == 0xc0
+                if req == 0x5d:
+                    return self.profile
+                return super().ctrl_transfer(kind, req, value, index, length, timeout)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m, 'FLASH_SIZE', 8192):
+            output = Path(tmp) / 'flash.bin'
+            dev = FactoryDevice(b'\xff' * 8192)
+            m.factory_read(dev, output)
+            self.assertEqual(output.read_bytes(), dev.data)
+            with self.assertRaises(FileExistsError):
+                m.factory_read(dev, output)
+            dev.profile = b'FWTN' + bytes(20)
+            with self.assertRaisesRegex(ValueError, 'FWTF'):
+                m.factory_read(dev, Path(tmp) / 'wrong.bin')
+            dev.profile = b'FWTF' + struct.pack('<5I', 1, 0, 0, 0, 0)
+            with self.assertRaisesRegex(ValueError, 'active or failed'):
+                m.factory_read(dev, Path(tmp) / 'armed.bin')
+
+    def test_factory_read_wsl_path_conversion(self):
+        with patch.object(m, 'is_wsl', return_value=True), \
+                patch.object(m.subprocess, 'check_output', return_value='C:\\path with spaces\\flash.bin\n'), \
+                patch.object(m, 'delegate') as delegate:
+            self.assertEqual(m.main(['factory-read', '--output', 'path with spaces/flash.bin']), 0)
+            delegate.assert_called_once_with(['factory-read', '--output', 'C:\\path with spaces\\flash.bin'])
+
     def test_probe(self):
         reference = self.data[:m.SAMPLE_SIZE]
         self.assertEqual(m.probe(self.device, m.digest(reference), sram=True), reference)

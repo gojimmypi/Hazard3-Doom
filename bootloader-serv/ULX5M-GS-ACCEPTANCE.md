@@ -30,7 +30,10 @@ possible user bitstream.
 - Alternatively, for `--install-primary`, an existing **FWTN** golden primary
   and that **same verified native LED secondary**, plus a Tigard JTAG adapter.
   The guarded installer refuses an apparently blank secondary. A completely
-  blank board requires a separately reviewed initial bring-up procedure.
+  blank board requires initial provisioning via the canonical
+  `scripts/factory-install-ulx5m-bootloader.py` from the repository root.
+  That workflow uses the FWTF-RUNTIME primary and runtime secondary; it is
+  distinct from this older reference acceptance runner.
 - **Native Linux:** Python 3, PyUSB with libusb-1.0, and USB permission to
   access `VID_1D50:PID_614B` as a normal user. USB probing/programming runs
   directly under Linux (no PowerShell or Windows executables).

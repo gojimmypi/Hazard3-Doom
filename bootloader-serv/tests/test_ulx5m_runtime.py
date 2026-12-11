@@ -92,6 +92,18 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'physical port path'):
             runtime.enter_dfu(lambda: [app], mock.Mock(), OSError)
 
+    def test_initial_discovery_diagnostics_do_not_send_detach(self):
+        app = FakeDevice(runtime.RUNTIME_REVISION, 1)
+        primary = FakeDevice(runtime.PRIMARY_REVISION, 2)
+        unknown = FakeDevice(0x1234, 1)
+        for devices, message in (([], 'no matching'), ([app, primary], 'multiple matching'),
+                                 ([primary], 'already active'), ([unknown], 'unsupported USB revision')):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                runtime.detach_runtime(lambda: devices, mock.Mock())
+        with self.assertRaisesRegex(ValueError, 'use enter-dfu'):
+            runtime.claim(app)
+        self.assertEqual(app.calls + primary.calls + unknown.calls, [])
+
     def test_fresh_discovery_avoids_stale_parent_and_sends_detach_once(self):
         app = FakeDevice(runtime.RUNTIME_REVISION, 1)
         primary = FakeDevice(runtime.PRIMARY_REVISION, 2)
@@ -174,7 +186,7 @@ class RuntimeTests(unittest.TestCase):
                 mock.patch('builtins.print') as output:
             self.assertFalse(runtime.fresh_windows_claim(path, 29, True))
             self.assertTrue(runtime.fresh_windows_claim(path, 28, True))
-        launcher = runtime.Path(runtime.__file__).resolve().parents[2] / 'scripts/install-ulx5m-runtime.py'
+        launcher = runtime.Path(runtime.__file__).resolve().parents[2] / 'scripts/factory-install-ulx5m-bootloader.py'
         cmd = [runtime.sys.executable, str(launcher), '_windows-usb', 'ulx5m_runtime.py',
                '_claim-returned-primary', '[1, [1, 2]]', '--verbose']
         self.assertEqual(run.call_args_list, [mock.call(cmd, capture_output=True, text=True, timeout=29),

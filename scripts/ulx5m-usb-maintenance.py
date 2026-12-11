@@ -108,6 +108,28 @@ def save_file(path, data):
         os.fsync(stream.fileno())
 
 
+def factory_read(device, output):
+    # A factory chip need not contain a sync word. Require the qualified
+    # primary USB identity and independent native SPI JEDEC instead.
+    require(device.bcdDevice == 0x0002, 'Expected claim-capable primary revision 0x0002')
+    intf = device[0][(0, 0)]
+    require((intf.bInterfaceClass, intf.bInterfaceSubClass,
+             intf.bInterfaceProtocol) == (0xfe, 1, 2), 'Not a DFU-mode primary')
+    report = bytes(device.ctrl_transfer(0xc0, 0x5d, 0, 0, 24, timeout=30000))
+    require(len(report) == 24 and report[:4] == b'FWTF', 'Expected FWTF primary')
+    phase, _, _, _, error = struct.unpack_from('<5I', report, 4)
+    require(phase in (0, 2) and error == 0, 'Primary writer is active or failed')
+    reference = read_flash(device, 0, SAMPLE_SIZE)
+    for _ in range(2):
+        require(read_flash(device, 0, SAMPLE_SIZE) == reference,
+                'Repeated native SPI flash samples differ')
+    data = read_flash(device, 0, FLASH_SIZE,
+                      lambda done, total: print('[NATIVE READ] %d/%d bytes' % (done, total), flush=True))
+    require(data[:SAMPLE_SIZE] == reference, 'Native full dump differs from sample')
+    save_file(output, data)
+    print('[PASS] Independent native SPI full-chip read SHA256:', digest(data), flush=True)
+
+
 def backup(device, directory, expected=None):
     reference = probe(device, expected)
     directory.mkdir(parents=True, exist_ok=False)
@@ -151,7 +173,9 @@ def native_usb(args):
         require(len(devices) == 1, 'Connect exactly one ULX5M primary; found %d' % len(devices))
         device = devices[0]
         try:
-            if args.mode == 'backup':
+            if args.mode == 'factory-read':
+                factory_read(device, args.output)
+            elif args.mode == 'backup':
                 stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
                 backup(device, ROOT / 'bootloader-serv/build-ulx5m-gs' /
                        ('usb-maintenance-' + stamp), args.expected_sha256)
@@ -190,7 +214,7 @@ def verified_backup(directory, expected):
 def sram_writer_probe():
     # Reuse only the existing read-only detection, qualification and volatile
     # JTAG operations. Never invoke the flash installer or send an ARM request.
-    workflow = runpy.run_path(str(ROOT / 'scripts/install-ulx5m-runtime.py'))
+    workflow = runpy.run_path(str(ROOT / 'scripts/factory-install-ulx5m-bootloader.py'))
     boot = ROOT / 'bootloader-serv'
     image = boot / 'build-ulx5m-gs/maintenance/top_ulx5m_gs_bootloader-SRAM-MAINTENANCE.bit'
     seed = workflow['seed_from_receipt'](image)
@@ -210,11 +234,14 @@ def sram_writer_probe():
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('probe', 'sram-probe', 'backup', 'writer-probe', 'sram-writer-probe'))
+    parser.add_argument('mode', choices=('probe', 'sram-probe', 'backup', 'writer-probe', 'sram-writer-probe', 'factory-read'))
     parser.add_argument('--expected-sha256', help='SHA256 of independent first 4 KiB flash sample')
     parser.add_argument('--sram', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--backup-session', type=Path, help='Verified full-chip backup directory required before SRAM writer probe')
+    parser.add_argument('--output', type=Path, help='factory-read only: new full-chip dump file')
     args = parser.parse_args(argv)
+    if (args.mode == 'factory-read') != (args.output is not None):
+        parser.error('factory-read requires --output; other modes do not accept it')
     try:
         if args.expected_sha256 is not None:
             args.expected_sha256 = args.expected_sha256.lower()
@@ -244,6 +271,9 @@ def main(argv=None):
                 command += ['--expected-sha256', args.expected_sha256]
             if args.sram:
                 command.append('--sram')
+            if args.output is not None:
+                command += ['--output', subprocess.check_output(
+                    ['wslpath', '-w', str(args.output.resolve())], text=True).strip()]
             delegate(command)
         else:
             native_usb(args)
