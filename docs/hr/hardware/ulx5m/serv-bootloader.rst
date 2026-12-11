@@ -1,6 +1,65 @@
 ULX5M-GS SERV bootloader: instalacija, rad i oporavak
 =====================================================
 
+Priloženi bootloader i runtime
+------------------------------
+
+Priložene slike za ULX5M-GS V005 koriste sjeme 160 i OSS CAD Suite
+``2026-12-05``:
+
+.. list-table:: Priložene FPGA slike
+   :header-rows: 1
+   :widths: 45 20 35
+
+   * - Datoteka
+     - Početak flasha
+     - Namjena
+   * - ``bin/fpga_ulx5m_gs_bootloader.bit``
+     - ``0x000000``
+     - FWTF-RUNTIME primar, USB revizija ``0002``, 359659 bajtova
+   * - ``bin/fpga_ulx5m_gs_runtime.bit``
+     - ``0x201000``
+     - USB runtime sekundar, revizija ``0100``, 297018 bajtova
+   * - ``bin/fpga_ulx5m_gs_blinky.bit``
+     - ``0x201000``
+     - Minimalna sekundarna dijagnostika, bez USB DETACH
+
+Primar i runtime odgovaraju izlaznim datotekama kompilacije
+``bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit`` i
+``runtime-secondary/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit``
+u direktoriju ``bootloader-serv/build-ulx5m-gs/``. Točne sažetke potražiti u
+``bin/README.md`` i ``bin/INVENTORY.sha256``. Ne zamjenjivati primarnu i
+sekundarnu sliku. PicoRV32 USB sonda više nije priložena.
+
+Koristiti ``scripts/install-ulx5m-runtime.py`` za zaštićeni postupak.
+Skripta koristi kvalificirane izlazne datoteke kompilacije, ne kopije u
+``bin/``. Sažeci priloženih slika ne zamjenjuju kvalifikaciju, sigurnosne
+kopije ni izričito odobrenje pisanja u flash.
+
+Uz SW1 OFF/OFF hladno pokrenuti bez BTN2 i pričekati pomični LED uzorak.
+To je runtime, a ne DFU. Iz korijena repozitorija u WSL-u:
+
+.. code-block:: bash
+
+   python3 scripts/install-ulx5m-runtime.py enter-dfu --verbose && \
+       sleep 20 && \
+       python3 scripts/install-ulx5m-runtime.py claim
+
+Obje operacije ne programiraju flash. Računalo šalje DETACH samo jednom,
+ponovno otkriva reviziju ``0002`` na istom fizičkom USB priključku i zadržava
+primar u ``dfuIDLE``. WSL interno koristi izvorni Windows Python. Primar
+ostaje u DFU nakon claim; prije novog testa hladno pokrenuti bez BTN2.
+Minimalni blinky ne podržava povratak u DFU samo putem USB-a; koristiti BTN2.
+
+.. important:: Opseg sljedećih postupaka
+
+   Postupci za FWTN i FWTF v2d u SRAM-u u nastavku odnose se samo na
+   odgovarajuće starije izdanje i njegove izvorne slike, ne na priloženi
+   FWTF-RUNTIME primar. Ne preimenovati niti zamjenjivati nove slike radi
+   pokretanja starog tvorničkog instalacijskog programa ili starih naredbi
+   za ažuriranje flasha. Ti postupci ne kvalificiraju instalaciju novog para
+   na tvornički novoj pločici.
+
 .. important:: Stanje provjerenih funkcija
 
    Trajni primarni ``FWTN`` (sjeme 160) potvrđen je za DFU oporavak i
@@ -16,8 +75,8 @@ unutar bootloadera nije isto što i procesor Hazard3 koji pokreće Doom.
 Provjerena sekundarna aplikacija je primjer s pomičnim LED uzorkom,
 a ne Doom.
 
-Nova pločica: prva instalacija bootloadera
-------------------------------------------
+Starije izdanje: prva instalacija FWTN
+--------------------------------------
 
 .. note::
 
@@ -32,7 +91,8 @@ Nova pločica: prva instalacija bootloadera
    i kvalificirani FWTF build; ne koristiti ga ovdje. Nikada ne instalirati
    FWTF kao trajni primarni bootloader.
 
-Kompilacija nije potrebna. Nabaviti datoteke istog izdanja
+Kompilacija nije potrebna za ovaj stariji postupak. Nabaviti izvorne
+datoteke istog starijeg izdanja
 ``bin/ulx5m_gs_bootloader.bit`` (FWTN) i ``bin/ulx5m_gs_blinky.bit``
 te manifest ``bin/INVENTORY.sha256`` istog izdanja. Potrebni su Tigard,
 openFPGALoader v1.2.0 i Python 3. Na Windowsu koristiti priloženi izvršni

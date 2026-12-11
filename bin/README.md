@@ -18,10 +18,12 @@ A prebuilt ULX3S-12F monitor ELF is included in `bin/`. For firmware loading, pr
 | `fpga_ulx3s_85f-25MHz-640x480.bit` | Prebuilt ULX3S-85F Hazard3 SoC and HDMI Doom bitstream, named for the 25 MHz / 640x480 configuration. Target device: `LFE5U-85F-6CABGA381` (speed grade 6). |
 | `fpga_ulx3s_85f.bit` | Prebuilt ULX3S-85F Hazard3 SoC and HDMI Doom bitstream. Target device: `LFE5UM5G-85F-8CABGA381` (ECP5-5G, speed grade 8). Do not substitute this for the speed grade 6 build. |
 | `fpga_ulx4m_ld.bit` | Prebuilt ULX4M-LD FPGA bitstream. Target device: `LFE5UM-85F-8CABGA381`. |
+| `fpga_ulx5m_gs_blinky.bit` | ULX5M-GS minimal walking-LED secondary image for independent secondary boot and DFU/readback diagnostics. No USB runtime DETACH interface. |
+| `fpga_ulx5m_gs_bootloader.bit` | ULX5M-GS SERV USB DFU primary, FWTF-RUNTIME profile, USB revision `0002`. Intended for flash address `0x000000` using the guarded runtime installation workflow. |
 | `fpga_ulx5m_gs_bringup.bit` | ULX5M-GS V005 GateMate SRAM-only hardware test for JTAG configuration, PLL lock, and LED heartbeat. No CPU, USB DFU, or flash programming. |
 | `fpga_ulx5m_gs_flash_data.bit` | ULX5M-GS flash-content read diagnostic used for flash read verification and backup/recovery work. This is a bitstream, not a flash backup. |
 | `fpga_ulx5m_gs_flash_jedec.bit` | ULX5M-GS V005 SRAM-only, 25 MHz read-only SPI JEDEC-ID diagnostic. Displays the three flash ID bytes on D0-D7; no USB, DFU, flash erase, or programming. |
-| `fpga_ulx5m_gs_usb_probe.bit` | ULX5M-GS V005 SRAM-only PicoRV32 USB enumeration probe. Uses development VID:PID `1d50:614b`; USB DFU downloads/uploads and flash access are disabled. Not a persistent bootloader or Doom image. |
+| `fpga_ulx5m_gs_runtime.bit` | ULX5M-GS walking-LED runtime secondary, USB revision `0100`. Supports USB DFU_DETACH to return to the primary. Intended for flash address `0x201000`. |
 | `fujprog-v48-win64.exe` | Windows FPGA programming utility commonly used with ULX3S boards. Source: https://github.com/kost/fujprog |
 | `gdb/` | Bundled RISC-V GDB executable and its runtime files. GDB connects to OpenOCD and loads a board-specific monitor ELF from the corresponding `build/<board>/monitor/` directory. |
 | `ghidra-v12.1.3-wolfboot.zip` | Installable ghidra-wolfBoot extension for Ghidra 12.1.3 (JDK 21). Imports and inspects wolfBoot firmware manifests and payloads; supports SHA-256 digest verification, optional Ed25519 signature verification with a supplied public key, and explicitly configured encrypted-image decryption. See [Ghidra extension](#ghidra-extension). |
@@ -42,8 +44,6 @@ A prebuilt ULX3S-12F monitor ELF is included in `bin/`. For firmware loading, pr
 | `openocd.exe` | OpenOCD JTAG debug server. It provides the connection between the FPGA JTAG interface and RISC-V GDB. |
 | `putty.exe` | Windows serial-terminal utility for viewing the Hazard3 console and interacting with the running firmware. |
 | `README.md` | This file. |
-| `ulx5m_gs_blinky.bit` | ULX5M-GS secondary FPGA application used to demonstrate the USB DFU bootloader and LED activity. |
-| `ulx5m_gs_bootloader.bit` | ULX5M-GS SERV-based USB DFU bootloader FPGA image. Intended for the board-specific bootloader installation workflow, not the SRAM-only diagnostic workflow. |
 | `usbview.exe` | USB device viewer utility. See https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/usbview |
 | `zadig-2.5.exe` | USB driver installation utility. It can install a libusb-compatible Windows driver when required by an FPGA programming or JTAG tool. Changing a device driver can affect other software that uses the same device. |
 
@@ -65,11 +65,24 @@ The native Linux `openFPGALoader` executable is not included in the current inve
 - Firmware loading and debugging: `openocd.exe`, `gdb/`, and the board-specific monitor ELF produced under `build/<board>/monitor/`.
 - Firmware inspection: inspect the board-specific monitor `.elf` and `.map` files in the corresponding build directory, or the bundled ULX3S-12F ELF. Use `ghidra-v12.1.3-wolfboot.zip` for wolfBoot firmware container inspection.
 - Doom application image: use the board-specific `.h3img` file.
-- ULX5M-GS bootloader and secondary application: `ulx5m_gs_bootloader.bit` and `ulx5m_gs_blinky.bit`, using the board-specific installation and DFU procedures.
+- ULX5M-GS bootloader and runtime application: `fpga_ulx5m_gs_bootloader.bit` and `fpga_ulx5m_gs_runtime.bit`, using the guarded runtime installation and DFU procedures. `fpga_ulx5m_gs_blinky.bit` is a separate minimal secondary diagnostic.
 - Serial console: `putty.exe`.
 - USB device inspection: `usbview.exe`.
 - Package inventory and integrity verification: `INVENTORY.md`, `INVENTORY.tsv`, and `INVENTORY.sha256`.
 - USB driver setup, only when needed: `zadig-2.5.exe`.
+
+## ULX5M-GS bootloader and runtime images
+
+The packaged primary and runtime secondary target ULX5M-GS V005. Both were built with seed 160 and OSS CAD Suite `2026-12-05`. Use SPI-active mode (SW1 OFF/OFF) for normal cold boot.
+
+| Packaged image | Build output under `bootloader-serv/build-ulx5m-gs/` | Flash start | Bytes | SHA-256 |
+|---|---|---|---:|---|
+| `fpga_ulx5m_gs_bootloader.bit` | `bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit` | `0x000000` | 359659 | `ca6a91932dbf89119610c4e94a6113524f8c90cd416e819a0d3397bc9231e898` |
+| `fpga_ulx5m_gs_runtime.bit` | `runtime-secondary/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit` | `0x201000` | 297018 | `285ebc693b9625e605240e5e917b0b5aeeb144859db3d361fc9fe3c62b7c7e0d` |
+
+The primary supports persistent DFU recovery and a host claim during its approximately 11-second startup window. Normal startup loads the runtime secondary, which displays walking LEDs. The runtime accepts USB DFU_DETACH; the host then rediscovers and claims the primary on the same physical USB port. The standalone blinky image does not support USB-only return.
+
+Use [the guarded runtime workflow](../scripts/README.md#programming-and-debugging) for installation. The workflow requires source-qualified build artifacts and explicit flash authorization; the packaged images and inventory hashes alone do not replace those checks. Do not substitute the new primary into the legacy FWTN factory installer or pass it as a secondary DFU payload. The PicoRV32 USB probe is no longer packaged.
 
 ## Examples
 
@@ -89,11 +102,10 @@ Program the ULX5M-GS V005 diagnostics into volatile FPGA SRAM using Tigard JTAG 
 
 ```DOS
 .\bin\openFPGALoader.exe -c tigard --freq 100k -m .\bin\fpga_ulx5m_gs_bringup.bit
-.\bin\openFPGALoader.exe -c tigard --freq 100k -m .\bin\fpga_ulx5m_gs_usb_probe.bit
 .\bin\openFPGALoader.exe -c tigard --freq 100k -m .\bin\fpga_ulx5m_gs_flash_jedec.bit
 ```
 
-Use the Tigard JTAG 1.8 V setting with the ULX5M powered externally. If JTAG programming completes but the design does not start, power off both devices; power on Tigard first, then ULX5M, and retry. These `.bit` files configure volatile SRAM only; power cycling removes them. The USB probe reports `ULX5M-GS FPGA (DFU Probe)` via its USB product string; Windows may still show the cached driver description `ULX4M-LS FPGA (DFU)` for the shared development VID:PID. It does not accept DFU transfers or program configuration flash.
+Use the Tigard JTAG 1.8 V setting with the ULX5M powered externally. If JTAG programming completes but the design does not start, power off both devices; power on Tigard first, then ULX5M, and retry. These `.bit` files configure volatile SRAM only; power cycling removes them.
 
 The JEDEC diagnostic was verified on ULX5M-GS V005 hardware: the LED readout is `1F 42 16`, identifying the fitted AT25QL321 (32 Mbit / 4 MiB). D0-D7 initially display `0x1f`; BTN1 cycles through `0x42`, `0x16`, then `0x1f`; holding BTN2 displays byte indexes `0x81`, `0x82`, or `0x84`. The downloaded bitstream has SHA-256 `27fe241b5bbe0879e59168297d3d97a6e1850355f8dd1cf116c737181c928556`. Its SPI command is read-only (`0x9f`); it does not implement flash-content reads or DFU.
 

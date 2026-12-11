@@ -163,8 +163,8 @@ def stage(number, message):
 
 
 stage(1, "Verify local installation bitstreams (no hardware writes)")
-primary_path = "bin/ulx5m_gs_bootloader.bit"
-secondary_path = "bin/ulx5m_gs_blinky.bit"
+primary_path = "bin/fpga_ulx5m_gs_bootloader.bit"
+secondary_path = "bin/fpga_ulx5m_gs_blinky.bit"
 primary = read_bitstream(primary_path, 0x80000)
 secondary = read_bitstream(secondary_path, 0x1ff000)
 verify_release_hash(primary_path, primary)

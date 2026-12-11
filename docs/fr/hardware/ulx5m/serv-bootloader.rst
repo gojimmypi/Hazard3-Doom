@@ -1,6 +1,66 @@
 Bootloader SERV de l'ULX5M-GS : installation, fonctionnement et récupération
 ============================================================================
 
+Bootloader et runtime fournis
+-----------------------------
+
+Les images fournies pour l'ULX5M-GS V005 utilisent le seed 160 et OSS CAD
+Suite ``2026-12-05`` :
+
+.. list-table:: Images FPGA fournies
+   :header-rows: 1
+   :widths: 45 20 35
+
+   * - Fichier
+     - Début flash
+     - Rôle
+   * - ``bin/fpga_ulx5m_gs_bootloader.bit``
+     - ``0x000000``
+     - Primaire FWTF-RUNTIME, révision USB ``0002``, 359659 octets
+   * - ``bin/fpga_ulx5m_gs_runtime.bit``
+     - ``0x201000``
+     - Secondaire runtime USB, révision ``0100``, 297018 octets
+   * - ``bin/fpga_ulx5m_gs_blinky.bit``
+     - ``0x201000``
+     - Diagnostic secondaire minimal, sans USB DETACH
+
+Le primaire et le runtime correspondent aux fichiers de compilation
+``bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit`` et
+``runtime-secondary/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit``
+dans ``bootloader-serv/build-ulx5m-gs/``. Voir ``bin/README.md`` et
+``bin/INVENTORY.sha256`` pour les empreintes exactes. Ne pas intervertir
+les images primaire et secondaire. La sonde USB PicoRV32 n'est plus fournie.
+
+Utiliser ``scripts/install-ulx5m-runtime.py`` pour la procédure protégée.
+Elle utilise les fichiers de compilation qualifiés, et non les copies dans
+``bin/``. Les empreintes des images fournies ne remplacent ni la qualification,
+ni les sauvegardes, ni l'autorisation explicite d'écrire en flash.
+
+Avec SW1 OFF/OFF, démarrer à froid sans BTN2 et attendre les LED défilantes.
+Il s'agit du mode runtime, pas du mode DFU. Depuis la racine du dépôt sous WSL :
+
+.. code-block:: bash
+
+   python3 scripts/install-ulx5m-runtime.py enter-dfu --verbose && \
+       sleep 20 && \
+       python3 scripts/install-ulx5m-runtime.py claim
+
+Ces deux opérations ne programment pas la flash. L'hôte envoie DETACH une
+seule fois, redétecte la révision ``0002`` sur le même port USB physique et
+maintient le primaire en ``dfuIDLE``. WSL appelle Python natif Windows.
+Le primaire reste en DFU après claim ; redémarrer à froid sans BTN2 avant
+chaque nouvel essai. Le blinky minimal exige la récupération par BTN2,
+car il ne permet pas le retour DFU par USB seul.
+
+.. important:: Périmètre des procédures suivantes
+
+   Les procédures FWTN et FWTF v2d en SRAM ci-dessous concernent uniquement
+   l'ancienne version et ses images d'origine, pas le primaire FWTF-RUNTIME
+   fourni. Ne pas renommer ni substituer les images actuelles pour utiliser
+   l'ancien installateur d'usine ou les anciennes commandes de mise à jour.
+   Ces procédures ne qualifient pas l'installation du nouveau couple sur
+   une carte neuve.
+
 .. important:: État des fonctions vérifiées
 
    Le primaire persistant ``FWTN`` (seed 160) est validé pour le mode DFU
@@ -16,8 +76,8 @@ utilisé par le bootloader ne doit pas être confondu avec le processeur
 Hazard3 destiné aux applications Doom. L'application secondaire vérifiée
 est une démonstration à LED défilantes, et non Doom.
 
-Carte neuve : première installation du bootloader
--------------------------------------------------
+Ancienne version : première installation FWTN
+---------------------------------------------
 
 .. note::
 
@@ -32,7 +92,8 @@ Carte neuve : première installation du bootloader
    exige un secondaire existant et une compilation FWTF qualifiée ; ne pas
    l'utiliser ici. Ne jamais installer FWTF comme primaire permanent.
 
-Aucune compilation nécessaire. Obtenir les fichiers de la même version
+Aucune compilation nécessaire pour cette ancienne procédure. Obtenir les
+fichiers d’origine de la même ancienne version
 ``bin/ulx5m_gs_bootloader.bit`` (FWTN) et ``bin/ulx5m_gs_blinky.bit``
 et le manifeste ``bin/INVENTORY.sha256`` de la même version. Utiliser Tigard, openFPGALoader
 v1.2.0 et Python 3. Sous Windows utiliser l'exécutable fourni ; sous Ubuntu

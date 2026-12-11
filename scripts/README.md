@@ -397,7 +397,17 @@ scripts\check_submodules.bat
 - `hazard3-debug.gdb` - GDB command definitions used for source-level Hazard3 debugging through OpenOCD.
 - `return-to-monitor.py` - Sends Ctrl-X over UART to stop a running Doom instance and return to the resident monitor; defaults to `/dev/ttyS7` at 115200 baud.
 - `restart-from-monitor.py` - Sends monitor command `j` over UART to start the already loaded Doom image; defaults to `/dev/ttyS7` at 115200 baud.
-- `install-ulx5m-runtime.py` - Guided ULX5M-GS runtime bootloader and blinky installation. Uses the existing qualified images and guarded installers; no flash writes in the default preflight mode.
+- `install-ulx5m-runtime.py` - Guided ULX5M-GS runtime bootloader and runtime secondary installation. Uses the existing qualified images and guarded installers; no flash writes in the default preflight mode.
+
+The packaged seed-160 images are `bin/fpga_ulx5m_gs_bootloader.bit`
+(FWTF-RUNTIME primary, USB revision `0002`, flash start `0x000000`) and
+`bin/fpga_ulx5m_gs_runtime.bit` (runtime secondary, USB revision `0100`,
+flash start `0x201000`). See [bin/README.md](../bin/README.md#ulx5m-gs-bootloader-and-runtime-images)
+for their build-output names and SHA-256 hashes. `bin/fpga_ulx5m_gs_blinky.bit`
+is the separate minimal secondary diagnostic, without USB-only return.
+The runtime installer uses source-qualified build outputs, not the packaged
+copies. The legacy FWTN factory installer requires its matching older release
+and is not an installation path for the new packaged primary.
 
 For ULX5M runtime installation, run from the repository root in WSL:
 

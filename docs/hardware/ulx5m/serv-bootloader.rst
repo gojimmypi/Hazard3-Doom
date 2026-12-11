@@ -1,6 +1,66 @@
 ULX5M-GS SERV Bootloader: Setup, Operation, and Recovery
 ========================================================
 
+Current packaged bootloader and runtime
+---------------------------------------
+
+The packaged ULX5M-GS V005 images use seed 160 and OSS CAD Suite
+``2026-12-05``:
+
+.. list-table:: Packaged FPGA images
+   :header-rows: 1
+   :widths: 45 20 35
+
+   * - File
+     - Flash start
+     - Role
+   * - ``bin/fpga_ulx5m_gs_bootloader.bit``
+     - ``0x000000``
+     - FWTF-RUNTIME primary, USB revision ``0002``, 359659 bytes
+   * - ``bin/fpga_ulx5m_gs_runtime.bit``
+     - ``0x201000``
+     - USB-capable runtime secondary, revision ``0100``, 297018 bytes
+   * - ``bin/fpga_ulx5m_gs_blinky.bit``
+     - ``0x201000``
+     - Minimal secondary diagnostic, without USB DETACH
+
+The primary and runtime correspond to the build outputs
+``bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit`` and
+``runtime-secondary/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit``
+under ``bootloader-serv/build-ulx5m-gs/``. See ``bin/README.md`` and
+``bin/INVENTORY.sha256`` for the exact image hashes. Do not interchange
+primary and secondary images. The standalone PicoRV32 USB probe is no
+longer packaged.
+
+Use ``scripts/install-ulx5m-runtime.py`` for the guarded runtime workflow.
+It uses source-qualified build outputs, not the copies in ``bin/``.
+The packaged checksums do not replace build qualification, backups or
+explicit flash-write authorization.
+
+With SW1 OFF/OFF, cold boot without BTN2 and wait for walking LEDs.
+This is runtime mode, not DFU. From the repository root in WSL:
+
+.. code-block:: bash
+
+   python3 scripts/install-ulx5m-runtime.py enter-dfu --verbose && \
+       sleep 20 && \
+       python3 scripts/install-ulx5m-runtime.py claim
+
+Both operations issue no flash programming commands. The host sends DETACH
+once, rediscovers revision ``0002`` on the same physical USB port and claims
+``dfuIDLE``. WSL invokes native Windows Python internally. A claimed primary
+stays in DFU; cold boot without BTN2 again before repeating this test.
+The minimal blinky image cannot perform USB-only return; use BTN2 recovery.
+
+.. important:: Scope of the remaining procedures
+
+   All FWTN and SRAM-only FWTF v2d procedures below apply to the matching
+   legacy release and its original bitstreams, not to the packaged
+   FWTF-RUNTIME primary. Do not rename or substitute the current images
+   to run the legacy factory installer or legacy flash-update commands.
+   The factory-new installation sequence for the new pair is not qualified
+   by these legacy procedures.
+
 .. important:: Verified configuration and limitations
 
    The seed-160 ``FWTN`` primary is validated for persistent DFU recovery
@@ -16,8 +76,8 @@ SERV RV32I bootloader, **not** the Hazard3 CPU or the Doom application. The
 verified secondary in this record is a small walking-LED GateMate image; a
 ULX5M Doom application is a separate integration task.
 
-Factory-new board: initial bootloader installation
---------------------------------------------------
+Legacy factory-new board: initial FWTN installation
+---------------------------------------------------
 
 .. note::
 
@@ -32,7 +92,8 @@ Factory-new board: initial bootloader installation
    use the maintenance installer for this task: it requires an existing
    secondary and a qualified FWTF build. Never install FWTF as the golden primary.
 
-No firmware build is required. Obtain the matching release files
+No firmware build is required for this legacy procedure. Obtain the original,
+matching legacy release files
 ``bin/ulx5m_gs_bootloader.bit`` (FWTN) and ``bin/ulx5m_gs_blinky.bit``
 with the matching release manifest ``bin/INVENTORY.sha256``. Use a Tigard,
 openFPGALoader v1.2.0 and Python 3. On Windows use the bundled executable;
