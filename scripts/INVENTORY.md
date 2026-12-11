@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 127
+Files inventoried: 129
 
-Total bytes: 1160266
+Total bytes: 1186187
 
 ## Verification
 
@@ -27,7 +27,7 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 59348 | `bc7c36338efe63904d8b18fecebf5ad0a6f5a594ee1ce4f73d162976db7dad63` | REVIEW | Markdown documentation |
+| `README.md` | 61136 | `3ddd495e7344662139ed000feb8e69ec406c8190430d93c4534ce1ccc1d6a752` | REVIEW | Markdown documentation |
 | `apply-doom-noncombat.py` | 6775 | `3a8062684727b572d903c3a53ef729d64438b6f3c2bdfdd5c426bfe5bec08658` | REVIEW | File |
 | `build-coremark.sh` | 7696 | `bf3456ab3951439cde96e6301f961526893f80e51e02ca5d19f0de933008e2f6` | REVIEW | Shell script |
 | `build-doom-noncombat.sh` | 5708 | `1a904b485825762b1502ede99245f64db1121e3d8a3d2fee944fad9a08218b23` | REVIEW | Shell script |
@@ -151,6 +151,8 @@ should be identified before a public release.
 | `test-ulx5m-serv-hardware.ps1` | 3240 | `eb028cda2d499010ce857758ee7353a3eb03e14204574e527fb7e5ad2b14846b` | REVIEW | File |
 | `test-ulx5m-serv.sh` | 9383 | `6a67e8680fbbf9b724941b0670609135e520f78b135c9044c396faa1a07d736b` | REVIEW | Shell script |
 | `test-ulx5m-usb-maintenance.py` | 7364 | `dae192168fcaebe24c3e9874b81d0fb96ab1a19a73325d763aaf7bcd5a225b36` | REVIEW | File |
+| `test-ulx5m-usb-primary-install.py` | 9159 | `3eb2e8b4fdec6ebe93891ff2988bdaaba15f50978af8a1cbcd2eee6abedc5c09` | REVIEW | File |
 | `ulx4m-bootloader.sh` | 30139 | `70842c33881cf42c62d4a290084effed82128d686c71ae957f56347a5e92a8f1` | REVIEW | Shell script |
 | `ulx5m-usb-maintenance.py` | 12131 | `e8fb9849820cfa71e8efd6e1b489a0a1c7a7842607bec6bdb63547920f7395fa` | REVIEW | File |
+| `ulx5m-usb-primary-install.py` | 14974 | `de18a231ad56b50c10517c0367236f6188b9f26277b61c63eadd9d7e910e1f54` | REVIEW | File |
 | `watch-ecp5-sweep-results.sh` | 20327 | `9b191ede106531e262de48dcc9fd2645ae70f21bf0d129e25ca7eb6517a37f1e` | REVIEW | Shell script |

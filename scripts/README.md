@@ -461,6 +461,41 @@ The helper refuses incomplete backups, unexpected firmware identities and
 incorrect protected ranges. It never arms the writer or programs flash.
 See [SRAM-only primary maintenance](../bootloader-serv/ulx5m-gs-dfu-runtime.md#sram-only-primary-maintenance).
 
+### Guarded native USB primary installation
+
+`ulx5m-usb-primary-install.py` separates offline planning from physical
+programming. Before planning, qualify the maintenance image with
+`sram-writer-probe` and physically test the exact normal runtime primary
+with `install-ulx5m-runtime.py test-primary`. Rebuild the normal primary
+if its source receipt is stale. The FWPM SRAM image must never be installed
+in flash. The following command is offline and creates a new plan directory:
+
+```bash
+python3 scripts/ulx5m-usb-primary-install.py plan \
+    --backup-session <verified-backup-directory> \
+    --expected-sha256 <first-4-KiB-SHA256> \
+    --tested-primary-sha256 <physically-tested-normal-primary-SHA256> \
+    --tested-maintenance-sha256 <physically-probed-FWPM-SHA256>
+```
+
+The plan records the padded 512 KiB payload and the expected whole-chip
+checksum. `install --plan-session <plan-directory>` requalifies the
+images, loads only FWPM into SRAM, compares the live 4 MiB flash against
+the verified backup, and asks for an exact interactive authorization.
+No automatic reconfiguration or retry follows a write. A complete
+independent flash read verifies the primary and all protected bytes.
+
+If a write is interrupted, retain both recovery directories and inspect
+the attempt marker before any power cycle. `restore --plan-session
+<plan-directory>` is a separate, explicitly authorized operation: it
+loads FWPM into SRAM again and checks the protected tail against the
+backup before restoring the original 512 KiB. It refuses a changed
+protected tail or a repeated attempt. Never use restore blindly.
+Both physical modes remain subject to board qualification.
+
+Run `python3 scripts/test-ulx5m-usb-primary-install.py` for offline
+protocol, full-chip comparison, and recovery tests.
+
 ### GDB command files
 
 The `gdb/` directory contains focused command scripts for monitor and SAO tests.

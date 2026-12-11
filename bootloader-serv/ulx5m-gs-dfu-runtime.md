@@ -153,4 +153,6 @@ uses native Windows USB from WSL and does not send any write commands.
 
 The maintenance image is an experimental firmware-side writer. Offline tests
 and read-only hardware probing do not qualify physical primary programming.
-The host utility intentionally exposes no persistent write or rollback action.
+The read-only maintenance utility exposes no persistent write or rollback
+action. The separate guarded host installer is documented in
+[Guarded native USB primary installation](../scripts/README.md#guarded-native-usb-primary-installation).
