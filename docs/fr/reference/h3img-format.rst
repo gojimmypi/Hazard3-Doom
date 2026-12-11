@@ -64,6 +64,13 @@ l'application : la commande ``j`` du moniteur la lance.
 H3IMG n'est pas un fichier ELF. Il ne transporte ni les tables de symboles,
 ni les relocalisations, ni les informations de débogage ELF.
 
+Les en-têtes de programme ELF ne sont pas transmis non plus. Les segments de
+chargement ELF RX et RW distincts décrits dans
+:doc:`../architecture/memory-map` n'introduisent aucun nouveau champ H3IMG et
+ne modifient ni l'adresse de chargement, ni le point d'entrée, ni les règles
+relatives à la BSS. Le moniteur ne reçoit ni n'applique les permissions des
+segments ELF.
+
 Transfert UART (H3L)
 --------------------
 

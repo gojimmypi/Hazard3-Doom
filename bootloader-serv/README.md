@@ -8,6 +8,9 @@ parallel versioned source files, Makefiles, or test scripts.
 
 ## ULX5M-GS offline workflow
 
+For the optional walking-LED example with USB-only return to DFU, see
+[ULX5M-GS USB DFU runtime](ulx5m-gs-dfu-runtime.md).
+
 From `bootloader-serv/` in WSL:
 
 ```sh

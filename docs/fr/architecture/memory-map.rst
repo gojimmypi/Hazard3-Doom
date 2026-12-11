@@ -20,7 +20,7 @@ bits et les exemples C autonomes.
 SRAM interne
 ------------
 
-Les 128 Kio de SRAM EBR de l'ECP5 sont répartis ainsi :
+Sur ULX3S 85F et ULX4M-LD, les 128 Kio de SRAM EBR de l'ECP5 sont répartis ainsi :
 
 .. list-table::
    :header-rows: 1
@@ -34,10 +34,67 @@ Les 128 Kio de SRAM EBR de l'ECP5 sont répartis ainsi :
    * - ``0x0001FA00-0x0001FFFF``
      - SRAM interne inutilisée.
 
+Régions de l'éditeur de liens et segments ELF du firmware
+---------------------------------------------------------
+
+La carte SRAM interne ci-dessus s'applique au moniteur résident des ULX3S 85F
+et ULX4M-LD. L'ULX3S 12F compacte intègre à la place un petit programme
+d'amorçage dans son EBR de 1 Kio et charge le moniteur complet en SDRAM. Les
+régions ci-dessous sont des réservations, non les tailles réelles des
+exécutables liés.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Firmware / script de l'éditeur de liens
+     - Région (bornes incluses)
+     - Adresse d'entrée
+   * - Moniteur ULX3S 85F / ULX4M-LD (``src/link.ld``)
+     - ``0x00000000-0x0000FFFF`` (64 Kio)
+     - ``0x00000040``
+   * - Moniteur ULX3S 12F (``src/link-12f-sdram.ld``)
+     - ``0x20000000-0x2003FFFF`` (256 Kio)
+     - ``0x20000040``
+   * - Image Doom (``doom/doom_image_link.ld``)
+     - ``0x20100000-0x203FFFFF`` (3 Mio)
+     - ``0x20100000``
+
+Le programme d'amorçage de l'ULX3S 12F démarre à ``0x00000040`` ; voir
+:doc:`../getting-started/build` pour charger le moniteur résident en SDRAM.
+
+Les scripts de l'éditeur de liens du moniteur et de Doom définissent des
+en-têtes de programme ELF explicites (``PHDRS``) avec des segments
+:term:`PT_LOAD` distincts :
+
+.. list-table::
+   :header-rows: 1
+
+   * - Segment
+     - Indicateurs ELF
+     - Contenu
+   * - ``text``
+     - ``FLAGS(5)`` (RX ; R E dans readelf)
+     - Code exécutable, vecteurs du moniteur et données en lecture seule.
+   * - ``data``
+     - ``FLAGS(6)`` (RW)
+     - Données modifiables initialisées et données non initialisées (BSS).
+
+La BSS occupe de la mémoire, mais sa section ne contient pas de données dans
+le fichier ELF. Un firmware sans données modifiables allouées peut n'avoir
+qu'un segment de chargement RX, comme le programme d'amorçage 12F. La limite
+RX/RW dépend de la taille des sections liées ; ce n'est pas une frontière
+d'adresses fixe du SoC. Ces en-têtes décrivent les permissions de chargement
+ELF prévues sans modifier les réservations mémoire de l'éditeur de liens.
+Ils ne configurent pas la protection mémoire matérielle et n'imposent pas de
+restrictions d'écriture ou d'exécution à la RAM sous-jacente. Voir
+:doc:`../reference/scripts` pour la validation ELF et
+:doc:`../reference/h3img-format` pour l'image Doom empaquetée.
+
 Profil SDRAM 64 Mio
 -------------------
 
-Utilisé par ULX3S 85F et ULX4M-LD 85F :
+Utilisé par ULX3S 85F et ULX4M-LD 85F. L'ULX3S 12F prend également en charge
+ce profil facultatif si elle dispose de la SDRAM adaptée :
 
 .. list-table::
    :header-rows: 1
@@ -62,7 +119,7 @@ Pour l'ULX4M-LD, il s'agit d'un **profil de 64 Mio visible par le logiciel**, et
 Profil SDRAM 32 Mio
 -------------------
 
-Utilisé par ULX4M-LS 85F :
+Utilisé par ULX4M-LS 85F et ULX3S 12F (profil par défaut) :
 
 .. list-table::
    :header-rows: 1

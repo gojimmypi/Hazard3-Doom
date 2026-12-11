@@ -2,6 +2,7 @@
 """Pure-Python offline integrity and fail-closed qualification tests."""
 from pathlib import Path
 import json
+import subprocess
 import unittest
 from unittest import mock
 import tempfile
@@ -79,7 +80,11 @@ class BootloaderOffline(unittest.TestCase):
         self.assertNotIn('openFPGALoader', mk)
         self.assertNotIn('dfu-util', mk)
         self.assertNotIn('ULX5M_V79', top)
-        self.assertNotIn('`ifdef', top)
+        # The isolated maintenance profile is the only conditional top variant.
+        self.assertEqual(top.count('`ifdef'), 2)
+        self.assertEqual(top.count('`ifdef ULX5M_PRIMARY_MAINTENANCE'), 2)
+        self.assertIn('PRIMARY_MAINTENANCE=0', mk)
+        self.assertIn('MAINT_RUN := $(OUT)/maintenance', mk)
         self.assertIn('module top_ulx5m_gs_bootloader (', top)
         self.assertIn('build-ulx5m-gs/bootloader/ulx5m_bootloader.hex', top)
         self.assertIn('.clk25(clk_cfg25)', top)
@@ -104,6 +109,61 @@ class BootloaderOffline(unittest.TestCase):
         self.assertIn("'$(CC)' -dumpfullversion", fw)
         self.assertIn('sha256sum $(CMD) $(JSON)', mk)
         self.assertIn('sha256sum $(FW) $(MC) $(CCF) $(SDC)', mk)
+
+    def test_primary_runtime_profile_single_elaboration(self):
+        mk = (ROOT / 'Makefile.ulx5m-gs').read_text(encoding='ascii')
+        top = (ROOT / 'rtl/top_ulx5m_gs_bootloader.v').read_text(encoding='ascii')
+        # Both entrypoints must set the profile before the sole synthesis pass.
+        self.assertEqual(mk.count('read_verilog -defer $(PRIMARY_DEFINE) '
+                                  '-Icores/usb/rtl $(SRC); synth_gatemate'), 2)
+        self.assertNotIn('hierarchy -top $(TOP) -chparam', mk)
+        self.assertIn('`ifndef ULX5M_RUNTIME_WINDOW\n'
+                      '`define ULX5M_RUNTIME_WINDOW 0', top)
+        self.assertIn('parameter integer RUNTIME_WINDOW = `ULX5M_RUNTIME_WINDOW;', top)
+        self.assertIn('generate if (RUNTIME_WINDOW)', top)
+        # Inspect the real Makefile expansion without requiring FPGA tools.
+        extra = '.PHONY: profile-check\nprofile-check:\n\t@echo $(PRIMARY_DEFINE) $(FW_PROFILE)\n'
+        for window, profile in ((0, 'FWTF'), (1, 'FWTF-RUNTIME')):
+            with self.subTest(window=window):
+                actual = subprocess.check_output(
+                    ['make', '--no-print-directory', '-f', 'Makefile.ulx5m-gs',
+                     '-f', '-', 'profile-check', 'DFU_FULL_IMAGE=1',
+                     'RUNTIME_WINDOW=%d' % window], cwd=ROOT, input=extra, text=True)
+                self.assertEqual(actual.strip(),
+                                 '-DULX5M_RUNTIME_WINDOW=%d %s' % (window, profile))
+
+    def test_maintenance_qualifier_disallows_reconfiguration(self):
+        from types import SimpleNamespace
+        from ulx5m_bootloader import qualify_maintenance
+        image = FullImageHostOffline.valid_secondary()
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td)
+            bit, manifest, stamp, netlist, log = (p / name for name in (
+                'maintenance.bit', 'source.sha256', 'stamp.json', 'netlist.json', 'pnr.log'))
+            bit.write_bytes(image)
+            inputs = ['rtl/top_ulx5m_gs_bootloader.v']
+            manifest.write_text(fingerprint(inputs), encoding='ascii')
+            stamp.write_text(json.dumps({'sha256': sha(image), 'seed': 160,
+                                         'profile': 'FWPM'}), encoding='ascii')
+            data = sample_netlist()
+            cells = data['modules']['top_ulx5m_gs_bootloader']['cells']
+            cfg = cells.pop('cfg25_i.cfg_i')
+            for i in range(4):
+                cells['ram%d' % i] = {'type': 'CC_BRAM_20K'}
+            netlist.write_text(json.dumps(data), encoding='ascii')
+            log.write_text(timing_log(((USB_CLOCK, 50.5, USB_MHZ),), PINMAP), encoding='ascii')
+            args = SimpleNamespace(bit=bit, source_sha=manifest, stamp=stamp,
+                                   json=netlist, pnr_log=log, seed=160, inputs=inputs)
+            qualify_maintenance(args)
+            cells['cfg25_i.cfg_i'] = cfg
+            netlist.write_text(json.dumps(data), encoding='ascii')
+            with self.assertRaisesRegex(ValueError, 'CC_CFG_CTRL'):
+                qualify_maintenance(args)
+            del cells['cfg25_i.cfg_i']
+            netlist.write_text(json.dumps(data), encoding='ascii')
+            log.write_text(timing_log(((USB_CLOCK, 45.0, USB_MHZ),), PINMAP), encoding='ascii')
+            with self.assertRaisesRegex(ValueError, 'timing failed'):
+                qualify_maintenance(args)
 
     def test_bootstrap_rom_seed(self):
         self.assertEqual(len(BOOTSTRAP), 27)

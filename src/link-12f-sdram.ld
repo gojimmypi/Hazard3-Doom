@@ -29,24 +29,30 @@ MEMORY
     RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 256K
 }
 
+PHDRS
+{
+    text PT_LOAD FLAGS(5); /* R + X */
+    data PT_LOAD FLAGS(6); /* R + W */
+}
+
 SECTIONS
 {
     .vectors 0x20000040 :
     {
         KEEP(*(.vectors))
-    } > RAM
+    } > RAM :text
 
     .text :
     {
         *(.text*)
         *(.rodata*)
-    } > RAM
+    } > RAM :text
 
     .data :
     {
         *(.data*)
         *(.sdata*)
-    } > RAM
+    } > RAM :data
 
     .bss :
     {
@@ -55,7 +61,7 @@ SECTIONS
         *(.sbss*)
         *(COMMON)
         __bss_end = .;
-    } > RAM
+    } > RAM :data
 
     . = ALIGN(16);
     __stack_top = ORIGIN(RAM) + LENGTH(RAM);

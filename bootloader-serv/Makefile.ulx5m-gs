@@ -20,7 +20,14 @@ DFU_FULL_IMAGE ?= 0
 ifneq ($(filter-out 0 1,$(DFU_FULL_IMAGE)),)
 $(error DFU_FULL_IMAGE must be 0 (FWTN) or 1 (FWTF))
 endif
-FW_PROFILE := $(if $(filter 1,$(DFU_FULL_IMAGE)),FWTF,FWTN)
+RUNTIME_WINDOW ?= 0
+ifneq ($(filter-out 0 1,$(RUNTIME_WINDOW)),)
+$(error RUNTIME_WINDOW must be 0 or 1)
+endif
+FW_PROFILE := $(if $(filter 1,$(DFU_FULL_IMAGE)),FWTF,FWTN)$(if $(filter 1,$(RUNTIME_WINDOW)),-RUNTIME,)
+# Set the top parameter before elaboration; a separate hierarchy -chparam
+# pass can collide with synth_gatemate hierarchy elaboration in Yosys.
+PRIMARY_DEFINE := -DULX5M_RUNTIME_WINDOW=$(RUNTIME_WINDOW)
 NEXTPNR_EXTRA_ARGS ?=
 SERV_DIR ?= third_party/serv
 SERV_TAG := 1.4.0
@@ -72,7 +79,7 @@ SRC := rtl/top_ulx5m_gs_bootloader.v rtl/soc_ulx5m_misc.v \
   rtl/soc_mem_response_reg.v rtl/soc_serv_cpu.v \
   rtl/qspi_master_wb.v rtl/qspi_phy_gatemate.v \
   rtl/ulx5m_btn2_boot_select.v rtl/ulx5m_normal_boot_reset.v \
-  rtl/ulx5m_cfg_autoboot_25.v $(MISC_RTL) \
+  rtl/ulx5m_cfg_autoboot_25.v rtl/ulx5m_dfu_entry_window.v $(MISC_RTL) \
   $(wildcard cores/usb/rtl/*.v) $(SERV_RTL)
 FINGERPRINT := $(SRC) $(wildcard cores/usb/rtl/*.vh) \
   $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
@@ -87,6 +94,9 @@ help:
 	@echo 'Local PACK-ONLY; seed sweep and build never access hardware.'
 	@echo 'Full-image primary: build SEED=160 DFU_FULL_IMAGE=1 | qualify SEED=160 DFU_FULL_IMAGE=1'
 	@echo 'Native source candidate: native-secondary-build SEED=160 | native-secondary-qualify SEED=160'
+	@echo 'Experimental USB runtime: runtime-host-test | runtime-secondary-test | runtime-secondary-build | runtime-secondary-qualify'
+	@echo 'Experimental primary: build RUNTIME_WINDOW=1 | qualify RUNTIME_WINDOW=1'
+	@echo 'SRAM maintenance (never flash): maintenance-host-test | maintenance-build SEED=160 | maintenance-qualify SEED=160'
 
 $(OUT) $(RUN) $(NATIVE_RUN):
 	@mkdir -p $@
@@ -121,7 +131,7 @@ verify-serv: $(SERV_STAMP)
 
 $(FW): $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S \
   fw/lnk-app.lds fw/bin2hex.py fw/Makefile.ulx5m-gs force-generated | $(RUN)
-	$(MAKE) -B -C fw -f Makefile.ulx5m-gs all BUILD_DIR=../$(RUN) EXPECTED_GCC_VERSION=$(EXPECTED_RISCV_GCC_VERSION) DFU_FULL_IMAGE=$(DFU_FULL_IMAGE)
+	$(MAKE) -B -C fw -f Makefile.ulx5m-gs all BUILD_DIR=../$(RUN) EXPECTED_GCC_VERSION=$(EXPECTED_RISCV_GCC_VERSION) DFU_FULL_IMAGE=$(DFU_FULL_IMAGE) RUNTIME_WINDOW=$(RUNTIME_WINDOW) PRIMARY_MAINTENANCE=0
 
 force-generated:
 
@@ -186,8 +196,11 @@ test-rtl: prepare
 	$(IVERILOG) -g2012 -s tb_ulx5m_normal_boot_reset -o $(OUT)/reset.vvp \
 	  rtl/ulx5m_normal_boot_reset.v tests/tb_ulx5m_normal_boot_reset.v
 	$(VVP) $(OUT)/reset.vvp
+	$(IVERILOG) -g2012 -s tb_ulx5m_dfu_entry_window -o $(OUT)/dfu-entry-window.vvp \
+	  rtl/ulx5m_dfu_entry_window.v tests/tb_ulx5m_dfu_entry_window.v
+	$(VVP) $(OUT)/dfu-entry-window.vvp
 
-test: prepare test-host test-rtl
+test: prepare test-host test-rtl runtime-host-test
 	$(PYTHON) tests/test_ulx5m_bootloader.py
 
 # Offline synthesis smoke check. The resulting netlist is NOT a boot image.
@@ -195,7 +208,7 @@ test: prepare test-host test-rtl
 synth-check: verify-serv $(SERV_RTL) $(MC) $(FW) $(CMD) | $(RUN)
 	@command -v '$(YOSYS)' >/dev/null || { echo '[FAIL] yosys required' >&2; exit 1; }
 	$(PYTHON) $(CLI) bootstrap --output $(CMD)
-	$(YOSYS) -p 'read_verilog -defer -Icores/usb/rtl $(SRC); synth_gatemate -top $(TOP) -luttree -nomx8 -json $(abspath $(JSON))' > $(RUN)/synth.log
+	$(YOSYS) -p 'read_verilog -defer $(PRIMARY_DEFINE) -Icores/usb/rtl $(SRC); synth_gatemate -top $(TOP) -luttree -nomx8 -json $(abspath $(JSON))' > $(RUN)/synth.log
 	@test -s '$(JSON)' || { echo '[FAIL] frozen netlist missing' >&2; exit 1; }
 	@echo '[PASS] offline synthesis smoke check; NOT a qualified boot image'
 
@@ -205,6 +218,7 @@ show-settings:
 	@echo 'EXPECTED_RISCV_GCC_VERSION=$(EXPECTED_RISCV_GCC_VERSION)'
 	@echo 'SEED=$(SEED)'
 	@echo 'DFU_FULL_IMAGE=$(DFU_FULL_IMAGE) ($(FW_PROFILE))'
+	@echo 'RUNTIME_WINDOW=$(RUNTIME_WINDOW)'
 	@echo 'HEAP_BETA=$(HEAP_BETA)'
 	@echo 'NEXTPNR_EXTRA_ARGS=$(NEXTPNR_EXTRA_ARGS)'
 	@echo 'YOSYS=$(YOSYS)'
@@ -226,7 +240,7 @@ build: test verify-serv $(SERV_RTL) $(MC) $(FW)
 	  $(PYTHON) $(CLI) bootstrap --output $(CMD); \
 	  for pass in 1 2 3; do \
 	    echo "[INFO] Packing pass $$pass, seed $(SEED)"; \
-	    $(YOSYS) -p 'read_verilog -defer -Icores/usb/rtl $(SRC); synth_gatemate -top $(TOP) -luttree -nomx8 -json $(abspath $(JSON))' > $(RUN)/synth.log; \
+	    $(YOSYS) -p 'read_verilog -defer $(PRIMARY_DEFINE) -Icores/usb/rtl $(SRC); synth_gatemate -top $(TOP) -luttree -nomx8 -json $(abspath $(JSON))' > $(RUN)/synth.log; \
 	    echo "[INPUT] pass $$pass, seed $(SEED):"; sha256sum $(CMD) $(JSON); \
 	    $(NEXTPNR) --device CCGM1A1 --json $(abspath $(JSON)) \
 	      -o ccf=$(abspath $(CCF)) -o out=$(abspath $(IMPL)) \
@@ -283,3 +297,132 @@ native-secondary-qualify:
 clean:
 	@case '$(OUT)' in build-ulx5m-gs) rm -rf -- '$(OUT)' ;; \
 	  *) echo '[FAIL] refusing to remove unexpected build dir' >&2; exit 1 ;; esac
+
+# Independent runtime secondary candidate; keep the original LED-only target.
+RUNTIME_RUN := $(OUT)/runtime-secondary
+RUNTIME_TOP := top_ulx5m_gs_runtime_secondary
+RUNTIME_FW := $(RUNTIME_RUN)/ulx5m_runtime.hex
+RUNTIME_CMD := $(RUNTIME_RUN)/return.hex
+RUNTIME_JSON := $(RUNTIME_RUN)/$(RUNTIME_TOP).json
+RUNTIME_IMPL := $(RUNTIME_RUN)/$(RUNTIME_TOP).txt
+RUNTIME_BIT := $(RUNTIME_RUN)/$(RUNTIME_TOP)-SOURCE-CANDIDATE.bit
+RUNTIME_LOG := $(RUNTIME_RUN)/pnr.log
+RUNTIME_CCF := data/ulx5m-gs-runtime-secondary.ccf
+RUNTIME_CLI := tests/ulx5m_runtime.py
+RUNTIME_RTL := rtl/$(RUNTIME_TOP).v rtl/ulx5m_usb_dfu_runtime.v $(NATIVE_RTL) \
+  rtl/sysmgr_gatemate.v rtl/soc_bridge.v rtl/soc_bram.v rtl/soc_mem_response_reg.v \
+  rtl/soc_serv_cpu.v rtl/ulx5m_cfg_autoboot_25.v $(MISC_RTL) \
+  $(wildcard cores/usb/rtl/*.v) $(SERV_RTL)
+RUNTIME_INPUTS := $(RUNTIME_RTL) $(wildcard cores/usb/rtl/*.vh) \
+  $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
+  fw/bin2hex.py fw/Makefile.ulx5m-gs $(RUNTIME_FW) $(RUNTIME_CMD) $(MC) \
+  $(RUNTIME_CCF) $(SDC) $(RUNTIME_CLI) tests/cfgcmd_codec.py $(CLI) \
+  tests/ulx5m_dfu_update.py tests/test-ulx5m-dfu-runtime.c tests/test_ulx5m_runtime.py \
+  tests/tb_ulx5m_cfg_return.v tests/tb_ulx5m_dfu_entry_window.v \
+  tests/tb_ulx5m_gs_secondary.v rtl/ulx5m_dfu_entry_window.v Makefile.ulx5m-gs
+
+.PHONY: runtime-host-test runtime-secondary-test runtime-secondary-build runtime-secondary-qualify
+$(RUNTIME_RUN):
+	@mkdir -p $@
+
+$(RUNTIME_FW): $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
+  fw/bin2hex.py fw/Makefile.ulx5m-gs force-generated | $(RUNTIME_RUN)
+	$(MAKE) -B -C fw -f Makefile.ulx5m-gs runtime BUILD_DIR=../$(RUNTIME_RUN) EXPECTED_GCC_VERSION=$(EXPECTED_RISCV_GCC_VERSION)
+
+runtime-host-test: | $(RUNTIME_RUN)
+	$(CC_HOST) -std=c11 -Wall -Wextra -Werror -Ifw \
+	  -o $(RUNTIME_RUN)/test-runtime fw/usb_dfu_runtime.c fw/usb_desc_ulx5m_runtime.c \
+	  tests/test-ulx5m-dfu-runtime.c
+	$(RUNTIME_RUN)/test-runtime
+	$(PYTHON) tests/test_ulx5m_runtime.py
+
+runtime-secondary-test: runtime-host-test native-secondary-test | $(RUNTIME_RUN)
+	$(PYTHON) $(RUNTIME_CLI) bootstrap --hex $(RUNTIME_RUN)/return-test.hex
+	$(IVERILOG) -g2012 -s tb_ulx5m_dfu_entry_window -o $(RUNTIME_RUN)/window.vvp \
+	  rtl/ulx5m_dfu_entry_window.v tests/tb_ulx5m_dfu_entry_window.v
+	$(VVP) $(RUNTIME_RUN)/window.vvp
+	$(IVERILOG) -g2012 -s tb_ulx5m_cfg_return -o $(RUNTIME_RUN)/return.vvp \
+	  rtl/ulx5m_cfg_autoboot_25.v tests/tb_ulx5m_cfg_return.v
+	$(VVP) $(RUNTIME_RUN)/return.vvp
+
+runtime-secondary-build: runtime-secondary-test verify-serv $(SERV_RTL) $(MC) $(RUNTIME_FW)
+	@set -eu; \
+	  rm -f -- $(RUNTIME_BIT) $(RUNTIME_IMPL) $(RUNTIME_LOG) $(RUNTIME_RUN)/source.sha256 $(RUNTIME_RUN)/build.ok; \
+	  for tool in '$(YOSYS)' '$(NEXTPNR)' '$(GMPACK)'; do \
+	    command -v "$$tool" >/dev/null || { echo "[FAIL] Missing $$tool" >&2; exit 1; }; \
+	  done; \
+	  $(YOSYS) --version; $(NEXTPNR) --version; \
+	  $(PYTHON) $(RUNTIME_CLI) bootstrap --hex $(RUNTIME_CMD); \
+	  for pass in 1 2 3; do \
+	    $(YOSYS) -p 'read_verilog -defer -Icores/usb/rtl $(RUNTIME_RTL); synth_gatemate -top $(RUNTIME_TOP) -luttree -nomx8 -json $(abspath $(RUNTIME_JSON))' > $(RUNTIME_RUN)/synth.log; \
+	    $(NEXTPNR) --device CCGM1A1 --json $(abspath $(RUNTIME_JSON)) \
+	      -o ccf=$(abspath $(RUNTIME_CCF)) -o out=$(abspath $(RUNTIME_IMPL)) \
+	      --sdc $(abspath $(SDC)) --router router2 \
+	      --placer-heap-beta=$(HEAP_BETA) $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(RUNTIME_LOG)); \
+	    $(GMPACK) --reconfig --bootaddr 0 $(abspath $(RUNTIME_IMPL)) $(abspath $(RUNTIME_BIT)); \
+	    if $(PYTHON) $(RUNTIME_CLI) derive --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD) --check; then \
+	      $(PYTHON) $(CLI) fingerprint --output $(RUNTIME_RUN)/source.sha256 --inputs $(RUNTIME_INPUTS); \
+	      $(PYTHON) $(CLI) stamp --bit $(RUNTIME_BIT) --output $(RUNTIME_RUN)/build.ok --seed $(SEED); \
+	      $(MAKE) -f Makefile.ulx5m-gs runtime-secondary-qualify SEED=$(SEED); exit 0; \
+	    fi; \
+	    $(PYTHON) $(RUNTIME_CLI) derive --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD); \
+	  done; \
+	  rm -f -- $(RUNTIME_BIT) $(RUNTIME_RUN)/source.sha256 $(RUNTIME_RUN)/build.ok; \
+	  echo '[FAIL] Return ROM did not converge in 3 passes' >&2; exit 1
+
+runtime-secondary-qualify:
+	$(PYTHON) $(RUNTIME_CLI) qualify --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD) \
+	  --json $(RUNTIME_JSON) --pnr-log $(RUNTIME_LOG) \
+	  --source-sha $(RUNTIME_RUN)/source.sha256 --stamp $(RUNTIME_RUN)/build.ok \
+	  --seed $(SEED) --inputs $(RUNTIME_INPUTS)
+
+# SRAM-only primary maintenance, kept out of the normal primary output path.
+MAINT_RUN := $(OUT)/maintenance
+MAINT_FW := $(MAINT_RUN)/ulx5m_bootloader.hex
+MAINT_BIT := $(MAINT_RUN)/$(TOP)-SRAM-MAINTENANCE.bit
+MAINT_JSON := $(MAINT_RUN)/$(TOP).json
+MAINT_LOG := $(MAINT_RUN)/pnr.log
+MAINT_SOURCE := $(MAINT_RUN)/source.sha256
+MAINT_STAMP := $(MAINT_RUN)/build.ok
+MAINT_INPUTS := $(SRC) $(wildcard cores/usb/rtl/*.vh) \
+  $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
+  fw/bin2hex.py fw/Makefile.ulx5m-gs $(MAINT_FW) $(MC) $(CCF) $(SDC) \
+  $(CLI) tests/cfgcmd_codec.py Makefile.ulx5m-gs
+
+.PHONY: maintenance-host-test maintenance-build maintenance-qualify
+$(MAINT_RUN):
+	mkdir -p $@
+
+maintenance-host-test: | $(MAINT_RUN)
+	$(CC_HOST) -std=c11 -Wall -Wextra -Werror -O1 \
+	  -DULX5M_PRIMARY_MAINTENANCE=1 -DULX5M_FLASH_HW_TEST=1 \
+	  -DULX5M_FLASH_HW_HOST_TEST=1 -DULX5M_DFU_HW_TEST_ONLY=1 \
+	  -DULX5M_DFU_FULL_IMAGE_TEST=1 -Ifw -Itests \
+	  -o $(MAINT_RUN)/test-primary-writer fw/ulx5m_at25ql321.c \
+	  fw/ulx5m_flash_program.c fw/ulx5m_flash_layout.c fw/ulx5m_dfu_stream.c \
+	  fw/ulx5m_flash_hw_test.c tests/ulx5m-at25ql321-mock.c \
+	  tests/test-ulx5m-primary-maintenance.c
+	$(MAINT_RUN)/test-primary-writer
+
+$(MAINT_FW): $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S \
+  fw/lnk-app.lds fw/bin2hex.py fw/Makefile.ulx5m-gs force-generated | $(MAINT_RUN)
+	$(MAKE) -B -C fw -f Makefile.ulx5m-gs all BUILD_DIR=../$(MAINT_RUN) \
+	  EXPECTED_GCC_VERSION=$(EXPECTED_RISCV_GCC_VERSION) DFU_FULL_IMAGE=1 RUNTIME_WINDOW=0 PRIMARY_MAINTENANCE=1
+
+maintenance-build: maintenance-host-test verify-serv $(SERV_RTL) $(MC) $(MAINT_FW)
+	@set -eu; \
+	  rm -f -- $(MAINT_BIT) $(MAINT_JSON) $(MAINT_LOG) $(MAINT_SOURCE) $(MAINT_STAMP); \
+	  $(YOSYS) -p 'read_verilog -defer -DULX5M_PRIMARY_MAINTENANCE=1 -DULX5M_RUNTIME_WINDOW=0 -Icores/usb/rtl $(SRC); synth_gatemate -top $(TOP) -luttree -nomx8 -json $(abspath $(MAINT_JSON))' > $(MAINT_RUN)/synth.log; \
+	  $(NEXTPNR) --device CCGM1A1 --json $(abspath $(MAINT_JSON)) \
+	    -o ccf=$(abspath $(CCF)) -o out=$(abspath $(MAINT_RUN)/$(TOP).txt) \
+	    --sdc $(abspath $(SDC)) --router router2 --placer-heap-beta=$(HEAP_BETA) \
+	    $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(MAINT_LOG)); \
+	  $(GMPACK) $(abspath $(MAINT_RUN)/$(TOP).txt) $(abspath $(MAINT_BIT)); \
+	  $(PYTHON) $(CLI) fingerprint --output $(MAINT_SOURCE) --inputs $(MAINT_INPUTS); \
+	  $(PYTHON) $(CLI) stamp --bit $(MAINT_BIT) --output $(MAINT_STAMP) --seed $(SEED) --profile FWPM; \
+	  $(MAKE) -f Makefile.ulx5m-gs maintenance-qualify SEED=$(SEED)
+
+maintenance-qualify:
+	$(PYTHON) $(CLI) qualify-maintenance --bit $(MAINT_BIT) --json $(MAINT_JSON) \
+	  --pnr-log $(MAINT_LOG) --source-sha $(MAINT_SOURCE) --stamp $(MAINT_STAMP) \
+	  --seed $(SEED) --inputs $(MAINT_INPUTS)

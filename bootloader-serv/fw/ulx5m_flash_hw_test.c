@@ -9,6 +9,15 @@
 #include "ulx5m_at25ql321_hw.h"
 #include "ulx5m_flash_program.h"
 
+#if defined(ULX5M_PRIMARY_MAINTENANCE) && (!defined(ULX5M_DFU_FULL_IMAGE_TEST) || defined(ULX5M_RUNTIME_WINDOW))
+#error "Primary maintenance requires isolated full-image firmware without runtime autoboot"
+#endif
+#if defined(ULX5M_PRIMARY_MAINTENANCE)
+_Static_assert(ULX5M_FLASH_CANDIDATE_START == 0u && ULX5M_AT25QL321_CANDIDATE_START == 0u,
+               "Maintenance range must start at address zero");
+_Static_assert(ULX5M_FLASH_CANDIDATE_BYTES == 0x80000u, "Incorrect maintenance range");
+#endif
+
 #if !defined(ULX5M_FLASH_HW_TEST) || !defined(ULX5M_DFU_HW_TEST_ONLY)
 #error "Hardware writer is available only in opt-in experimental firmware"
 #endif
@@ -191,7 +200,9 @@ static bool arm_done(struct usb_xfer *xfer)
         xfer->len != ULX5M_HW_ARM_BYTES ||
         arm_buffer[0] != 'U' || arm_buffer[1] != '5' ||
         arm_buffer[2] != 'W' ||
-#ifdef ULX5M_DFU_FULL_IMAGE_TEST
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+        arm_buffer[3] != 'P' ||
+#elif defined(ULX5M_DFU_FULL_IMAGE_TEST)
         arm_buffer[3] != 'F' ||
 #elif defined(ULX5M_FLASH_HW_NATIVE_SLOT_TEST)
         arm_buffer[3] != 'N' ||
@@ -242,7 +253,9 @@ enum usb_fnd_resp ulx5m_flash_hw_test_req(struct usb_ctrl_req *req,
             return USB_FND_ERROR;
         xfer->data[0] = 'F'; xfer->data[1] = 'W';
         xfer->data[2] = 'T';
-#ifdef ULX5M_DFU_FULL_IMAGE_TEST
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+        xfer->data[2] = 'P'; xfer->data[3] = 'M';
+#elif defined(ULX5M_DFU_FULL_IMAGE_TEST)
         xfer->data[3] = 'F';
 #elif defined(ULX5M_FLASH_HW_NATIVE_SLOT_TEST)
         xfer->data[3] = 'N';
@@ -262,7 +275,13 @@ enum usb_fnd_resp ulx5m_flash_hw_test_req(struct usb_ctrl_req *req,
         return USB_FND_SUCCESS;
     }
     if (req->bRequest == ULX5M_HW_ARM_REQ && req->bmRequestType == 0x40u) {
-        if (req->wIndex != 0x2000u || req->wValue != 0x0001u ||
+        if (req->wIndex !=
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+            0x504du ||
+#else
+            0x2000u ||
+#endif
+            req->wValue != 0x0001u ||
             req->wLength != ULX5M_HW_ARM_BYTES || phase != 0)
             return USB_FND_ERROR;
         xfer->data = arm_buffer;
@@ -271,7 +290,13 @@ enum usb_fnd_resp ulx5m_flash_hw_test_req(struct usb_ctrl_req *req,
         return USB_FND_SUCCESS;
     }
     if (req->bRequest == ULX5M_HW_FINISH_REQ && req->bmRequestType == 0x40u) {
-        if (req->wIndex != 0x2026u || req->wValue != 0x5afeu ||
+        if (req->wIndex !=
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+            0x504du ||
+#else
+            0x2026u ||
+#endif
+            req->wValue != 0x5afeu ||
             req->wLength || phase != 1 || program.received != image_bytes)
             return USB_FND_ERROR;
         xfer->len = 0;

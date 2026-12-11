@@ -7,7 +7,8 @@
  */
 `default_nettype none
 module ulx5m_cfg_autoboot_25 #(
-    parameter integer STARTUP_BITS = 26
+    parameter integer STARTUP_BITS = 26,
+    parameter CMD_FILE = "build-ulx5m-gs/bootloader/cmd.hex"
 )(
     input wire clk25,
     input wire normal_mode,
@@ -20,7 +21,7 @@ module ulx5m_cfg_autoboot_25 #(
                      S_RECFG = 3'd6;
 
     reg [7:0] cmd_rom [0:CMD_LEN-1];
-    initial $readmemh("build-ulx5m-gs/bootloader/cmd.hex", cmd_rom);
+    initial $readmemh(CMD_FILE, cmd_rom);
 
 
     (* async_reg = "true" *) reg normal_meta = 1'b0;
@@ -36,7 +37,7 @@ module ulx5m_cfg_autoboot_25 #(
     reg cfg_recfg = 1'b0;
 
     // A one-hot ROM decode avoids a deep variable-indexed memory mux.
-    // The 27 bytes still come from the packed-image-derived cmd.hex.
+    // The 27 bytes still come from the packed-image-derived ROM.
     wire [CMD_LEN-1:0] cmd_select;
     wire [7:0] cmd_lookup;
     genvar byte_index, bit_index;

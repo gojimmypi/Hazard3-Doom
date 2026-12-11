@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Offline tests for the read-only ULX5M maintenance transport."""
+import importlib.util
+from pathlib import Path
+import tempfile
+import struct
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('maintenance', Path(__file__).with_name('ulx5m-usb-maintenance.py'))
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+
+class Interface:
+    bInterfaceClass, bInterfaceSubClass, bInterfaceProtocol = 0xfe, 1, 2
+
+
+class Device:
+    bcdDevice = 2
+
+    def __init__(self, data):
+        self.data = data
+        self.report = m.JEDEC + b'\0'
+        self.calls = []
+        self.short = False
+
+    def __getitem__(self, key):
+        return self if key == 0 else Interface()
+
+    def ctrl_transfer(self, kind, req, value, index, length, timeout):
+        assert kind == 0xc0 and req in (0x5a, 0x5b)
+        self.calls.append((req, value, index, length))
+        if req == 0x5a:
+            return self.report
+        address = (index << 16) | value
+        return self.data[address:address + length - int(self.short)]
+
+
+class WriterDevice(Device):
+    bcdDevice = 3
+
+    def __init__(self, data):
+        super().__init__(data)
+        self.writer_status = b'FWPM' + bytes(20)
+        self.layout = b'FLM1' + struct.pack('<7I', m.FLASH_SIZE, 4096, 256,
+                                           0x80000, m.FLASH_SIZE - 0x80000, 1, 0)
+
+    def ctrl_transfer(self, kind, req, value, index, length, timeout):
+        assert kind == 0xc0
+        if req == 0x5d:
+            return self.writer_status
+        if req == 0x58:
+            return self.layout
+        return super().ctrl_transfer(kind, req, value, index, length, timeout)
+
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        self.data = m.SYNC + bytes(range(256)) * 512
+        self.device = Device(self.data)
+
+    def test_probe(self):
+        reference = self.data[:m.SAMPLE_SIZE]
+        self.assertEqual(m.probe(self.device, m.digest(reference), sram=True), reference)
+        self.assertEqual(sum(c[0] == 0x5b for c in self.device.calls), 384)
+
+    def test_writer_probe(self):
+        writer = WriterDevice(self.data)
+        reference = self.data[:m.SAMPLE_SIZE]
+        self.assertEqual(m.probe(writer, m.digest(reference), writer=True), reference)
+        with self.assertRaisesRegex(ValueError, 'revision'):
+            m.probe(writer)
+        with self.assertRaisesRegex(ValueError, 'revision'):
+            m.probe(self.device, writer=True)
+
+    def test_writer_rejects_armed_and_wrong_layout(self):
+        writer = WriterDevice(self.data)
+        writer.writer_status = b'FWPM' + struct.pack('<5I', 1, 0x80000, 0, 0, 0)
+        with self.assertRaisesRegex(ValueError, 'disarmed'):
+            m.probe(writer, writer=True)
+        writer.writer_status = b'FWPM' + bytes(20)
+        writer.layout = b'FLM1' + bytes(28)
+        with self.assertRaisesRegex(ValueError, 'protected range'):
+            m.probe(writer, writer=True)
+        self.assertFalse(writer.calls)
+
+    def test_sram_writer_delegates_read_only(self):
+        expected = 'a' * 64
+        with patch.object(m, 'is_wsl', return_value=True), \
+                patch.object(m, 'verified_backup') as backup, \
+                patch.object(m, 'sram_writer_probe') as load, patch.object(m, 'delegate') as delegate:
+            self.assertEqual(m.main(['sram-writer-probe', '--expected-sha256', expected]), 1)
+            load.assert_not_called()
+            self.assertEqual(m.main(['sram-writer-probe', '--expected-sha256', expected,
+                                     '--backup-session', 'session']), 0)
+            backup.assert_called_once_with(Path('session'), expected)
+            load.assert_called_once_with()
+            delegate.assert_called_once_with(['writer-probe', '--expected-sha256', expected])
+
+    def test_wrong_jedec(self):
+        self.device.report = b'A251\x0f\xa1\x0b\0'
+        with self.assertRaisesRegex(ValueError, 'JEDEC'):
+            m.probe(self.device)
+        self.assertTrue(all(c[0] == 0x5a for c in self.device.calls))
+
+    def test_busy_or_wel(self):
+        for flag in (1, 2):
+            self.device.report = m.JEDEC + bytes([flag])
+            with self.assertRaisesRegex(ValueError, 'busy'):
+                m.probe(self.device)
+
+    def test_reference_mismatch(self):
+        with self.assertRaisesRegex(ValueError, 'independent reference'):
+            m.probe(self.device, '0' * 64)
+
+    def test_wrong_revision(self):
+        self.device.bcdDevice = 1
+        with self.assertRaisesRegex(ValueError, 'revision'):
+            m.probe(self.device, sram=True)
+        self.assertFalse(self.device.calls)
+
+    def test_short_read(self):
+        self.device.short = True
+        with self.assertRaisesRegex(ValueError, 'Short USB'):
+            m.probe(self.device)
+
+    def test_address_crosses_64k(self):
+        self.assertEqual(m.read_flash(self.device, 0xfff0, 65), self.data[0xfff0:0x10031])
+        self.assertIn((0x5b, 16, 1, 32), self.device.calls)
+
+    def test_range(self):
+        for start, length in ((-1, 1), (0, 0), (m.FLASH_SIZE - 1, 2)):
+            with self.assertRaisesRegex(ValueError, 'outside'):
+                m.read_flash(self.device, start, length)
+        self.assertFalse(self.device.calls)
+
+    def test_backup(self):
+        self.device.data = (self.data * 32)[:m.FLASH_SIZE]
+        with tempfile.TemporaryDirectory() as tmp:
+            session = Path(tmp) / 'new'
+            result = m.backup(self.device, session)
+            self.assertEqual(result['original_sha256'], m.digest(self.device.data))
+            self.assertEqual((session / 'flash-before-a.bin').read_bytes(), self.device.data)
+            self.assertEqual((session / 'flash-before-b.bin').read_bytes(), self.device.data)
+            self.assertTrue((session / 'manifest.json').is_file())
+            m.verified_backup(session, m.digest(self.device.data[:m.SAMPLE_SIZE]))
+            (session / 'flash-before-b.bin').write_bytes(b'incomplete')
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                m.verified_backup(session, m.digest(self.device.data[:m.SAMPLE_SIZE]))
+            with self.assertRaises(FileExistsError):
+                m.backup(self.device, session)
+
+    def test_backup_mismatch(self):
+        ref = self.data[:m.SAMPLE_SIZE]
+        changed = self.data[:-1] + b'\0'
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m, 'probe', return_value=ref), \
+                patch.object(m, 'read_flash', side_effect=[self.data, changed]):
+            session = Path(tmp) / 'new'
+            with self.assertRaisesRegex(ValueError, 'differ'):
+                m.backup(self.device, session)
+            self.assertFalse((session / 'manifest.json').exists())
+
+    def test_sram_workflow_delegates_only_read(self):
+        expected = 'a' * 64
+        with patch.object(m, 'is_wsl', return_value=True), \
+                patch.object(m.subprocess, 'run') as run, patch.object(m, 'delegate') as delegate:
+            self.assertEqual(m.main(['sram-probe', '--expected-sha256', expected]), 0)
+            self.assertEqual(run.call_args.args[0][-1], 'test-primary')
+            delegate.assert_called_once_with(['probe', '--expected-sha256', expected, '--sram'])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -411,6 +411,52 @@ CoreMark et analyse ELF
    libgcc liés et les attributs ISA finaux. Sans argument, il examine le build
    CoreMark baseline sous ``build/coremark/baseline/``.
 
+``scripts/check-elf-segments.py``
+   Valide un ou plusieurs exécutables RISC-V ELF32 petit-boutistes avec
+   Python 3, sans dépendance tierce. Le script rejette les segments de
+   chargement à la fois modifiables et exécutables (RWE), vérifie que le point
+   d'entrée appartient à un segment exécutable contenant des données du
+   fichier, et contrôle la couverture et les permissions des sections
+   allouées. Un ELF de référence facultatif (``--baseline``) peut contenir des
+   segments RWE ; la comparaison exige les mêmes point d'entrée, noms de
+   sections allouées, adresses virtuelles et physiques, tailles, indicateurs,
+   alignements et octets des sections présentes dans le fichier. Les décalages
+   dans le fichier et les octets de remplissage entre sections ne sont pas
+   comparés. Un échec renvoie un code de sortie non nul. Voir
+   :doc:`../architecture/memory-map` pour les régions et permissions prévues.
+
+Exécuter depuis la racine du dépôt après l'édition de liens du firmware. Par
+exemple, sous Linux ou WSL :
+
+.. code-block:: bash
+
+   python3 scripts/check-elf-segments.py build/ulx3s-85f/doom-image/hazard3-doom.elf
+
+Sous Windows PowerShell avec Python 3 dans PATH :
+
+.. code-block:: powershell
+
+   python scripts/check-elf-segments.py build/ulx3s-85f/doom-image/hazard3-doom.elf
+
+Pour comparer deux ELF avant/après construits avec les mêmes sources et
+paramètres du firmware, fournir leurs chemins réels. Par exemple, si les
+fichiers ``before.elf`` et ``after.elf`` sont conservés à la racine du dépôt,
+utiliser sous Linux ou WSL :
+
+.. code-block:: bash
+
+   python3 scripts/check-elf-segments.py --baseline before.elf after.elf
+
+Sous Windows PowerShell :
+
+.. code-block:: powershell
+
+   python scripts/check-elf-segments.py --baseline before.elf after.elf
+
+La comparaison est un test de régression au niveau des sections ELF, non
+un test d'exécution sur le matériel ni une comparaison des fichiers H3IMG
+complets.
+
 Hygiène du dépôt et inventaire généré
 -------------------------------------
 

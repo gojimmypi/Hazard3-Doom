@@ -168,6 +168,12 @@ static enum ulx5m_at25ql321_result candidate_range(
 {
     if (!d || !d->identified)
         return ULX5M_AT25_ID;
+#ifdef ULX5M_PRIMARY_MAINTENANCE
+    /* Hard limit at the SPI opcode boundary, independently of the DFU stream. */
+    if (address >= ULX5M_PRIMARY_BYTES || !len ||
+        len > ULX5M_PRIMARY_BYTES - address)
+        return ULX5M_AT25_RANGE;
+#else
     if (address < ULX5M_AT25QL321_CANDIDATE_START ||
         address >= ULX5M_FLASH_BYTES || !len ||
         len > ULX5M_FLASH_BYTES - address)
@@ -187,6 +193,7 @@ static enum ulx5m_at25ql321_result candidate_range(
     if (len > allowed ||
         address - ULX5M_AT25QL321_CANDIDATE_START > allowed - len)
         return ULX5M_AT25_RANGE;
+#endif
 #endif
     return ULX5M_AT25_OK;
 }

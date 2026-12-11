@@ -117,6 +117,26 @@ flash_ctrl_req(struct usb_ctrl_req *req, struct usb_xfer *xfer)
     uint32_t addr;
     unsigned len;
 
+#ifdef ULX5M_RUNTIME_WINDOW
+    /* Only an explicit host claim or physical BTN2 may admit flash traffic.
+     * Normal USB enumeration must never prevent automatic application boot. */
+    volatile uint32_t * const claim = (volatile uint32_t *)(uintptr_t)0x85000000u;
+    if (req->bmRequestType == 0x40u && req->bRequest == 0x70u) {
+        if (req->wValue != 0x554cu || req->wIndex || req->wLength ||
+            usb_get_state() != USB_DS_CONFIGURED)
+            return USB_FND_ERROR;
+        *claim = 0x44554652u;
+        if (!(*claim & 1u))
+            return USB_FND_ERROR;
+        xfer->len = 0;
+        return USB_FND_SUCCESS;
+    }
+    /* The standard control driver must remain able to enumerate the device. */
+    if ((req->bmRequestType & 0x60u) == 0)
+        return USB_FND_CONTINUE;
+    if (!(*claim & 1u))
+        return USB_FND_ERROR;
+#endif
     /* Vendor-to-device IN, no OUT requests or persistent state changes. */
 #ifdef ULX5M_SERV_TEST
     if (req->bmRequestType == 0xc0u &&

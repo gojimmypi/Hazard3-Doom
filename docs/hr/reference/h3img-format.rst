@@ -62,6 +62,11 @@ uspješno učitanu aplikaciju.
 H3IMG nije ELF datoteka. Ne prenosi ELF tablice simbola, relokacije ni podatke
 za otklanjanje pogrešaka.
 
+ELF programska zaglavlja također se ne prenose. Odvojeni RX i RW ELF segmenti
+za učitavanje opisani u :doc:`../architecture/memory-map` ne uvode nova H3IMG
+polja niti mijenjaju adresu učitavanja, ulaznu adresu ili pravila za BSS.
+Monitor ne prima niti provodi dozvole ELF segmenata.
+
 UART prijenos (H3L)
 -------------------
 

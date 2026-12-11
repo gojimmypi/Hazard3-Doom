@@ -24,7 +24,7 @@ CONFIRM = 'REPLACE-SECONDARY-0x201000'
 VID, PID = 0x1d50, 0x614b
 
 
-def check_image(image):
+def check_image(image, runtime_image=False):
     if not 256 <= len(image) <= MAX_BYTES:
         raise ValueError('secondary must be 256..%d bytes' % MAX_BYTES)
     if image[:4] != bytes.fromhex('d901ed96'):
@@ -32,6 +32,10 @@ def check_image(image):
     commands = parse_commands(image)
     if len(commands) < 2:
         raise ValueError('truncated or empty packed GateMate command stream')
+    if runtime_image:
+        from ulx5m_runtime import derive_return
+        derive_return(image)
+        return zlib.crc32(image) & 0xffffffff
     if commands[-1][1] == CMD_JUMP:
         raise ValueError('image ends with a reconfiguration JUMP, not a secondary')
     if commands[-1][1] != CMD_CHG_STATUS or len(commands[-1][2]) != 12:
@@ -104,9 +108,9 @@ def probe(device, image, progress=None):
     return verify_flash(device, image, progress)
 
 
-def update(device, image, progress=None):
+def update(device, image, progress=None, runtime_image=False):
     length = len(image)
-    crc = check_image(image)
+    crc = check_image(image, runtime_image=runtime_image)
     checked_status(device, 0)
     jedec = bytes(device.ctrl_transfer(0xc0, 0x5a, 0, 0, 8, timeout=30000))
     if len(jedec) != 8 or jedec[:7] != b'A251\x1f\x42\x16' or jedec[7] & 3:
@@ -146,6 +150,8 @@ def update(device, image, progress=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--image', type=Path, required=True)
+    parser.add_argument('--runtime-image', action='store_true',
+                        help='explicitly allow a runtime secondary returning only to address zero')
     parser.add_argument('--execute', action='store_true',
                         help='actually replace the secondary image over USB')
     parser.add_argument('--expected-sha256', default='',
@@ -160,7 +166,7 @@ def main(argv=None):
     write_attempted = False
     try:
         image = args.image.read_bytes()
-        crc = check_image(image)
+        crc = check_image(image, runtime_image=args.runtime_image)
         print('[PREFLIGHT] native secondary length=%d CRC32=%08x SHA256=%s' %
               (len(image), crc, hashlib.sha256(image).hexdigest()))
         print('[PREFLIGHT] target 0x%06x..0x%06x; protected below 0x201000' %
@@ -176,7 +182,15 @@ def main(argv=None):
             import usb.core
         except ImportError as exc:
             raise ValueError('pyusb and a working libusb backend are required') from exc
-        dev = usb.core.find(idVendor=VID, idProduct=PID)
+        if args.runtime_image:
+            devices = list(usb.core.find(find_all=True, idVendor=VID, idProduct=PID))
+            if len(devices) != 1:
+                raise ValueError('connect exactly one ULX5M bootloader before runtime update')
+            dev = devices[0]
+            if dev.bcdDevice != 0x0002:
+                raise ValueError('runtime image requires the opt-in claim-capable primary')
+        else:
+            dev = usb.core.find(idVendor=VID, idProduct=PID)
         if dev is None:
             raise ValueError('ULX5M-GS USB DFU not found; check BTN2 and USB connection')
         if args.probe:
@@ -186,7 +200,7 @@ def main(argv=None):
             return 0
         dev.set_configuration()
         write_attempted = True
-        digest = update(dev, image, progress=print)
+        digest = update(dev, image, progress=print, runtime_image=args.runtime_image)
         print('[PASS] full-image firmware and independent host flash readback SHA256 ' + digest)
         print('[NOTE] no FPGA RECFG issued; normal cold boot is a separate hardware test')
         return 0

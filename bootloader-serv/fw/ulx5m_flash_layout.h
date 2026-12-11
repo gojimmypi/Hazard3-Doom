@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #define ULX5M_FLASH_BYTES         0x00400000u
+#define ULX5M_PRIMARY_BYTES       0x00080000u
 #define ULX5M_FLASH_ERASE_BYTES   0x00001000u
 #define ULX5M_FLASH_PAGE_BYTES    256u
 #define ULX5M_FLASH_LAYOUT_REQ    0x58u
