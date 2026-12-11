@@ -3,6 +3,8 @@
 Preduvjeti: instalacija FPGA i RISC-V alatnih lanaca
 ====================================================
 
+.. index:: ! instalacija alatnih lanaca
+
 Okruženje računala domaćina
 ---------------------------
 

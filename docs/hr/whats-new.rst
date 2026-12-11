@@ -12,6 +12,18 @@ označavaju commitove, a ne nužno objavu. Opisi sažimaju važne promjene; sitn
 izmjene i promjene samo prijevoda uglavnom su izostavljene. Poveznice vode na
 aktualne stranice odabrane verzije, a ne na povijesne snimke.
 
+.. _whats-new-2026-12-10:
+
+2026-12-10
+----------
+
+.. _whats-new-2026-12-10-01:
+
+Videodemonstracije
+~~~~~~~~~~~~~~~~~~
+
+* **Dodano:** :doc:`video-demos` - Poveznice na dvije videodemonstracije projekta Hazard3-Doom.
+
 .. _whats-new-2026-12-04:
 
 2026-12-04

@@ -85,6 +85,7 @@ dna, Hazard3-Doom je napravljen za istraživanje.
 Počnite ovdje
 -------------
 
+* :doc:`video-demos` - Pogledajte videodemonstracije projekta.
 * :doc:`about/index` - saznajte što je projekt i što iz njega možete naučiti.
 * :doc:`getting-started/no-install` - pokrenite ULX3S iz unaprijed izgrađenih slika u Device Toolu bez FPGA build alata.
 * :doc:`getting-started/quick-start` - instalirajte razvojne alate i iz izvornog koda izgradite FPGA, rezidentni monitor i Doom sliku.
@@ -113,6 +114,7 @@ Istražite dalje
 
    Što je novo <whats-new>
    about/index
+   video-demos
 
 .. toctree::
    :maxdepth: 2

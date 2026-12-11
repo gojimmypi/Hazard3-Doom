@@ -21,8 +21,12 @@ set -euo pipefail
 
 # See ./bootloader-serv/Makefile.ulx5m-gs for default seed setting and other build details.
 
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck disable=SC1090,SC1091
+source "$script_dir/oss-cad-suite-defaults.sh"
+
 usage() {
-    cat <<'USAGE'
+    cat <<USAGE
 Usage: ./scripts/build-ulx5m-gs-bootloader.sh [--seed N] [--reuse-json]
 
 By default, regenerate SERV synthesis JSON, route with the selected seed,
@@ -32,7 +36,7 @@ and assemble the .bit file using gmpack.
   --reuse-json   Keep existing synthesis JSON; rerun routing and gmpack.
   -h, --help     Show this help.
 
-Requires the verified local OSS CAD Suite 2026-12-05 Yosys/nextpnr pair.
+Requires the verified local OSS CAD Suite ${DEFAULT_OSS_CAD_SUITE_VERSION} Yosys/nextpnr pair.
 No FPGA programming, USB access, or flash writing is performed.
 USAGE
 }
@@ -77,7 +81,6 @@ if [[ -n $seed ]]; then
     fi
 fi
 
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repo_root=$(cd -- "$script_dir/.." && pwd -P)
 source_dir=$repo_root/bootloader-serv
 build_dir=$source_dir/build-ulx5m-gs

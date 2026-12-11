@@ -84,6 +84,28 @@ exit 1
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Default: " + self.default_version, result.stdout)
 
+    def test_wrapper_defaults_and_override(self):
+        # Replace the delegated installer with an argument-only stub.
+        self.stub(self.script.name, 'printf "%s\\n" "$@"', self.root)
+        for name in ("install-yosys.sh", "install-nextpnr-ecp5.sh"):
+            with self.subTest(wrapper=name):
+                wrapper = self.root / name
+                shutil.copyfile(INSTALLER.with_name(name), wrapper)
+                help_result = subprocess.run(
+                    ["bash", str(wrapper), "--help"], env=self.env,
+                    capture_output=True, text=True, timeout=30, check=True,
+                )
+                self.assertIn("Default: " + self.default_version, help_result.stdout)
+                for args, version in (([], self.default_version),
+                                      (["--oss-cad-suite-version", CUSTOM_VERSION], CUSTOM_VERSION)):
+                    result = subprocess.run(
+                        ["bash", str(wrapper), "--skip-packages", *args],
+                        env=self.env, capture_output=True, text=True,
+                        timeout=30, check=True,
+                    )
+                    self.assertEqual(result.stdout.splitlines(),
+                                     ["--version", version, "--skip-packages"])
+
     def test_unpinned_release_requires_digest(self):
         result = self.run_installer("--version", CUSTOM_VERSION)
         self.assertNotEqual(result.returncode, 0)

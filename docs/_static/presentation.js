@@ -3,6 +3,10 @@
 (() => {
     "use strict";
     const root = document.documentElement;
+    // Use the actual hostname, not build metadata, so mirrored production
+    // HTML still identifies itself as a test site. Run before the body paints.
+    root.dataset.h3Site = window.location.hostname === "hazard3-doom.readthedocs.io" ?
+        "production" : "test";
     const storageKey = "hazard3-docs-appearance";
     const modes = ["light", "dark", "system"];
     const media = window.matchMedia("(prefers-color-scheme: dark)");

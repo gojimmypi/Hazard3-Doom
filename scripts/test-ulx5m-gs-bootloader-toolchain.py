@@ -10,6 +10,7 @@ import unittest
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 WRAPPER = SCRIPT_DIR / "build-ulx5m-gs-bootloader.sh"
 CHECKER = SCRIPT_DIR / "check-ulx5m-oss-cad-suite.sh"
+DEFAULTS = SCRIPT_DIR / "oss-cad-suite-defaults.sh"
 
 
 def write_exe(path, contents):
@@ -31,6 +32,13 @@ class ToolchainGateTests(unittest.TestCase):
             "# mock only\n", encoding="ascii")
         shutil.copy2(WRAPPER, scripts / WRAPPER.name)
         shutil.copy2(CHECKER, scripts / CHECKER.name)
+        shutil.copy2(DEFAULTS, scripts / DEFAULTS.name)
+        self.suite_version, expected_yosys, expected_nextpnr = subprocess.check_output(
+            ["bash", "-c",
+             'source "$1"; printf "%s\\n" "$DEFAULT_OSS_CAD_SUITE_VERSION" '
+             '"$QUALIFIED_OSS_CAD_YOSYS_VERSION" "$QUALIFIED_OSS_CAD_NEXTPNR_VERSION"',
+             "bash", str(DEFAULTS)], text=True,
+        ).splitlines()
         (scripts / WRAPPER.name).chmod(0o755)
         (scripts / CHECKER.name).chmod(0o755)
         fakebin = self.root / "fakebin"
@@ -38,14 +46,14 @@ class ToolchainGateTests(unittest.TestCase):
         self.fakebin = fakebin
         write_exe(fakebin / "yosys", '''#!/bin/sh
 if [ "$1" = '-V' ]; then
-    printf '%s\\n' "${FAKE_YOSYS_VERSION:-Yosys 0.71+207 (git sha1 1813f7b2b, Release, Clang /usr/bin/clang++ 21.1.8)}"
+    printf '%s\\n' "${FAKE_YOSYS_VERSION}"
 else
     exit 40
 fi
 ''')
         write_exe(fakebin / "nextpnr-himbaechel", '''#!/bin/sh
 if [ "$1" = '--version' ]; then
-    printf '%s\\n' "${FAKE_NEXTPNR_VERSION:-\"nextpnr-himbaechel\" -- Next Generation Place and Route (Version nextpnr-0.11.1-146-gff473630)}" >&2
+    printf '%s\\n' "${FAKE_NEXTPNR_VERSION}" >&2
 else
     exit 41
 fi
@@ -62,6 +70,8 @@ printf "Info: Max frequency for clock 'bram_i.clk': 50.06 MHz (PASS at 48.00 MHz
         self.calls = self.root / "make.calls"
         self.env = os.environ.copy()
         self.env.pop("OSS_CAD_SUITE_VERSION", None)
+        self.env["FAKE_YOSYS_VERSION"] = expected_yosys + ", Release)"
+        self.env["FAKE_NEXTPNR_VERSION"] = f"nextpnr-himbaechel (Version {expected_nextpnr})"
         self.env["PATH"] = str(fakebin) + os.pathsep + os.environ["PATH"]
         self.env["MOCK_BUILD"] = str(build)
         self.env["MOCK_MAKE_CALLS"] = str(self.calls)
@@ -120,6 +130,7 @@ printf "Info: Max frequency for clock 'bram_i.clk': 50.06 MHz (PASS at 48.00 MHz
         result = self.run_wrapper("--help")
         self.assertEqual(result.returncode, 0)
         self.assertIn("Usage:", result.stdout)
+        self.assertIn(self.suite_version, result.stdout)
         self.assertFalse(self.calls.exists())
 
 
