@@ -520,10 +520,14 @@ usb_ep0_poll(void)
 				USB_LOG_ERR("[!] Got non-SETUP in the SETUP BD !?!\n");
 			}
 
-			/* Were we waiting for this ? */
+			/* A new SETUP aborts the old control transfer. On ULX5M the
+			 * diagnostic counter above records this event without blocking
+			 * the SERV CPU on the unused UART while CEL is asserted. */
+#ifndef ULX5M_SERV_TEST
 			if ((g_usb.ctrl.state != IDLE) && (g_usb.ctrl.state != STALL)) {
 				USB_LOG_ERR("[!] Got SETUP while busy !??\n");
 			}
+#endif
 
 			/* Clear descriptors */
 			usb_ep0_out_clear();
@@ -552,9 +556,10 @@ usb_ep0_poll(void)
 #endif
 			usb_handle_control_request(&g_usb.ctrl.req);
 
-			/* Release the lockout and allow new SETUP */
-			usb_regs->ar = USB_AR_CEL_RELEASE;
+			/* Rearm SETUP while the control endpoint is still locked.
+			 * Releasing CEL first exposes an unarmed SETUP descriptor. */
 			usb_ep0_setup_queue_data();
+			usb_regs->ar = USB_AR_CEL_RELEASE;
 
 			return;
 		}
