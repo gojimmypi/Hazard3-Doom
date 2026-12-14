@@ -10,7 +10,8 @@ module sysmgr_gatemate (
     output wire clk_25m,
     output wire clk_48m,
     output wire rst_out,
-    output wire locked
+    output wire locked,
+    output wire config_reset
 );
     wire clk_ref;
     wire clk_pll;
@@ -79,6 +80,8 @@ module sysmgr_gatemate (
         end
     end
 
+    // Separate configuration reset from the recoverable clock/firmware reset.
+    assign config_reset = !usr_rstn;
     assign locked = pll_locked;
     assign rst_out = !ready;
 endmodule
