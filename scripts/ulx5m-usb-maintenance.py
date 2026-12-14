@@ -7,6 +7,7 @@ programs flash, sends DFU download requests, or uses the JTAG-SPI bypass.
 """
 import argparse
 from datetime import datetime, timezone
+import errno
 import hashlib
 import json
 import os
@@ -16,6 +17,7 @@ import struct
 import runpy
 import subprocess
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 VID, PID = 0x1d50, 0x614b
@@ -43,6 +45,28 @@ def status(device):
     return report
 
 
+def read_chunk(device, start, count):
+    """Retry only idempotent vendor IN reads on the same open device.
+
+    Never rediscover a disconnected device or retry a short/corrupt response.
+    EIO and timeout can be ambiguous for writes; this helper must not be used
+    by any mutating request. Keep the address fixed until an exact read succeeds.
+    """
+    for attempt in range(4):
+        try:
+            chunk = bytes(device.ctrl_transfer(0xc0, 0x5b, start & 0xffff,
+                                              start >> 16, count, timeout=30000))
+        except OSError as exc:
+            if exc.errno not in (errno.EIO, errno.ETIMEDOUT) or attempt == 3:
+                raise
+            print('[RETRY] read 0x%06x (%d bytes), attempt %d/4: %s' %
+                  (start, count, attempt + 2, exc), file=sys.stderr, flush=True)
+            time.sleep(0.02 * (attempt + 1))
+            continue
+        require(len(chunk) == count, 'Short USB flash read at 0x%06x' % start)
+        return chunk
+
+
 def read_flash(device, address, length, progress=None):
     require(0 <= address < FLASH_SIZE and 0 < length <= FLASH_SIZE - address,
             'Flash read is outside 4 MiB device')
@@ -51,9 +75,7 @@ def read_flash(device, address, length, progress=None):
     for offset in range(0, length, READ_SIZE):
         start = address + offset
         count = min(READ_SIZE, length - offset)
-        chunk = bytes(device.ctrl_transfer(0xc0, 0x5b, start & 0xffff,
-                                          start >> 16, count, timeout=30000))
-        require(len(chunk) == count, 'Short USB flash read at 0x%06x' % start)
+        chunk = read_chunk(device, start, count)
         data.extend(chunk)
         if progress and (len(data) % 0x40000 == 0 or len(data) == length):
             progress(len(data), length)
