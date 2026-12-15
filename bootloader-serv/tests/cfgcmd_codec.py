@@ -49,7 +49,8 @@ def parse_commands(bit):
         header_len = 3 if cmd == CMD_FRAM else 2
         if i + header_len + 4 > len(bit):
             raise ValueError('Truncated command header at 0x%x' % i)
-        size = bit[i+1] | (bit[i+2] << 8 if cmd == CMD_FRAM else 0)
+        # FRAM has a big-endian two-byte length. Compact lengths use one byte.
+        size = int.from_bytes(bit[i+1:i+header_len], 'big')
         start = i + header_len + 2
         end = start + size
         if end + 2 > len(bit):

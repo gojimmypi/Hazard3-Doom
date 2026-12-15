@@ -13,7 +13,8 @@ from ulx5m_bootloader import (
     check_clock_topology, check_timing, derive_image, fingerprint,
     rom_text, routed_clocks, sha, validate_manifest,
 )
-from cfgcmd_codec import packet, CMD_CHG_STATUS, CMD_CFGRST, CMD_JUMP
+from cfgcmd_codec import (CMD_CHG_STATUS, CMD_CFGRST, CMD_FRAM, CMD_JUMP,
+                          crc16, packet, parse_commands)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -134,19 +135,43 @@ class BootloaderOffline(unittest.TestCase):
                 self.assertEqual(actual.strip(),
                                  '-DULX5M_RUNTIME_WINDOW=%d %s' % (window, profile))
 
+    @staticmethod
+    def fram_with_jump_crc():
+        # A 0x1400-byte FRAM with the same DA A3 CRC as the production frame.
+        # The first two payload bytes select that CRC without embedding an image.
+        frame = bytes.fromhex('d2 14 00 8a 0e 2f 2e') + bytes(5118)
+        return frame + bytes.fromhex('da a3')
+
+    def test_fram_length_and_jump_crc(self):
+        frame = self.fram_with_jump_crc()
+        self.assertEqual(crc16(frame[:-2]) ^ 0xffff, 0xa3da)
+        status = packet(CMD_CHG_STATUS, bytes(12))
+        # Leave enough padding for the old parser to consume a spurious JUMP.
+        records = parse_commands(frame + bytes(256) + status)
+        self.assertEqual(records, [(0, CMD_FRAM, frame[5:-2]),
+                                   (len(frame) + 256, CMD_CHG_STATUS, bytes(12))])
+        for truncated in (frame[:6], frame[:-3], frame[:-1]):
+            with self.assertRaisesRegex(ValueError, 'Truncated command'):
+                parse_commands(truncated)
+
     def test_maintenance_qualifier_disallows_reconfiguration(self):
         from types import SimpleNamespace
         from ulx5m_bootloader import qualify_maintenance
-        image = FullImageHostOffline.valid_secondary()
+        base = FullImageHostOffline.valid_secondary()
+        image = base[:7] + self.fram_with_jump_crc() + base[7:]
         with tempfile.TemporaryDirectory() as td:
             p = Path(td)
             bit, manifest, stamp, netlist, log = (p / name for name in (
                 'maintenance.bit', 'source.sha256', 'stamp.json', 'netlist.json', 'pnr.log'))
-            bit.write_bytes(image)
+
+            def save_image(payload):
+                bit.write_bytes(payload)
+                stamp.write_text(json.dumps({'sha256': sha(payload), 'seed': 160,
+                                             'profile': 'FWPM'}), encoding='ascii')
+
+            save_image(image)
             inputs = ['rtl/top_ulx5m_gs_bootloader.v']
             manifest.write_text(fingerprint(inputs), encoding='ascii')
-            stamp.write_text(json.dumps({'sha256': sha(image), 'seed': 160,
-                                         'profile': 'FWPM'}), encoding='ascii')
             data = sample_netlist()
             cells = data['modules']['top_ulx5m_gs_bootloader']['cells']
             cfg = cells.pop('cfg25_i.cfg_i')
@@ -157,6 +182,13 @@ class BootloaderOffline(unittest.TestCase):
             args = SimpleNamespace(bit=bit, source_sha=manifest, stamp=stamp,
                                    json=netlist, pnr_log=log, seed=160, inputs=inputs)
             qualify_maintenance(args)
+            # An actual JUMP before the final status must still fail, even
+            # with a matching receipt and a valid preceding FRAM.
+            bad = image[:-18] + packet(CMD_JUMP, bytes(4)) + image[-18:]
+            save_image(bad)
+            with self.assertRaisesRegex(ValueError, 'packed JUMP'):
+                qualify_maintenance(args)
+            save_image(image)
             cells['cfg25_i.cfg_i'] = cfg
             netlist.write_text(json.dumps(data), encoding='ascii')
             with self.assertRaisesRegex(ValueError, 'CC_CFG_CTRL'):
