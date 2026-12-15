@@ -9,7 +9,8 @@ import sys
 import time
 
 from cfgcmd_codec import CMD_CHG_STATUS, CMD_CFGRST, CMD_JUMP, packet, parse_commands
-from ulx5m_bootloader import BOOTSTRAP, cells_by_type, pin, routed_clocks, sha, validate_manifest
+from ulx5m_bootloader import (BOOTSTRAP, cells_by_type, check_usb_pll, pin,
+                              routed_clocks, sha, validate_manifest)
 
 VID, PID = 0x1d50, 0x614b  # inherited, bench-only identity
 RUNTIME_REVISION, PRIMARY_REVISION = 0x0100, 0x0002
@@ -71,7 +72,7 @@ def qualify(args):
             len(ports['led_n']['bits']) != 8) or any(ports[name]['direction'] != 'inout'
             for name in ('usb_dp', 'usb_dn', 'usb_pull_p')):
         raise ValueError('runtime LED or USB ports missing')
-    cfg, pll = cells_by_type(data, 'CC_CFG_CTRL'), cells_by_type(data, 'CC_PLL')
+    cfg, pll = cells_by_type(data, 'CC_CFG_CTRL'), check_usb_pll(data)
     bufg, ibuf = cells_by_type(data, 'CC_BUFG'), cells_by_type(data, 'CC_IBUF')
     if len(cfg) != 1 or len(pll) != 1:
         raise ValueError('runtime requires one CFG controller and one USB PLL')

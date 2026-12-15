@@ -32,7 +32,9 @@ def sample_netlist():
                              'connections': {'I': [1], 'Y': [2]}},
         'clocks.cfg_clock_i': {'type': 'CC_BUFG',
                                'connections': {'I': [2], 'O': [3]}},
-        'clocks.pll_i': {'type': 'CC_PLL',
+        'clocks.pll_i': {'type': 'CC_PLL_ADV',
+                         'parameters': {bank: format(0x01cb01106400140508103082, '096b')
+                                        for bank in ('PLL_CFG_A', 'PLL_CFG_B')},
                          'connections': {'CLK_REF': [2], 'CLK0': [4]}},
         'clocks.bufg_i': {'type': 'CC_BUFG',
                           'connections': {'I': [4], 'O': [5]}},
@@ -182,6 +184,25 @@ class BootloaderOffline(unittest.TestCase):
         self.assertEqual(frame[-9:], bytes(4) + bytes([0x33]) + bytes(4))
         with self.assertRaises(ValueError):
             derive_image(packed[:-1])
+
+    def test_exact_usb_pll_guard(self):
+        for failure in ('legacy', 'wrong-a', 'wrong-b', 'missing', 'extra'):
+            data = sample_netlist()
+            cells = data['modules']['top_ulx5m_gs_bootloader']['cells']
+            pll = cells['clocks.pll_i']
+            if failure == 'legacy':
+                pll['type'] = 'CC_PLL'
+            elif failure == 'wrong-a':
+                pll['parameters']['PLL_CFG_A'] = '0' * 96
+            elif failure == 'wrong-b':
+                pll['parameters']['PLL_CFG_B'] = '1' * 96
+            elif failure == 'missing':
+                del pll['parameters']['PLL_CFG_B']
+            else:
+                cells['second_pll'] = dict(pll)
+            with self.subTest(failure=failure):
+                with self.assertRaisesRegex(ValueError, 'exact USB PLL'):
+                    check_clock_topology(data)
 
     def test_global_clock_topology(self):
         good = sample_netlist()
