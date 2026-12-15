@@ -16,10 +16,13 @@ The packaged ULX5M-GS V005 images use seed 160 and OSS CAD Suite
      - Role
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - FWTF-RUNTIME primary, USB revision ``0002``, 359659 bytes
+     - FWTF-RUNTIME primary, USB revision ``0002``, 357524 bytes
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
      - USB-capable runtime secondary, revision ``0100``, 297018 bytes
+   * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
+     - SRAM
+     - FWPM, USB ``0003``, 361610 B
    * - ``bin/fpga_ulx5m_gs_blinky.bit``
      - ``0x201000``
      - Minimal secondary diagnostic, without USB DETACH
@@ -32,10 +35,14 @@ under ``bootloader-serv/build-ulx5m-gs/``. See ``bin/README.md`` and
 primary and secondary images. The standalone PicoRV32 USB probe is no
 longer packaged.
 
-Use ``scripts/install-ulx5m-runtime.py`` for the guarded runtime workflow.
-It uses source-qualified build outputs, not the copies in ``bin/``.
-The packaged checksums do not replace build qualification, backups or
-explicit flash-write authorization.
+Use the guarded native USB primary procedure in ``scripts/README.md``.
+It requires qualified build outputs, backups and explicit authorization.
+The legacy factory installer pairs FWTN with a diagnostic secondary and
+rejects this release. Never install FWPM in flash. For autonomous SPI boot,
+remove power and physically disconnect Tigard, Saleae and other test wiring.
+Wait ten seconds with all LEDs dark. Use only native module USB.
+
+``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
 
 With SW1 OFF/OFF, cold boot without BTN2 and wait for walking LEDs.
 This is runtime mode, not DFU. From the repository root in WSL:
@@ -75,79 +82,6 @@ This guide applies to the Intergalaktik ULX5M-GS **V005** and the
 SERV RV32I bootloader, **not** the Hazard3 CPU or the Doom application. The
 verified secondary in this record is a small walking-LED GateMate image; a
 ULX5M Doom application is a separate integration task.
-
-Legacy factory-new board: initial FWTN installation
----------------------------------------------------
-
-.. note::
-
-   This procedure uses previously verified JTAG flash programming
-   and readback operations. The complete installation sequence has
-   not yet been independently tested on a factory-new board.
-
-.. warning:: Persistent flash programming.
-
-   This writes persistent flash. Use only on a factory-new ULX5M-GS V005
-   with explicit authorization to replace its factory configuration. Do not
-   use the maintenance installer for this task: it requires an existing
-   secondary and a qualified FWTF build. Never install FWTF as the golden primary.
-
-No firmware build is required for this legacy procedure. Obtain the original,
-matching legacy release files
-``bin/ulx5m_gs_bootloader.bit`` (FWTN) and ``bin/ulx5m_gs_blinky.bit``
-with the matching release manifest ``bin/INVENTORY.sha256``. Use a Tigard,
-openFPGALoader v1.2.0 and Python 3. On Windows use the bundled executable;
-on native Ubuntu install a compatible v1.2.0 executable on PATH and configure
-USB permissions. Under WSL, the installer uses the bundled Windows
-executable via Windows interoperability. Keep the repository on a Windows
-drive (for example, ``/mnt/c``); no native WSL USB access is required.
-
-With both devices off, set SW1 ON/ON. Connect Tigard at 1.8 V logic with
-common ground and VTGT disconnected; verify the board voltage domains (see
-:doc:`index`). Power the ULX5M first, then Tigard. Leave BTN2 released.
-Expect a single GateMate IDCODE ``0x20000001`` and flash JEDEC ``1F 42 16``.
-Stop on unexpected devices or errors.
-
-Before any JTAG access, the installer automatically checks both bitstreams
-against their entries in ``bin/INVENTORY.sha256``. No manual hash entry is
-required. A missing inventory, missing or duplicate entry, invalid hash or
-mismatch stops the installer before JTAG access. Use the inventory from the
-same trusted release; do not regenerate it to bypass a mismatch.
-
-Run ``scripts/factory-install-ulx5m-bootloader.py`` from the project root.
-It reads two independent 4 MiB backups in 128 KiB chunks before asking for
-permission to write. Keep the backups outside any disposable build directory.
-The primary occupies 512 KiB at zero; the secondary starts at ``0x201000``.
-Only the primary partition and the secondary's occupied erase sectors are
-replaced. All other bytes must remain unchanged. Do not run with Python -O.
-
-**Windows PowerShell**
-
-.. code-block:: powershell
-
-   cd C:\workspace\Hazard3-Doom
-   py -3 .\scripts\factory-install-ulx5m-bootloader.py
-
-**Ubuntu under WSL (Bash)**
-
-.. code-block:: bash
-
-   cd /mnt/c/workspace/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-**Native Ubuntu / Linux (Bash)**
-
-.. code-block:: bash
-
-   cd ~/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-After PASS, power off Tigard and ULX5M, disconnect Tigard, set SW1 OFF/OFF.
-Hold BTN2 before powering the ULX5M; release after USB ``1D50:614B`` enumerates.
-Use the identity query below to confirm FWTN. Power off again, release BTN2,
-and power on: expect the secondary walking LEDs for the demo image.
-If anything fails, stop, retain both factory backups and logs, and do not
-retry or attempt automatic rollback. This procedure has no automatic recovery.
 
 Verified capabilities
 ---------------------

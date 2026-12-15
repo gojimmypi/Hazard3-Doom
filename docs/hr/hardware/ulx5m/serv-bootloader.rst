@@ -16,10 +16,13 @@ Priložene slike za ULX5M-GS V005 koriste sjeme 160 i OSS CAD Suite
      - Namjena
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - FWTF-RUNTIME primar, USB revizija ``0002``, 359659 bajtova
+     - FWTF-RUNTIME primar, USB revizija ``0002``, 357524 bajtova
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
      - USB runtime sekundar, revizija ``0100``, 297018 bajtova
+   * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
+     - SRAM
+     - FWPM, USB ``0003``, 361610 B
    * - ``bin/fpga_ulx5m_gs_blinky.bit``
      - ``0x201000``
      - Minimalna sekundarna dijagnostika, bez USB DETACH
@@ -31,10 +34,14 @@ u direktoriju ``bootloader-serv/build-ulx5m-gs/``. Točne sažetke potražiti u
 ``bin/README.md`` i ``bin/INVENTORY.sha256``. Ne zamjenjivati primarnu i
 sekundarnu sliku. PicoRV32 USB sonda više nije priložena.
 
-Koristiti ``scripts/install-ulx5m-runtime.py`` za zaštićeni postupak.
-Skripta koristi kvalificirane izlazne datoteke kompilacije, ne kopije u
-``bin/``. Sažeci priloženih slika ne zamjenjuju kvalifikaciju, sigurnosne
-kopije ni izričito odobrenje pisanja u flash.
+Koristite postupak za izvorni USB iz ``scripts/README.md`` uz provjerene
+slike, sigurnosne kopije i izricito odobrenje. Stari instalacijski program
+FWTN odbija ovo izdanje. Nikada ne upisujte FWPM u flash. Za samostalno SPI
+pokretanje iskljucite napajanje i fizicki odspojite Tigard, Saleae i ostale
+sonde. Pricekajte deset sekundi sa svim ugasenim LED diodama. Koristite
+samo izvorni USB modul.
+
+``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
 
 Uz SW1 OFF/OFF hladno pokrenuti bez BTN2 i pričekati pomični LED uzorak.
 To je runtime, a ne DFU. Iz korijena repozitorija u WSL-u:
@@ -74,79 +81,6 @@ za pločicu Intergalaktik ULX5M-GS **V005**. Mali RV32I procesor SERV
 unutar bootloadera nije isto što i procesor Hazard3 koji pokreće Doom.
 Provjerena sekundarna aplikacija je primjer s pomičnim LED uzorkom,
 a ne Doom.
-
-Starije izdanje: prva instalacija FWTN
---------------------------------------
-
-.. note::
-
-   Ovaj postupak koristi prethodno provjerene operacije programiranja i
-   povratnog čitanja flash memorije putem JTAG-a. Cijeli postupak instalacije
-   još nije neovisno ispitan na tvornički novoj pločici.
-
-.. warning:: Trajno programiranje flash memorije.
-
-   Trajno pisanje samo na novu ULX5M-GS V005 uz izričito odobrenje zamjene
-   tvorničke konfiguracije. Alat za održavanje zahtijeva postojeći sekundar
-   i kvalificirani FWTF build; ne koristiti ga ovdje. Nikada ne instalirati
-   FWTF kao trajni primarni bootloader.
-
-Kompilacija nije potrebna za ovaj stariji postupak. Nabaviti izvorne
-datoteke istog starijeg izdanja
-``bin/ulx5m_gs_bootloader.bit`` (FWTN) i ``bin/ulx5m_gs_blinky.bit``
-te manifest ``bin/INVENTORY.sha256`` istog izdanja. Potrebni su Tigard,
-openFPGALoader v1.2.0 i Python 3. Na Windowsu koristiti priloženi izvršni
-program; na izvornom Ubuntu sustavu instalirati v1.2.0 u PATH i podesiti
-USB dozvole. U WSL-u skripta koristi priloženi Windows izvršni program
-putem Windows interoperabilnosti. Repozitorij mora biti na Windows pogonu
-(npr. ``/mnt/c``); izravan USB pristup iz WSL-a nije potreban.
-
-Isključiti oba uređaja, postaviti SW1 ON/ON. Spojiti Tigard s logikom 1,8 V,
-zajedničkom masom i odspojenim VTGT; provjeriti napone (:doc:`index`).
-Prvo uključiti ULX5M, zatim Tigard, BTN2 otpušten. Očekuje se jedan IDCODE
-``0x20000001`` i JEDEC ``1F 42 16``; zaustaviti se kod odstupanja.
-
-Prije bilo kakvog JTAG pristupa skripta automatski provjerava obje datoteke
-prema zapisima u ``bin/INVENTORY.sha256``. Ručni unos SHA-256 nije potreban.
-Nedostajući manifest, nedostajući ili dvostruki zapis, neispravna ili
-različita SHA-256 vrijednost zaustavljaju skriptu prije JTAG pristupa.
-Koristiti manifest istog pouzdanog izdanja; ne generirati ga ponovno radi
-zaobilaženja nepodudarnosti.
-
-Pokrenuti ``scripts/factory-install-ulx5m-bootloader.py`` iz korijena projekta.
-Dvije neovisne kopije od 4 MiB čitaju se u blokovima od 128 KiB prije potvrde
-pisanja. Sačuvati kopije izvan direktorija za kompilaciju. Primarna particija
-ima 512 KiB od nule, sekundar počinje na ``0x201000``. Mijenjaju se samo
-primarna particija i sektori koje zauzima sekundar; ostali bajtovi moraju
-ostati isti. Ne koristiti Python -O.
-
-**Windows PowerShell**
-
-.. code-block:: powershell
-
-   cd C:\workspace\Hazard3-Doom
-   py -3 .\scripts\factory-install-ulx5m-bootloader.py
-
-**Ubuntu u WSL-u (Bash)**
-
-.. code-block:: bash
-
-   cd /mnt/c/workspace/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-**Native Ubuntu / Linux (Bash)**
-
-.. code-block:: bash
-
-   cd ~/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-Nakon PASS isključiti oba uređaja, odspojiti Tigard i postaviti SW1 OFF/OFF.
-Držati BTN2 prije uključivanja ULX5M i otpustiti nakon USB enumeracije
-``1D50:614B``. Donjim upitom identiteta potvrditi FWTN. Ponovno hladno
-pokrenuti bez BTN2: očekuje se pomični LED uzorak demonstracijskog sekundara.
-Kod pogreške stati, sačuvati kopije i zapisnike, ne ponavljati pisanje niti
-pokušavati automatski povrat. Automatski oporavak nije predviđen.
 
 Dostupne funkcije
 -----------------

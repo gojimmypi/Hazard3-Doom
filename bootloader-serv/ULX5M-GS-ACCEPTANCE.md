@@ -1,5 +1,7 @@
 # ULX5M-GS SERV bootloader: independent acceptance test
 
+**Legacy FWTF and LED procedure.** For the packaged FWTF-RUNTIME primary, use the [V005 release record](ulx5m-gs-dfu-runtime.md#qualified-v005-release). The runner below can replace the runtime with a different secondary.
+
 This procedure tests the persistent **FWTF** (full-image USB DFU) primary
 bootloader on an ULX5M-GS V005 GateMate board. It is intended for a person
 using a fresh `Hazard3-Doom` source clone on **native Linux** or
