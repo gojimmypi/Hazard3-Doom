@@ -161,12 +161,12 @@ module usb_phy #(
             end
 
             CC_IOBUF #(
-                .V_IO("3.3"), .PULLUP(1'b0), .PULLDOWN(1'b0)
+                .V_IO("3.3"), .SLEW("FAST"), .PULLUP(1'b0), .PULLDOWN(1'b0)
             ) dp_iobuf (
                 .IO(pad_dp), .A(dp_out), .T(tx_tristate), .Y(dp_in)
             );
             CC_IOBUF #(
-                .V_IO("3.3"), .PULLUP(1'b0), .PULLDOWN(1'b0)
+                .V_IO("3.3"), .SLEW("FAST"), .PULLUP(1'b0), .PULLDOWN(1'b0)
             ) dn_iobuf (
                 .IO(pad_dn), .A(dn_out), .T(tx_tristate), .Y(dn_in)
             );
