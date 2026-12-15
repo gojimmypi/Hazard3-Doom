@@ -153,7 +153,14 @@ module usb_tx_ll (
 	// PHY control
 	assign phy_tx_dp = out_sym[1];
 	assign phy_tx_dn = out_sym[0];
-	assign phy_tx_en = out_active;
+	// out_active includes the first 48 MHz clock of the EOP J bit.
+	// Keep driving J for the remaining three clocks before releasing the bus.
+	reg [2:0] oe_tail;
+	always @(posedge clk or posedge rst)
+		if (rst) oe_tail <= 0;
+		else     oe_tail <= {oe_tail[1:0], out_active};
+
+	assign phy_tx_en = out_active | oe_tail[2];
 
 endmodule // usb_tx_ll
 

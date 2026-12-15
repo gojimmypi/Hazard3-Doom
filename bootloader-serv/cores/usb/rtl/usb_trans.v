@@ -106,6 +106,8 @@ module usb_trans #(
 	(* keep="true" *) wire [ 3:0] mc_match_bits;
 	wire mc_match;
 	wire mc_jmp;
+	wire mc_select;
+	reg [2:0] mc_response;
 
 	wire [ 7:0] mc_pc;
 	reg  [ 7:0] mc_pc_nxt;
@@ -190,7 +192,37 @@ module usb_trans #(
 	assign mc_match_bits = (mc_a_reg[3:0] & mc_opcode[7:4]) ^ mc_opcode[3:0];
 	assign mc_match = ~|mc_match_bits;
 	assign mc_jmp = mc_opcode[15] & mc_rst_n & (mc_match ^ mc_opcode[14]);
-	assign mc_pc = mc_jmp ? {mc_opcode[13:8], 2'b00} : mc_pc_nxt;
+	// A response table occupies an aligned 32-word page. Select a
+	// four-word slot directly, without an adder on the ROM feedback path.
+	assign mc_select = mc_rst_n & (mc_opcode[15:9] == 7'b0000100);
+	assign mc_pc = mc_jmp ? {mc_opcode[13:8], 2'b00} :
+	               mc_select ? {mc_opcode[7:5], mc_response, 2'b00} : mc_pc_nxt;
+
+	// Select a response using the already captured endpoint/BD and RX result.
+	// The slot order is shared with the tables in microcode.py.
+	always @(*) begin
+		if (mc_opcode[8]) begin // OUT data
+			if (!(|{evt[3],evt[1:0]}))       mc_response = 3'd0; // wait
+			else if (!evt[0] || pkt_pid[2:0] != 3'b011)
+			                                 mc_response = 3'd1; // fail
+			else if (ep_type[0])            mc_response = 3'd2; // halted
+			else if (trans_cel && ep_type[2:1] == 2'b11)
+			                                 mc_response = 3'd3; // locked
+			else if (pkt_pid[3] != ep_data_toggle)
+			                                 mc_response = 3'd4; // duplicate
+			else if (bd_state[2:1] != 2'b01) mc_response = 3'd3; // unarmed
+			else if (bd_state[0])            mc_response = 3'd5; // BD stall
+			else                             mc_response = 3'd6; // accept
+		end else begin // IN token
+			if (ep_type == 3'b000)           mc_response = 3'd4; // disabled
+			else if (ep_type[0])             mc_response = 3'd2; // halted
+			else if (trans_cel && ep_type[2:1] == 2'b11)
+			                                 mc_response = 3'd1; // locked
+			else if (bd_state == 3'b011)     mc_response = 3'd3; // BD stall
+			else if (bd_state == 3'b010)     mc_response = 3'd0; // ready
+			else                             mc_response = 3'd1; // unarmed
+		end
+	end
 
 	// Program counter
 	always @(posedge clk or posedge rst)

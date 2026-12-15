@@ -143,6 +143,10 @@ prepare: $(CMD) $(MC)
 # Host tests exercise flash boundaries and native DFU chains without any
 # physical flash accesses or target programming.
 test-host: | $(OUT)
+	$(CC_HOST) -std=c11 -Wall -Wextra -Werror -fno-builtin -DULX5M_SERV_TEST -DULX5M_EP0_HOST_TEST -Ifw \
+	  -o $(OUT)/test-ep0-recovery tests/test-ulx5m-ep0-recovery.c fw/usb_ctrl_ep0.c
+	$(OUT)/test-ep0-recovery
+	@echo '[PASS] 1000 interrupted EP0 control transfers; no blocking UART logging'
 	$(CC_HOST) -std=c11 -Wall -Wextra -Werror -Ifw \
 	  -o $(OUT)/test-at25-protected fw/ulx5m_at25ql321.c \
 	  tests/test-ulx5m-serv-at25ql321-protected.c
