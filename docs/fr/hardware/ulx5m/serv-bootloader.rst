@@ -16,10 +16,13 @@ Suite ``2026-12-05`` :
      - Rôle
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - Primaire FWTF-RUNTIME, révision USB ``0002``, 359659 octets
+     - Primaire FWTF-RUNTIME, USB ``0002``, 357524 octets
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
      - Secondaire runtime USB, révision ``0100``, 297018 octets
+   * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
+     - SRAM
+     - FWPM, USB ``0003``, 361610 B
    * - ``bin/fpga_ulx5m_gs_blinky.bit``
      - ``0x201000``
      - Diagnostic secondaire minimal, sans USB DETACH
@@ -31,10 +34,14 @@ dans ``bootloader-serv/build-ulx5m-gs/``. Voir ``bin/README.md`` et
 ``bin/INVENTORY.sha256`` pour les empreintes exactes. Ne pas intervertir
 les images primaire et secondaire. La sonde USB PicoRV32 n'est plus fournie.
 
-Utiliser ``scripts/install-ulx5m-runtime.py`` pour la procédure protégée.
-Elle utilise les fichiers de compilation qualifiés, et non les copies dans
-``bin/``. Les empreintes des images fournies ne remplacent ni la qualification,
-ni les sauvegardes, ni l'autorisation explicite d'écrire en flash.
+Suivre la procedure USB native de ``scripts/README.md`` avec les fichiers
+qualifies, les sauvegardes et une autorisation explicite. L'ancien
+installateur FWTN refuse cette version. Ne jamais programmer FWPM en flash.
+Pour le demarrage SPI autonome, couper le courant, debrancher physiquement
+Tigard, Saleae et les autres sondes, puis attendre dix secondes avec toutes
+les LED eteintes. Alimenter uniquement par USB natif.
+
+``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
 
 Avec SW1 OFF/OFF, démarrer à froid sans BTN2 et attendre les LED défilantes.
 Il s'agit du mode runtime, pas du mode DFU. Depuis la racine du dépôt sous WSL :
@@ -75,80 +82,6 @@ et la carte Intergalaktik ULX5M-GS **V005**. Le petit processeur SERV RV32I
 utilisé par le bootloader ne doit pas être confondu avec le processeur
 Hazard3 destiné aux applications Doom. L'application secondaire vérifiée
 est une démonstration à LED défilantes, et non Doom.
-
-Ancienne version : première installation FWTN
----------------------------------------------
-
-.. note::
-
-   Cette procédure utilise des opérations de programmation et de relecture
-   de la mémoire flash via JTAG déjà vérifiées. La séquence d'installation
-   complète n'a pas encore été testée indépendamment sur une carte neuve.
-
-.. warning:: Programmation persistante de la mémoire flash.
-
-   Écriture persistante réservée à une ULX5M-GS V005 neuve, avec autorisation
-   explicite de remplacer la configuration d'usine. L'outil de maintenance
-   exige un secondaire existant et une compilation FWTF qualifiée ; ne pas
-   l'utiliser ici. Ne jamais installer FWTF comme primaire permanent.
-
-Aucune compilation nécessaire pour cette ancienne procédure. Obtenir les
-fichiers d’origine de la même ancienne version
-``bin/ulx5m_gs_bootloader.bit`` (FWTN) et ``bin/ulx5m_gs_blinky.bit``
-et le manifeste ``bin/INVENTORY.sha256`` de la même version. Utiliser Tigard, openFPGALoader
-v1.2.0 et Python 3. Sous Windows utiliser l'exécutable fourni ; sous Ubuntu
-natif installer v1.2.0 dans PATH et configurer les permissions USB.
-Sous WSL, le script utilise l’exécutable Windows fourni via
-l’interopérabilité Windows. Conserver le dépôt sur un lecteur Windows
-(par exemple ``/mnt/c``) ; aucun accès USB natif dans WSL n’est requis.
-
-Les deux appareils hors tension, régler SW1 ON/ON. Relier Tigard en logique
-1,8 V, masse commune, VTGT déconnecté ; vérifier les tensions (:doc:`index`).
-Alimenter d'abord ULX5M puis Tigard, BTN2 relâché. Attendre un seul IDCODE
-``0x20000001`` et JEDEC ``1F 42 16`` ; arrêter en cas d'anomalie.
-
-Avant tout accès JTAG, le script vérifie automatiquement les deux fichiers
-avec leurs entrées dans ``bin/INVENTORY.sha256``. Aucune saisie manuelle
-n'est nécessaire. Un manifeste absent, une entrée absente ou en double,
-un SHA-256 invalide ou différent arrête le script avant tout accès JTAG.
-Utiliser le manifeste de la même version de confiance ; ne pas le régénérer
-pour contourner une différence.
-
-Exécuter ``scripts/factory-install-ulx5m-bootloader.py`` depuis la racine
-du projet. Deux lectures indépendantes de 4 Mio par blocs de 128 Kio précèdent
-la confirmation d'écriture. Conserver les sauvegardes hors des dossiers de
-compilation. Le primaire occupe 512 Kio à zéro ; le secondaire commence à
-``0x201000``. Seuls la partition primaire et les secteurs occupés par le
-secondaire sont remplacés ; tout autre octet doit rester intact. Ne pas
-utiliser Python -O.
-
-**Windows PowerShell**
-
-.. code-block:: powershell
-
-   cd C:\workspace\Hazard3-Doom
-   py -3 .\scripts\factory-install-ulx5m-bootloader.py
-
-**Ubuntu sous WSL (Bash)**
-
-.. code-block:: bash
-
-   cd /mnt/c/workspace/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-**Native Ubuntu / Linux (Bash)**
-
-.. code-block:: bash
-
-   cd ~/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-Après PASS, couper les deux alimentations, débrancher Tigard, régler SW1
-OFF/OFF. Maintenir BTN2 avant la mise sous tension ; relâcher après détection
-USB ``1D50:614B``. Vérifier FWTN avec la requête d'identité ci-dessous.
-Redémarrer à froid sans BTN2 : attendre les LED défilantes du secondaire de
-démonstration. En cas d'échec, arrêter, conserver les sauvegardes et journaux,
-ne pas réessayer ni restaurer automatiquement. Aucun retour arrière automatique.
 
 Fonctions disponibles
 ---------------------

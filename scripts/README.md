@@ -406,14 +406,20 @@ flash start `0x201000`). See [bin/README.md](../bin/README.md#ulx5m-gs-bootloade
 for their build-output names and SHA-256 hashes. `bin/fpga_ulx5m_gs_blinky.bit`
 is the separate minimal secondary diagnostic, without USB-only return.
 The runtime installer uses source-qualified build outputs, not the packaged
-copies. The legacy FWTN factory installer requires its matching older release
-and is not an installation path for the new packaged primary.
+copies. The separate `bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit` is a
+volatile maintenance writer. Never install it in flash. See the
+[qualified V005 release](../bootloader-serv/ulx5m-gs-dfu-runtime.md#qualified-v005-release).
 
-For ULX5M runtime installation, run from the repository root in WSL:
+For an existing USB-readable primary and runtime, use the
+[guarded native USB primary procedure](#guarded-native-usb-primary-installation).
+It preserves the existing secondary. The legacy `factory-install-ulx5m-bootloader.py` requires the
+historical FWTN and LED pair and rejects this package before JTAG detection.
+Do not rename images or change inventory hashes to force a match.
 
-```bash
-python3 scripts/install-ulx5m-runtime.py install
-```
+The separate `install-ulx5m-runtime.py install` workflow uses JTAG flash
+access and replaces **both** images. It was not used for this qualification.
+Use `python3 scripts/install-ulx5m-runtime.py preflight` only with qualified
+primary and runtime secondary build receipts. It checks both images offline.
 
 The installer qualifies existing build receipts, tests the primary in SRAM,
 and requests separate authorization for each flash write. After the SRAM USB

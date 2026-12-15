@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 41
+Files inventoried: 42
 
-Total bytes: 65422678
+Total bytes: 65782794
 
 ## Verification
 
@@ -27,7 +27,7 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 15525 | `7b6ee43e80d0e1d3dad2c62ba8407e2fc229c3eee27848b8ac4dba846460b262` | REVIEW | Markdown documentation |
+| `README.md` | 16166 | `09779d8169fbe5732f32c7e45d081bbba8d76dc98da014930c238202df03df01` | REVIEW | Markdown documentation |
 | `dfu-prefix.exe` | 178765 | `96f1d24e00d1772e2c2721e100d86da4f7489af82fef1481819705bd0636d42e` | REVIEW | Windows executable |
 | `dfu-suffix.exe` | 179276 | `22946fa4cea2fd1396d5716af43b40e89e0096245135ae8080a09309880e4f0c` | REVIEW | Windows executable |
 | `dfu-util-static.exe` | 799602 | `1f4687d0f11f0eede72d582fb5174537d5820de515862a8041ac9506b4a6fa1e` | REVIEW | Windows executable |
@@ -36,8 +36,9 @@ should be identified before a public release.
 | `fpga_ulx3s_85f-25MHz-640x480.bit` | 881177 | `1b191ec18b5c12e9098ac6b3e3952e00f81971707c564cba2ae1eab49cf212f2` | Hazard3-Doom project output | FPGA bitstream |
 | `fpga_ulx3s_85f.bit` | 981156 | `9a7265336898e8aa52c627bb3ce84b46f65a56b420299d3f091237cb091bf125` | Hazard3-Doom project output | FPGA bitstream |
 | `fpga_ulx4m_ld.bit` | 993246 | `1e7be30f31f6aefc4c4c3aff67b6614b27221e627012404cd9863a7b531badb7` | Hazard3-Doom project output | FPGA bitstream |
+| `fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit` | 361610 | `67276add53f7f57c8976efa83724aece4a5ad7c28b54b810f4e773ede9ccd627` | Hazard3-Doom project output | SRAM-only FWPM maintenance writer |
 | `fpga_ulx5m_gs_blinky.bit` | 7096 | `25334f8fb384c413ee192d1ceab8b4940604eb53972217fbb232baba33e507f5` | Hazard3-Doom project output | FPGA bitstream |
-| `fpga_ulx5m_gs_bootloader.bit` | 359659 | `ca6a91932dbf89119610c4e94a6113524f8c90cd416e819a0d3397bc9231e898` | Hazard3-Doom project output | FPGA bitstream |
+| `fpga_ulx5m_gs_bootloader.bit` | 357524 | `449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4` | Hazard3-Doom project output | FPGA bitstream |
 | `fpga_ulx5m_gs_bringup.bit` | 9868 | `dc28bb1ea52a979e285bd498cac8ec9cef7c413123c5be0c6ae98e02195e9be1` | Hazard3-Doom project output | FPGA bitstream |
 | `fpga_ulx5m_gs_flash_data.bit` | 58769 | `9523c0e752424faeb59551dda812ef8b3250f066f9a49a33de52f2731bbd7f69` | Hazard3-Doom project output | FPGA bitstream |
 | `fpga_ulx5m_gs_flash_jedec.bit` | 27396 | `27fe241b5bbe0879e59168297d3d97a6e1850355f8dd1cf116c737181c928556` | Hazard3-Doom project output | FPGA bitstream |

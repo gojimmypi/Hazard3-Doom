@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guarded first-time ULX5M-GS bootloader and secondary installation."""
+"""Legacy FWTN factory installation only. See scripts/README.md for FWTF-RUNTIME."""
 
 import hashlib
 import os
@@ -169,6 +169,12 @@ primary = read_bitstream(primary_path, 0x80000)
 secondary = read_bitstream(secondary_path, 0x1ff000)
 verify_release_hash(primary_path, primary)
 verify_release_hash(secondary_path, secondary)
+# The inventory identifies file contents, not the intended firmware role.
+# Pin the historical FWTN and LED pair from the legacy qualification record.
+if (sha(primary) != "c41830bd09e0e924facd2425f10a8072878e59505d12b82aff533be7df8cfe27"
+        or sha(secondary) != "68e15779871aa50d23ccb9cd52d458d072c0ca963310b2c74a96bde2861489dd"):
+    sys.exit("ERROR: Legacy FWTN pair required. Do not substitute packaged images. "
+             "See scripts/README.md for guarded native USB primary installation.")
 stage(2, "Detect ULX5M over JTAG (read-only)")
 print("Hardware: both SW1 switches ON; power ULX5M first, then Tigard.", flush=True)
 if "0x20000001" not in jtag("--detect"):
