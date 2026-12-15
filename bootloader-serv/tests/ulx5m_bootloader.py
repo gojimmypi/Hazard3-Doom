@@ -86,11 +86,33 @@ def pin(c, name):
     return c['connections'][name]
 
 
+USB_PLL_CONFIG = 0x01cb01106400140508103082
+
+
+def check_usb_pll(data):
+    """Require the exact tested divider and analog-control configuration.
+
+    This checks the synthesized primitive, not the requested SDC frequency.
+    A nominal 48 MHz configuration is not an external jitter measurement.
+    """
+    plls = cells_by_type(data, 'CC_PLL') + cells_by_type(data, 'CC_PLL_ADV')
+    if len(plls) != 1 or plls[0][1]['type'] != 'CC_PLL_ADV':
+        raise ValueError('exact USB PLL: require one CC_PLL_ADV and no CC_PLL')
+    params = plls[0][1].get('parameters', {})
+    for bank in ('PLL_CFG_A', 'PLL_CFG_B'):
+        raw = params.get(bank)
+        if not isinstance(raw, str) or len(raw) != 96 or any(x not in '01' for x in raw):
+            raise ValueError('exact USB PLL: missing or invalid ' + bank)
+        if int(raw, 2) != USB_PLL_CONFIG:
+            raise ValueError('exact USB PLL: unexpected ' + bank)
+    return plls
+
+
 def check_clock_topology(data):
     cfg = cells_by_type(data, 'CC_CFG_CTRL')
     ibufs = cells_by_type(data, 'CC_IBUF')
     bufgs = cells_by_type(data, 'CC_BUFG')
-    plls = cells_by_type(data, 'CC_PLL')
+    plls = check_usb_pll(data)
     if len(cfg) != 1 or len(plls) != 1 or len(bufgs) < 2 or len(bufgs) > 4:
         raise ValueError('invalid CC_CFG_CTRL / PLL / global clock buffer structure')
     if not cfg[0][0].startswith('cfg25_i.'):
@@ -202,7 +224,7 @@ def qualify_maintenance(args):
     data = json.loads(args.json.read_text(encoding='utf-8'))
     if cells_by_type(data, 'CC_CFG_CTRL'):
         raise ValueError('maintenance must not contain CC_CFG_CTRL')
-    pll = cells_by_type(data, 'CC_PLL')
+    pll = check_usb_pll(data)
     if len(pll) != 1 or not any(pin(c, 'Y') == pin(pll[0][1], 'CLK_REF')
                                 for _, c in cells_by_type(data, 'CC_IBUF')):
         raise ValueError('maintenance PLL reference missing')
@@ -239,7 +261,8 @@ def qualify_native(args):
     top = data['modules']['top_ulx5m_gs_secondary']['ports']
     if top['clk25']['direction'] != 'input' or len(top['led_n']['bits']) != 8:
         raise ValueError('native LED clock or output bus is missing')
-    if cells_by_type(data, 'CC_CFG_CTRL') or cells_by_type(data, 'CC_PLL'):
+    if (cells_by_type(data, 'CC_CFG_CTRL') or cells_by_type(data, 'CC_PLL') or
+            cells_by_type(data, 'CC_PLL_ADV')):
         raise ValueError('native LED design must not contain CFG controller or PLL')
     pnrtxt = args.pnr_log.read_text(encoding='utf-8')
     if not re.search(r"constraining clock net 'clk25' to 25\.00 MHz", pnrtxt, re.I):
@@ -270,6 +293,8 @@ def qualify_native(args):
 def parser_main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='action', required=True)
+    clock = sub.add_parser('check-usb-pll')
+    clock.add_argument('--json', required=True, type=Path)
     b = sub.add_parser('bootstrap')
     b.add_argument('--output', required=True, type=Path)
     d = sub.add_parser('derive')
@@ -304,7 +329,10 @@ def parser_main(argv=None):
     m.add_argument('--inputs', nargs='+', required=True)
     a = p.parse_args(argv)
     try:
-        if a.action == 'bootstrap':
+        if a.action == 'check-usb-pll':
+            check_usb_pll(json.loads(a.json.read_text(encoding='utf-8')))
+            print('[PASS] Exact nominal 48 MHz USB PLL configuration')
+        elif a.action == 'bootstrap':
             if len(BOOTSTRAP) != 27 or sha(BOOTSTRAP) != BOOTSTRAP_SHA:
                 raise ValueError('bootstrap seed corrupted')
             a.output.parent.mkdir(parents=True, exist_ok=True)

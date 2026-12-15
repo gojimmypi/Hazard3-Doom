@@ -79,8 +79,15 @@ def JEQ(tgt, cond_val=None, cond_mask=0xf):
 def JNE(tgt, cond_val=None, cond_mask=0xf):
 	return JMP(tgt, cond_val, cond_mask, cond_invert=True)
 
-def L(label):
-	return label
+def RESPONSE(table, out=False):
+	def encode(resolve):
+		base = resolve(table)
+		assert 0 <= base < 256 and base % 32 == 0
+		return 0x0800 | (int(out) << 8) | base
+	return encode
+
+def L(label, alignment=4):
+	return label, alignment
 
 
 #
@@ -91,11 +98,12 @@ def assemble(code):
 	flat_code = []
 	labels    = {}
 	for elem in code:
-		if isinstance(elem, str):
-			assert elem not in labels
-			while len(flat_code) & 3:
-				flat_code.append(JMP(elem))
-			labels[elem] = len(flat_code)
+		if isinstance(elem, tuple):
+			label, alignment = elem
+			assert label not in labels
+			while len(flat_code) % alignment:
+				flat_code.append(JMP(label))
+			labels[label] = len(flat_code)
 		else:
 			flat_code.append(elem)
 	for offset, elem in enumerate(flat_code):
@@ -186,25 +194,31 @@ mc = [
 		# Check endpoint type
 		LD('ep_type'),
 		JEQ('DO_IN_ISOC', EP_TYPE_ISOC, EP_TYPE_MSK1),	# isochronous is special
-		JEQ('IDLE', EP_TYPE_NONE, EP_TYPE_MSK1),		# endpoint doesn't exist, ignore packet
+		# Endpoint status and BD RAM reads overlap token dispatch. The BD
+		# state is ready here, after the endpoint-type load and ISO test.
+		RESPONSE('_IN_DATA'),
 
-
-		# Bulk/Control/Interrupt
-		# - - - - - - - - - - - -
-
-		# Is EP halted ?
-		JEQ('TX_STALL_HALT', EP_TYPE_HALT, EP_TYPE_HALT),
-
-		# If it's a Control endpoint and Lock is active, NAK
-		JEQ('TX_NAK', EP_TYPE_CEL | EP_TYPE_CTRL, EP_TYPE_CEL | EP_TYPE_MSK2),
-
-		# Anything valid in the active BD ?
-		LD('bd_state'),
-		JEQ('TX_STALL_BD', BD_RDY_STALL),
-		JNE('TX_NAK', BD_RDY_DATA),
-
-		# TX packet from BD
+	# Keep these four-word slots in the order selected by usb_trans.
+	L('_IN_DATA', alignment=32),
 		TX(PID_DATA0, set_dt=True),
+		JMP('_DO_IN_BCI_WAIT_TX'),
+	L('_IN_NAK'),
+		# A handshake sends only SYNC and PID. Its buffer length is unused.
+		# Clear the length while the packet and PHY stages start the handshake.
+		TX(PID_NAK),
+		ZL(),
+		JMP('IDLE'),
+	L('_IN_HALTED'),
+		TX(PID_STALL),
+		ZL(),
+		JMP('IDLE'),
+	L('_IN_BD_STALL'),
+		EP(bd_state=BD_DONE_OK, bdi_flip=True, dt_flip=False, wb=True),
+		TX(PID_STALL),
+		NOTIFY(NOTIFY_SUCCESS),
+		ZL(),
+	L('_IN_DISABLED'),
+		JMP('IDLE'),
 
 		# Wait for TX to complete
 	L('_DO_IN_BCI_WAIT_TX'),
@@ -327,37 +341,28 @@ mc = [
 		EVT_RTO(TIMEOUT),
 
 	L('_DO_OUT_BCI_WAIT_DATA'),
-		LD('evt'),
-		JEQ('_DO_OUT_BCI_WAIT_DATA', 0, EVT_TIMEOUT | EVT_RX_ERR | EVT_RX_OK),
+		RESPONSE('_OUT_WAIT', out=True),
 
-		# We got a packet (and possibly stored the data), now we need to respond !
-			# Not a valid packet at all, or timeout, or not DATAx -> No response
-		JEQ('_DO_OUT_BCI_FAIL', 0, EVT_RX_OK),
-		LD('pkt_pid_chk'),
-		JNE('_DO_OUT_BCI_FAIL', PID_DATA_VAL, PID_DATA_MSK),	# Accept DATA0/DATA1 only
-
-			# If EP is halted, TX STALL
-		LD('ep_type'),
-		JEQ('TX_STALL_HALT', EP_TYPE_HALT, EP_TYPE_HALT),
-
-			# If it's a Control endpoint and Lock is active, NAK
-		JEQ('TX_NAK', EP_TYPE_CEL | EP_TYPE_CTRL, EP_TYPE_CEL | EP_TYPE_MSK2),
-
-			# Wrong Data Toggle -> Ignore new data, just re-tx a ACK
-		LD('pkt_pid_chk'),
-		JEQ('TX_ACK', PID_DATA1),								# With pid_chk, DATA1 means wrong DT
-
-			# We didn't have space -> NAK
-		LD('bd_state'),
-		JNE('TX_NAK', BD_RDY_VAL, BD_RDY_MSK),
-
-			# Explicitely asked for stall ?
-		JEQ('TX_STALL_BD', BD_RDY_STALL),
-
-		# We're all good !
+	# Each response slot occupies four words. CRC and the PID complement
+	# are still validated by usb_rx_pkt before a response can be selected.
+	L('_OUT_WAIT', alignment=32),
+		JMP('_DO_OUT_BCI_WAIT_DATA'),
+	L('_OUT_FAIL'),
+		JMP('_DO_OUT_BCI_FAIL'),
+	L('_OUT_HALTED'),
+		JMP('TX_STALL_HALT'),
+	L('_OUT_NAK'),
+		JMP('TX_NAK'),
+	L('_OUT_DUPLICATE'),
+		JMP('TX_ACK'),
+	L('_OUT_BD_STALL'),
+		JMP('TX_STALL_BD'),
+	L('_OUT_ACCEPT'),
 		EP(bd_state=BD_DONE_OK, bdi_flip=True, dt_flip=True, wb=True),
 		NOTIFY(NOTIFY_SUCCESS),
-		JMP('TX_ACK'),
+		ZL(),
+		TX(PID_ACK),
+		JMP('IDLE'),
 
 		# Fail handler: Prepare to drop data
 	L('_DO_OUT_BCI_DROP_DATA'),
