@@ -53,7 +53,7 @@ module USB cable without pressing BTN2. With the packaged runtime installed,
 expect walking LEDs and USB revision ``0100`` (runtime, not DFU).
 
 Enter DFU mode using BTN2
-~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
 This recovery procedure requires the installed FWTF-RUNTIME primary but
 does not require a working secondary.
