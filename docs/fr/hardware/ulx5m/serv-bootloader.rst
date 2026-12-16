@@ -53,7 +53,7 @@ Avec le runtime fourni, les LED défilent et la révision USB est ``0100``
 (runtime, pas DFU).
 
 Entrer en mode DFU avec BTN2
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Cette récupération nécessite le primaire FWTF-RUNTIME installé, mais
 pas un secondaire fonctionnel.
@@ -72,7 +72,7 @@ arrêter sans programmer la flash. Pour revenir au runtime, redémarrer
 à froid sans BTN2.
 
 Entrer en mode DFU uniquement par USB
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Avec SW1 OFF/OFF, démarrer à froid sans BTN2 et attendre les LED défilantes.
 Il s'agit du mode runtime, pas du mode DFU. Depuis la racine du dépôt sous WSL :
