@@ -53,7 +53,7 @@ Uz priloženi runtime očekuje se pomični LED uzorak i USB revizija
 ``0100`` (runtime, ne DFU).
 
 Ulazak u DFU pomoću BTN2
-~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 Ovaj postupak oporavka zahtijeva instalirani FWTF-RUNTIME primar,
 ali ne zahtijeva funkcionalni sekundar.
@@ -72,7 +72,7 @@ zaustavite postupak bez upisa u flash. Za povratak u runtime hladno
 pokrenite pločicu bez BTN2.
 
 Ulazak u DFU samo putem USB-a
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Uz SW1 OFF/OFF hladno pokrenuti bez BTN2 i pričekati pomični LED uzorak.
 To je runtime, a ne DFU. Iz korijena repozitorija u WSL-u:
