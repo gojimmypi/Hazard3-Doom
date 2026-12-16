@@ -47,8 +47,9 @@ git show 112dd586cc8f9168c3488b9159c80ca98137ea45:bin/fpga_ulx5m_gs_runtime.bit 
 
 ### Installation and physical acceptance
 
-This was a primary-only upgrade on one USB-readable board with a working
-runtime. Blank-board installation and a runtime rewrite remain unqualified.
+The initial installation was a primary-only upgrade on one USB-readable board
+with a working runtime. A subsequent same-payload runtime rewrite passed the
+secondary USB acceptance below. Blank-board installation remains unqualified.
 Use the [guarded native USB installer](../scripts/README.md#guarded-native-usb-primary-installation).
 Keep the original receipts, stable power and an independent recovery path.
 Never install FWPM in flash or substitute packaged files for build receipts.
@@ -76,6 +77,59 @@ Never install FWPM in flash or substitute packaged files for build receipts.
    holding BTN2 until D4, dfuIDLE persisted at least 38 seconds before
    claim. Both paths passed three matching 4 KiB reads. Neither isolated
    boot used JTAG or a host SRAM load.
+
+
+### Secondary USB update acceptance (2026-12-15)
+
+**PASS: one same-payload secondary update on one ULX5M-GS V005.** The test
+used the packaged release commit `306cfc873adb5e933f49163d4e067b4d1a12568b`
+(tree `5158d05a217555c0fa83c19843ebb72551ceed98`), merged in PR #20 as
+`9f044dd6d70e7e5218c4ba0357d3813be2ed23a1`. No new firmware, RTL, build,
+primary installation or JTAG operation was required for the secondary test.
+
+Native Linux, SW1 OFF/OFF, module USB power/data only, Tigard and Saleae
+probes physically disconnected. The operator confirmed walking LEDs on the
+pre-write normal cold boot. The runtime enumerated at revision 0100 and
+recovered from a deliberately malformed GETSTATE (wValue 1, STALL followed
+by valid GETSTATE returning appIDLE). DETACH returned revision 0002 on
+the same physical USB port in 604 ms; claimed dfuIDLE persisted past
+16 seconds. The FWTF writer was idle and JEDEC was 1F 42 16.
+
+| Check | Result |
+| --- | --- |
+| Runtime candidate length / CRC32 | 297018 bytes / `5d9408f0` |
+| Runtime SHA256 | `285ebc693b9625e605240e5e917b0b5aeeb144859db3d361fc9fe3c62b7c7e0d` |
+| Primary first 4 KiB SHA256 | `23f712859ddb4ac6abb9f415939674a636b5e5ab51310495dbdf322e49808186` |
+| Two complete pre-write flash dumps | Matching 4194304 bytes each, matching the verified post-primary baseline |
+| Full-chip before/after SHA256 | `08f66e048d577263bc5610518a4a42e757c529327c6d5e5374c37bfa2879b84d` |
+| Intended image / erase footprint | `0x201000..0x249839` / `0x201000..0x249fff` (73 sectors) |
+| Guarded USB write | One explicitly authorized attempt; all bytes transferred; firmware FINISH and independent host readback passed |
+| Full-chip post-write comparison | All 4194304 bytes identical; primary and all out-of-range bytes unchanged; final 1990 padding bytes FF |
+| Post-write cold boot / USB return | Runtime 0100; same-port DETACH to 0002 in 604 ms; claimed dfuIDLE after 16 seconds |
+| Post-reboot read-only verification | Three matching primary 4 KiB samples and complete runtime readback passed |
+
+No USB errors or read retries were reported in the supplied acceptance
+transcripts. The first offline sector-padding assertion failed with an escape
+sequence warning despite matching full-chip digests. A corrected offline
+comparison of the saved files confirmed byte-for-byte equality and all 1990
+padding bytes FF, without another hardware read or write. Preserve both
+records. The final acceptance script reported `SECONDARY_FINAL_ACCEPTANCE=PASS`;
+the final runtime USB identity and successful DETACH establish runtime
+execution after the cold-boot step, not a separately logged final LED
+observation.
+
+This is functional qualification of the existing guarded USB updater
+(`tests/ulx5m_dfu_update.py --runtime-image`) and the exact packaged
+runtime, not proof that a different payload persisted or that a new version
+was installed. The update is in-place and non-atomic. Blank-board bootstrap,
+changed-version updates, interrupted-write recovery, other boards and
+long-term endurance remain unqualified. The earlier primary-maintenance
+disconnect and instrument-connected boot failure remain unexplained.
+FWPM remains SRAM-only. The walking-LED runtime is not Doom.
+
+Keep raw flash dumps, the milestone archive, write-attempt marker and
+complete logs private; share only the sanitized qualification record.
+Stop hardware testing after the scoped acceptance passes.
 
 ## Architecture
 
