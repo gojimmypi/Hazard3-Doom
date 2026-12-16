@@ -88,6 +88,11 @@ once, rediscovers revision ``0002`` on the same physical USB port and claims
 stays in DFU; cold boot without BTN2 again before repeating this test.
 The minimal blinky image cannot perform USB-only return; use BTN2 recovery.
 
+Historical development and technical reference
+----------------------------------------------
+
+The remaining sections preserve earlier experiments and protocol details. For normal operation use the USB DFU bootloader and USB runtime instructions above. FWTN, FWTF and FWPM are internal :term:`firmware profile identifiers <Firmware profile identifier>`, not user-facing image names. The current bootloader reports FWTF; FWTF alone does not distinguish the current release from older experimental builds.
+
 .. important:: Scope of the remaining procedures
 
    All FWTN and SRAM-only FWTF v2d procedures below apply to the matching
