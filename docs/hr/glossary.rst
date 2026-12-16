@@ -1437,7 +1437,7 @@ Pojmovi
       signature, or other metadata.
 
    Firmware profile identifier
-      Četverobajtni ASCII identifikator u STATUS (0x5D) koji označava aktivni ULX5M profil, a ne naziv datoteke ili USB proizvoda.
+      Četverobajtni ASCII identifikator u odgovoru STATUS (0x5D) uređaja ULX5M označava profil firmvera, a ne datoteku, USB proizvod ili jedinstveno izdanje. Engleska značenja oznaka FWTN, FWTF i FWPM u nastavku naknadno su prihvaćeni opisni nazivi postojećih identifikatora, a ne njihova povijesna etimologija.
 
    Firmware signing
       Definicija na engleskom: See :term:`Image signing`.
@@ -1579,13 +1579,13 @@ Pojmovi
       prove all inputs are safe.
 
    FWPM
-      Profil održavanja primarnog flasha. Priloženi program smije se učitati samo u SRAM, nikada u flash.
+      Firmware Primary Maintenance (održavanje primarnog firmvera). Program za zaštićeno programiranje primarnog flasha koji se učitava samo u SRAM. Nikada ne instalirati sam program u flash.
 
    FWTF
-      Profil za upis cijele slike. Priloženi USB DFU bootloader koristi ga s vremenskim prozorom za runtime; koristile su ga i starije SRAM varijante.
+      Firmware Transfer - Full Image (prijenos cijele slike). Profil zapisivača cijele slike. Priloženi USB DFU bootloader i raniji eksperimentalni zapisivači dijele ovaj identifikator; on ne označava jedinstveno izdanje.
 
    FWTN
-      Stariji ograničeni profil bootloadera, bez ažuriranja cijele slike.
+      Firmware Transfer - Native (izvorni prijenos firmvera). Stariji ograničeni profil bootloadera, bez ažuriranja cijele slike. Native je dio prihvaćenog naziva, a ne tvrdnja o isključivoj podršci za izvorni USB.
 
    Gate
       Definicija na engleskom: A digital logic function such as AND, OR, or NOT. FPGA logic implements

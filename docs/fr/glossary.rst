@@ -1441,7 +1441,7 @@ Termes
       signature, or other metadata.
 
    Firmware profile identifier
-      Identifiant ASCII de quatre octets dans STATUS (0x5D), indiquant le profil actif ULX5M, et non un nom de fichier ou un identifiant produit USB.
+      Identifiant ASCII de quatre octets dans la réponse STATUS (0x5D) de l'ULX5M, indiquant le profil du micrologiciel, et non un fichier, un produit USB ou une version unique. Les développements anglais de FWTN, FWTF et FWPM ci-dessous sont des noms descriptifs adoptés pour les identifiants existants, et non des étymologies historiques.
 
    Firmware signing
       Définition en anglais : See :term:`Image signing`.
@@ -1583,13 +1583,13 @@ Termes
       prove all inputs are safe.
 
    FWPM
-      Profil de maintenance de la flash primaire. Le programme fourni doit rester en SRAM, jamais en flash.
+      Firmware Primary Maintenance (maintenance du micrologiciel primaire). Programme de maintenance en SRAM uniquement, destiné à la programmation protégée de la flash primaire. Ne jamais installer ce programme en flash.
 
    FWTF
-      Profil d'écriture d'image complète. Le bootloader USB DFU fourni utilise cet identifiant avec une fenêtre d'entrée runtime ; les anciennes variantes SRAM l'utilisaient aussi.
+      Firmware Transfer - Full Image (transfert d'une image complète). Profil d'écriture d'image complète. Le bootloader USB DFU fourni et les anciens programmes expérimentaux partagent cet identifiant, qui ne désigne pas une version unique.
 
    FWTN
-      Ancien profil de bootloader restreint, sans mise à jour d'image complète.
+      Firmware Transfer - Native (transfert natif du micrologiciel). Ancien profil de bootloader restreint, sans mise à jour d'image complète. Le terme Native fait partie du nom adopté et ne désigne pas une prise en charge exclusive de l'USB natif.
 
    Gate
       Définition en anglais : A digital logic function such as AND, OR, or NOT. FPGA logic implements

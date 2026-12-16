@@ -1383,7 +1383,7 @@ Terms
       signature, or other metadata.
 
    Firmware profile identifier
-      Four-byte ASCII value in vendor STATUS (0x5D) identifying the active ULX5M firmware profile, not a filename or USB product ID.
+      Four-byte ASCII value in the ULX5M vendor STATUS (0x5D) response, identifying the firmware profile, not a filename, USB product ID or unique release. The expansions of FWTN, FWTF and FWPM below are adopted descriptive names for existing identifiers, not historical acronym derivations.
 
    Firmware signing
       See :term:`Image signing`.
@@ -1521,13 +1521,13 @@ Terms
       prove all inputs are safe.
 
    FWPM
-      Primary flash maintenance profile. The packaged maintenance programmer is SRAM-only and must never be installed in flash.
+      Firmware Primary Maintenance. SRAM-only maintenance programmer for guarded primary flash programming. Never install the programmer itself in flash.
 
    FWTF
-      Full-image writer profile. The packaged USB DFU bootloader uses this identifier with a runtime entry window; older SRAM-only variants also used it.
+      Firmware Transfer - Full Image. Full-image writer profile. The packaged USB DFU bootloader and earlier experimental writers share this identifier; it does not uniquely identify a release.
 
    FWTN
-      Legacy restricted bootloader profile; not the full-image updater.
+      Firmware Transfer - Native. Legacy restricted bootloader profile; not the full-image updater. Native is part of the adopted name, not a claim of exclusive native USB support.
 
    Gate
       A digital logic function such as AND, OR, or NOT. FPGA logic implements
