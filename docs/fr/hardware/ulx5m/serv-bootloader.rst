@@ -90,6 +90,11 @@ Le primaire reste en DFU après claim ; redémarrer à froid sans BTN2 avant
 chaque nouvel essai. Le blinky minimal exige la récupération par BTN2,
 car il ne permet pas le retour DFU par USB seul.
 
+Historique du développement et référence technique
+--------------------------------------------------
+
+Les sections suivantes conservent les anciens essais et les détails du protocole. Pour le fonctionnement normal, suivre les instructions du bootloader USB DFU et du runtime USB ci-dessus. FWTN, FWTF et FWPM sont des :term:`identifiants internes de profil <Firmware profile identifier>`, pas des noms d'images. Le bootloader actuel renvoie FWTF, ce qui ne suffit pas à le distinguer des anciennes versions expérimentales.
+
 .. important:: Périmètre des procédures suivantes
 
    Les procédures FWTN et FWTF v2d en SRAM ci-dessous concernent uniquement
