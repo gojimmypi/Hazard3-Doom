@@ -43,6 +43,37 @@ les LED eteintes. Alimenter uniquement par USB natif.
 
 ``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
 
+Démarrage normal
+~~~~~~~~~~~~~~~~
+
+Hors tension, débrancher Tigard, Saleae et les autres sondes.
+Placer SW1 sur OFF/OFF, attendre dix secondes avec toutes les LED éteintes,
+puis connecter le câble USB du module sans appuyer sur BTN2.
+Avec le runtime fourni, les LED défilent et la révision USB est ``0100``
+(runtime, pas DFU).
+
+Entrer en mode DFU avec BTN2
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Cette récupération nécessite le primaire FWTF-RUNTIME installé, mais
+pas un secondaire fonctionnel.
+
+#. Couper toute alimentation et débrancher les sondes de l'ULX5M.
+#. Placer les deux interrupteurs SW1 sur OFF/OFF hors tension.
+#. Attendre dix secondes avec toutes les LED éteintes.
+#. Maintenir BTN2 enfoncé.
+#. Reconnecter le câble USB du module en maintenant BTN2.
+#. Attendre que D4 s'allume et que D7 clignote, puis relâcher BTN2.
+
+D4/D5/D6 doivent être allumées, D3 éteinte et D7 clignotante, sans LED
+défilantes. Vérifier le VID:PID USB ``1D50:614B``, révision ``0002``.
+D7 seule ne prouve pas la communication USB. Si l'état attendu est absent,
+arrêter sans programmer la flash. Pour revenir au runtime, redémarrer
+à froid sans BTN2.
+
+Entrer en mode DFU uniquement par USB
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 Avec SW1 OFF/OFF, démarrer à froid sans BTN2 et attendre les LED défilantes.
 Il s'agit du mode runtime, pas du mode DFU. Depuis la racine du dépôt sous WSL :
 
