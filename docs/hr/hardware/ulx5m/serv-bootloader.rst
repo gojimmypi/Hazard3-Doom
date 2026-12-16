@@ -89,6 +89,11 @@ primar u ``dfuIDLE``. WSL interno koristi izvorni Windows Python. Primar
 ostaje u DFU nakon claim; prije novog testa hladno pokrenuti bez BTN2.
 Minimalni blinky ne podržava povratak u DFU samo putem USB-a; koristiti BTN2.
 
+Povijest razvoja i tehnička referenca
+-------------------------------------
+
+Sljedeći odjeljci čuvaju ranije pokuse i pojedinosti protokola. Za normalan rad koristite prethodne upute za USB DFU bootloader i USB runtime. FWTN, FWTF i FWPM su :term:`interni identifikatori profila <Firmware profile identifier>`, a ne nazivi slika. Trenutni bootloader vraća FWTF, što ga samo po sebi ne razlikuje od starijih eksperimentalnih verzija.
+
 .. important:: Opseg sljedećih postupaka
 
    Postupci za FWTN i FWTF v2d u SRAM-u u nastavku odnose se samo na
