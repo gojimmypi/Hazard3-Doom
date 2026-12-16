@@ -1382,6 +1382,9 @@ Terms
       storage or loading. The format may include a header, payload, digest,
       signature, or other metadata.
 
+   Firmware profile identifier
+      Four-byte ASCII value in vendor STATUS (0x5D) identifying the active ULX5M firmware profile, not a filename or USB product ID.
+
    Firmware signing
       See :term:`Image signing`.
 
@@ -1516,6 +1519,15 @@ Terms
       Testing a parser or program using many varied, malformed, or mutated
       inputs to expose unexpected failures. A successful fuzz test does not
       prove all inputs are safe.
+
+   FWPM
+      Primary flash maintenance profile. The packaged maintenance programmer is SRAM-only and must never be installed in flash.
+
+   FWTF
+      Full-image writer profile. The packaged USB DFU bootloader uses this identifier with a runtime entry window; older SRAM-only variants also used it.
+
+   FWTN
+      Legacy restricted bootloader profile; not the full-image updater.
 
    Gate
       A digital logic function such as AND, OR, or NOT. FPGA logic implements
@@ -3343,6 +3355,9 @@ Terms
    RTS
       See :term:`CTS / RTS`.
 
+   Runtime
+      Normal FPGA application configuration. The packaged ULX5M USB runtime supports USB DETACH back to the bootloader.
+
    RV32
       The 32-bit RISC-V architecture family, in which integer registers have a
       width of 32 bits. Hazard3 implements RV32, with selected extensions.
@@ -3683,6 +3698,9 @@ Terms
       Static Random Access Memory. Volatile storage that does not require
       DRAM-style periodic refresh. It can refer to CPU data memory or,
       separately, FPGA configuration memory.
+
+   SRAM maintenance programmer
+      Temporary FPGA configuration used for guarded primary flash maintenance; not a persistent bootloader.
 
    STA
       See :term:`Static timing analysis (STA)`.
