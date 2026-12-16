@@ -141,8 +141,9 @@
         --h3-border: #59636f;
         --h3-link: #8bcaff;
         --h3-visited: #d7b6ff;
-        /* Read the Docs Addons search inherits these documented custom
-           properties, including inside its shadow DOM. */
+        /* Used only by the optional Read the Docs search modal (popup).
+           Standard Sphinx search does not use these properties. The modal
+           inherits these documented properties, including inside its shadow DOM. */
         --readthedocs-search-backdrop-color: rgba(0, 0, 0, 0.65);
         --readthedocs-search-color: var(--h3-text);
         --readthedocs-search-content-background-color: var(--h3-page);
