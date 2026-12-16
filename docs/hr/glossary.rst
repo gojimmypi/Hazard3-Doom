@@ -1436,6 +1436,9 @@ Pojmovi
       storage or loading. The format may include a header, payload, digest,
       signature, or other metadata.
 
+   Firmware profile identifier
+      Četverobajtni ASCII identifikator u STATUS (0x5D) koji označava aktivni ULX5M profil, a ne naziv datoteke ili USB proizvoda.
+
    Firmware signing
       Definicija na engleskom: See :term:`Image signing`.
 
@@ -1574,6 +1577,15 @@ Pojmovi
       Definicija na engleskom: Testing a parser or program using many varied, malformed, or mutated
       inputs to expose unexpected failures. A successful fuzz test does not
       prove all inputs are safe.
+
+   FWPM
+      Profil održavanja primarnog flasha. Priloženi program smije se učitati samo u SRAM, nikada u flash.
+
+   FWTF
+      Profil za upis cijele slike. Priloženi USB DFU bootloader koristi ga s vremenskim prozorom za runtime; koristile su ga i starije SRAM varijante.
+
+   FWTN
+      Stariji ograničeni profil bootloadera, bez ažuriranja cijele slike.
 
    Gate
       Definicija na engleskom: A digital logic function such as AND, OR, or NOT. FPGA logic implements
@@ -3493,6 +3505,9 @@ Pojmovi
    RTS
       Definicija na engleskom: See :term:`CTS / RTS`.
 
+   Runtime
+      Normalna konfiguracija FPGA aplikacije. Priloženi USB runtime podržava povratak u bootloader putem DETACH.
+
    RV32
       Definicija na engleskom: The 32-bit RISC-V architecture family, in which integer registers have a
       width of 32 bits. Hazard3 implements RV32, with selected extensions.
@@ -3853,6 +3868,9 @@ Pojmovi
       Definicija na engleskom: Static Random Access Memory. Volatile storage that does not require
       DRAM-style periodic refresh. It can refer to CPU data memory or,
       separately, FPGA configuration memory.
+
+   SRAM maintenance programmer
+      Privremena FPGA konfiguracija za zaštićeno održavanje primarnog flasha, nije trajni bootloader.
 
    STA
       Definicija na engleskom: See :term:`Static timing analysis (STA)`.
