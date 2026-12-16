@@ -1440,6 +1440,9 @@ Termes
       storage or loading. The format may include a header, payload, digest,
       signature, or other metadata.
 
+   Firmware profile identifier
+      Identifiant ASCII de quatre octets dans STATUS (0x5D), indiquant le profil actif ULX5M, et non un nom de fichier ou un identifiant produit USB.
+
    Firmware signing
       Définition en anglais : See :term:`Image signing`.
 
@@ -1578,6 +1581,15 @@ Termes
       Définition en anglais : Testing a parser or program using many varied, malformed, or mutated
       inputs to expose unexpected failures. A successful fuzz test does not
       prove all inputs are safe.
+
+   FWPM
+      Profil de maintenance de la flash primaire. Le programme fourni doit rester en SRAM, jamais en flash.
+
+   FWTF
+      Profil d'écriture d'image complète. Le bootloader USB DFU fourni utilise cet identifiant avec une fenêtre d'entrée runtime ; les anciennes variantes SRAM l'utilisaient aussi.
+
+   FWTN
+      Ancien profil de bootloader restreint, sans mise à jour d'image complète.
 
    Gate
       Définition en anglais : A digital logic function such as AND, OR, or NOT. FPGA logic implements
@@ -3499,6 +3511,9 @@ Termes
    RTS
       Définition en anglais : See :term:`CTS / RTS`.
 
+   Runtime
+      Configuration FPGA de l'application normale. Le runtime USB ULX5M fourni permet le retour au bootloader par DETACH.
+
    RV32
       Définition en anglais : The 32-bit RISC-V architecture family, in which integer registers have a
       width of 32 bits. Hazard3 implements RV32, with selected extensions.
@@ -3860,6 +3875,9 @@ Termes
       Définition en anglais : Static Random Access Memory. Volatile storage that does not require
       DRAM-style periodic refresh. It can refer to CPU data memory or,
       separately, FPGA configuration memory.
+
+   SRAM maintenance programmer
+      Configuration FPGA temporaire pour la maintenance protégée de la flash primaire, non persistante.
 
    STA
       Définition en anglais : See :term:`Static timing analysis (STA)`.
