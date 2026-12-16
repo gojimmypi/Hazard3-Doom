@@ -43,6 +43,37 @@ samo izvorni USB modul.
 
 ``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
 
+Normalno pokretanje
+~~~~~~~~~~~~~~~~~~~
+
+Uz isključeno napajanje odspojite Tigard, Saleae i ostale sonde.
+Postavite SW1 na OFF/OFF, pričekajte deset sekundi dok su sve LED diode
+ugašene, zatim spojite USB kabel modula bez pritiskanja BTN2.
+Uz priloženi runtime očekuje se pomični LED uzorak i USB revizija
+``0100`` (runtime, ne DFU).
+
+Ulazak u DFU pomoću BTN2
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Ovaj postupak oporavka zahtijeva instalirani FWTF-RUNTIME primar,
+ali ne zahtijeva funkcionalni sekundar.
+
+#. Odspojite napajanje i sve ispitne sonde s ULX5M.
+#. Postavite oba prekidača SW1 na OFF/OFF uz isključeno napajanje.
+#. Pričekajte deset sekundi dok su sve LED diode ugašene.
+#. Pritisnite i držite BTN2.
+#. Ponovno spojite USB kabel modula dok držite BTN2.
+#. Pričekajte da D4 zasvijetli i D7 treperi, zatim otpustite BTN2.
+
+D4/D5/D6 trebaju svijetliti, D3 biti ugašena, a D7 treperiti, bez pomičnog
+LED uzorka. Provjerite USB VID:PID ``1D50:614B``, reviziju ``0002``.
+Samo D7 ne dokazuje USB komunikaciju. Ako očekivano stanje izostane,
+zaustavite postupak bez upisa u flash. Za povratak u runtime hladno
+pokrenite pločicu bez BTN2.
+
+Ulazak u DFU samo putem USB-a
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 Uz SW1 OFF/OFF hladno pokrenuti bez BTN2 i pričekati pomični LED uzorak.
 To je runtime, a ne DFU. Iz korijena repozitorija u WSL-u:
 

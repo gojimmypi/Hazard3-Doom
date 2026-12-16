@@ -44,6 +44,35 @@ Wait ten seconds with all LEDs dark. Use only native module USB.
 
 ``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
 
+Normal power-up
+~~~~~~~~~~~~~~~~
+
+With power disconnected, remove Tigard, Saleae and other test wiring.
+Set SW1 OFF/OFF, wait ten seconds with all LEDs dark, then connect the
+module USB cable without pressing BTN2. With the packaged runtime installed,
+expect walking LEDs and USB revision ``0100`` (runtime, not DFU).
+
+Enter DFU mode using BTN2
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This recovery procedure requires the installed FWTF-RUNTIME primary but
+does not require a working secondary.
+
+#. Disconnect all power and test wiring from the ULX5M.
+#. Set both SW1 switches OFF/OFF while powered off.
+#. Wait ten seconds with all LEDs dark.
+#. Press and hold BTN2.
+#. Reconnect the module USB cable while holding BTN2.
+#. Wait for D4 to illuminate and D7 to blink, then release BTN2.
+
+Expect D4/D5/D6 on, D3 off, D7 blinking and no walking LEDs.
+Confirm USB VID:PID ``1D50:614B``, revision ``0002``, before proceeding.
+D7 alone does not prove USB communication. If the expected state is absent,
+stop; do not program flash. To return to runtime, cold boot without BTN2.
+
+Enter DFU mode entirely over USB
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 With SW1 OFF/OFF, cold boot without BTN2 and wait for walking LEDs.
 This is runtime mode, not DFU. From the repository root in WSL:
 
