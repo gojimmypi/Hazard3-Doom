@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 27
 
-Total bytes: 237458
+Total bytes: 237513
 
 ## Verification
 
@@ -52,5 +52,5 @@ should be identified before a public release.
 | `ulx5m_acceptance.py` | 24281 | `b219d07b4c26eb6394a6c562a597069dffd5a3c0f91e0741ff977aa75feca412` | REVIEW | File |
 | `ulx5m_bootloader.py` | 17917 | `99244ee8c1ad3b77e255d720bfa6f272493c37ba1bd677c692a90d79702a471c` | REVIEW | File |
 | `ulx5m_dfu_update.py` | 10425 | `bcf332af68eafca0e75032874c6dfc364dc393d9e05f6d3c6d426af5e3da38a1` | REVIEW | File |
-| `ulx5m_flash_install.py` | 26644 | `88358d1c43155d037fb3ae8f26565d70ada408af1e69de2e9719eda6bafd20e0` | REVIEW | File |
+| `ulx5m_flash_install.py` | 26699 | `c70d73c69831cc51132879b9f75627b6ebf9ba3af3d1bd2fb0800254cb6b3a53` | REVIEW | File |
 | `ulx5m_runtime.py` | 16554 | `d11011ec5642d8379704b166713ff9d891641a46c2d5af96951996576f5604de` | REVIEW | File |

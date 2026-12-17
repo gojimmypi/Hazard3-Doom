@@ -247,6 +247,7 @@ def detect():
                 'under WSL use a repository on a Windows-mounted drive')
     version = verify_programmer(PROGRAMMER, windows=uses_windows_programmer(),
                                 reference=REFERENCE_PROGRAMMER)
+    print('[PROGRAMMER PATH]', PROGRAMMER, flush=True)
     print('[PROGRAMMER]', version, flush=True)
     cmd = [str(PROGRAMMER), '-c', 'tigard', '--freq', '1000k', '--detect']
     result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,

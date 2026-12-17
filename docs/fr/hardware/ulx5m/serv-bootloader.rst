@@ -421,7 +421,7 @@ Prérequis
   Utiliser ``py -3`` sous Windows avec PyUSB et ``bin/libusb-1.0.dll``.
   Au besoin, installer PyUSB depuis PowerShell :
   ``py -3 -m pip install pyusb``.
-* Pour JTAG, utiliser le ``bin/openFPGALoader.exe`` Windows d'origine
+* Pour JTAG, utiliser le ``bin/openFPGALoader-v1.2.0.exe`` Windows d'origine
   (v1.2.0) et Tigard en logique 1,8 V, avec masse commune et VTGT non
   connecté. Ne pas modifier les pilotes pour faire fonctionner ``lsusb``.
 * Vérifier les tensions de la carte V005 et les avertissements dans
@@ -477,8 +477,8 @@ relier les masses et ne jamais interrompre un effacement ou une programmation.
 .. code-block:: bash
 
    cd /mnt/c/workspace/Hazard3-Doom/bootloader-serv
-   ../bin/openFPGALoader.exe -c tigard --freq 1000k --detect
-   ../bin/openFPGALoader.exe -c tigard --freq 1000k -m \
+   ../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --detect
+   ../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k -m \
      "$(wslpath -w "$PWD/build-ulx5m-gs/bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit")"
 
 Vérifier l'IDCODE ``0x20000001`` et ``Load SRAM via JTAG: 100%``.
@@ -508,13 +508,13 @@ l'AT25QL321 attendu (JEDEC ``1F 42 16``).
 .. code-block:: powershell
 
    cd C:\workspace\Hazard3-Doom
-   .\bin\openFPGALoader.exe -c tigard --freq 1000k --detect
+   .\bin\openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --detect
    $output = "$HOME\ulx5m-bootloader.bin"
    $data = New-Object 'System.Collections.Generic.List[byte]'
    for ($offset = 0; $offset -lt 524288; $offset += 131072) {
        $chunk = "$output.$offset.chunk"
        if (Test-Path $chunk) { throw "Chunk already exists: $chunk" }
-       .\bin\openFPGALoader.exe -c tigard --freq 1000k --dump-flash --file-size 131072 -o $offset $chunk
+       .\bin\openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --dump-flash --file-size 131072 -o $offset $chunk
        if ($LASTEXITCODE -ne 0) { throw "Read failed: $offset" }
        $bytes = [IO.File]::ReadAllBytes($chunk)
        if ($bytes.Length -ne 131072) { throw "Invalid chunk size: $offset" }
