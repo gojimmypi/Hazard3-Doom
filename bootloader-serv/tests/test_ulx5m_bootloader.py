@@ -327,6 +327,81 @@ class BootloaderOffline(unittest.TestCase):
                                              '--confirm', 'INVALID']), 1)
             write.assert_not_called()
 
+    def test_packaged_images_require_pinned_identity_and_unique_inventory(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            directory = root / 'bin'
+            directory.mkdir()
+            primary, secondary = (installer.packaged_image(role) for role in ('primary', 'secondary'))
+            for role, data in (('primary', primary), ('secondary', secondary)):
+                name, _, expected = installer.PACKAGED[role]
+                (directory / name).write_bytes(data)
+            manifest = directory / 'INVENTORY.sha256'
+            lines = ['%s  %s\n' % (entry[2], entry[0]) for entry in installer.PACKAGED.values()]
+            manifest.write_text(''.join(lines), encoding='ascii')
+            with mock.patch.object(installer, 'ROOT', root / 'bootloader-serv'), \
+                 mock.patch.object(installer.subprocess, 'run') as run:
+                self.assertEqual(installer.packaged_image('primary'), primary)
+                self.assertEqual(installer.packaged_image('secondary'), secondary)
+                for bad in ('', lines[0] * 2, 'not-a-hash  ' + installer.PACKAGED['primary'][0] + '\n'):
+                    manifest.write_text(bad, encoding='ascii')
+                    with self.assertRaisesRegex(ValueError, 'inventory'):
+                        installer.packaged_image('primary')
+                manifest.write_text(''.join(lines), encoding='ascii')
+                path = directory / installer.PACKAGED['primary'][0]
+                path.unlink()
+                with self.assertRaises(OSError):
+                    installer.packaged_image('primary')
+                # Wrong role, or a replacement plus regenerated inventory, cannot pass.
+                path.write_bytes(secondary)
+                with self.assertRaisesRegex(ValueError, 'trusted release'):
+                    installer.packaged_image('primary')
+                manifest.write_text('%s  %s\n' % (sha(secondary), path.name), encoding='ascii')
+                with self.assertRaisesRegex(ValueError, 'inventory'):
+                    installer.packaged_image('primary')
+                run.assert_not_called()
+
+    def test_primary_authorized_hash_checked_before_hardware(self):
+        with mock.patch.object(installer, 'packaged_image', return_value=b'candidate'), \
+             mock.patch.object(installer, 'detect') as detect:
+            with self.assertRaisesRegex(ValueError, 'authorized SRAM-tested'):
+                installer.install(runtime_primary=True, packaged=True, expected_sha256='0' * 64,
+                                  auto_rollback=False)
+            detect.assert_not_called()
+
+    def test_primary_missing_backup_prevents_write(self):
+        with tempfile.TemporaryDirectory() as td:
+            original = bytes.fromhex('d901ed96') + b'R' * (installer.FLASH_SIZE - 4)
+            image = b'N' * 10000
+            with mock.patch.object(installer, 'BUILD', Path(td)), \
+                 mock.patch.object(installer, 'candidate', return_value=(image, 160)), \
+                 mock.patch.object(installer, 'detect'), \
+                 mock.patch.object(installer, 'backup', return_value=original), \
+                 mock.patch.object(installer, 'program') as program:
+                with self.assertRaises(OSError):
+                    installer.install(expected_sha256=sha(image), auto_rollback=False)
+                program.assert_not_called()
+
+    def test_canonical_primary_failure_retains_backup_without_automatic_write(self):
+        with tempfile.TemporaryDirectory() as td:
+            original = bytes.fromhex('d901ed96') + b'R' * (installer.FLASH_SIZE - 4)
+            image = b'N' * 10000
+            def dump(path):
+                path.write_bytes(original)
+                return original
+            with mock.patch.object(installer, 'BUILD', Path(td)), \
+                 mock.patch.object(installer, 'candidate', return_value=(image, 160)), \
+                 mock.patch.object(installer, 'detect'), \
+                 mock.patch.object(installer, 'dump', side_effect=dump), \
+                 mock.patch.object(installer, 'program') as program:
+                with self.assertRaisesRegex(ValueError, 'no automatic rollback'):
+                    installer.install(expected_sha256=sha(image), auto_rollback=False)
+                program.assert_called_once()
+                session = next(Path(td).glob('flash-install-*'))
+                self.assertEqual(json.loads((session / 'manifest.json').read_text())['state'], 'RECOVERY_REQUIRED')
+                self.assertEqual((session / 'flash-before-a.bin').read_bytes(), original)
+                self.assertEqual((session / 'flash-before-b.bin').read_bytes(), original)
+
     def test_guarded_installer_preflight_and_stale_stamp(self):
         with tempfile.TemporaryDirectory() as td:
             bit = Path(td) / 'primary.bit'
@@ -398,7 +473,7 @@ class BootloaderOffline(unittest.TestCase):
             with self.subTest(bad_chunk=bad_chunk), tempfile.TemporaryDirectory() as td:
                 path = Path(td) / 'backup.bin'
                 reads = []
-                def fake_jtag(*options, capture=False):
+                def fake_jtag(*options, capture=False, log=None):
                     self.assertTrue(capture)
                     reads.append(options)
                     path.with_name(path.name + '.chunk').write_bytes(b'12345678')
@@ -415,6 +490,66 @@ class BootloaderOffline(unittest.TestCase):
                 self.assertIn('possible one-bit receive shift', str(caught.exception))
                 self.assertEqual(len(reads), bad_chunk + 1)
                 self.assertFalse(path.exists())
+                self.assertFalse(path.with_name(path.name + '.partial').exists())
+
+    def test_jtag_rejects_zero_exit_errors_and_incomplete_transfer(self):
+        good = 'Read Flash JEDEC ID: 0x1f4216\nRead flash : 100.00%\nDone\n'
+        for output in (good + 'Error: flash read failed\n',
+                       good.replace('100.00%', '50.00%'),
+                       good.replace('Done\n', '')):
+            with self.subTest(output=output), tempfile.TemporaryDirectory() as td:
+                log = Path(td) / 'jtag.log'
+                result = subprocess.CompletedProcess(['fake'], 0, stdout=output)
+                with mock.patch.object(installer, 'PROGRAMMER', Path(__file__)), \
+                     mock.patch.object(installer.subprocess, 'run', return_value=result):
+                    with self.assertRaises(ValueError):
+                        installer.jtag('--dump-flash', capture=True, log=log)
+                self.assertIn(output, log.read_text())
+                self.assertIn('[EXIT] 0', log.read_text())
+        with tempfile.TemporaryDirectory() as td:
+            log = Path(td) / 'jtag.log'
+            result = subprocess.CompletedProcess(['fake'], 0, stdout=good)
+            with mock.patch.object(installer, 'PROGRAMMER', Path(__file__)), \
+                 mock.patch.object(installer.subprocess, 'run', return_value=result):
+                self.assertEqual(installer.jtag('--dump-flash', capture=True, log=log), good)
+            self.assertIn(good, log.read_text())
+
+    def test_jtag_rejects_conflicting_identity(self):
+        good = 'Read Flash JEDEC ID: 0x1f4216\n'
+        for extra in ('Read Flash JEDEC ID: 0x0fa10b\n',
+                      'JEDEC ID: 0f\nMemory type: a1\nMemory capacity: 0b\n',
+                      'Memory type: unknown\n'):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                installer.require_flash_id(good + extra, 0)
+
+    def test_jtag_dump_rejects_stale_missing_or_wrong_chunk_immediately(self):
+        for mode in ('stale', 'missing', 'short', 'wrong', 'success'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as td:
+                path = Path(td) / 'backup.bin'
+                chunk = path.with_name(path.name + '.chunk')
+                path.write_bytes(b'old backup')
+                chunk.write_bytes(b'12345678')
+                reads = []
+                def fake_jtag(*options, capture=False, log=None):
+                    self.assertFalse(chunk.exists())
+                    reads.append(options)
+                    if mode not in ('stale', 'missing'):
+                        chunk.write_bytes(b'bad' if mode == 'short' else
+                                          b'87654321' if mode == 'wrong' else b'12345678')
+                    return 'Read Flash JEDEC ID: 0x1f4216\n'
+                with mock.patch.object(installer, 'FLASH_SIZE', 16), \
+                     mock.patch.object(installer, 'FLASH_READ_CHUNK', 8), \
+                     mock.patch.object(installer, 'jtag', side_effect=fake_jtag), \
+                     mock.patch.object(installer, 'toolpath', return_value='fake'):
+                    if mode == 'success':
+                        self.assertEqual(installer.dump(path, reference=b'12345678' * 2), b'12345678' * 2)
+                        self.assertEqual(len(reads), 2)
+                    else:
+                        with self.assertRaises(ValueError):
+                            installer.dump(path, reference=b'12345678' * 2)
+                        self.assertEqual(len(reads), 1)
+                        self.assertFalse(path.exists())
+                self.assertFalse(chunk.exists())
                 self.assertFalse(path.with_name(path.name + '.partial').exists())
 
     def test_guarded_installer_rejects_identical_shifted_backups(self):
@@ -494,6 +629,74 @@ class BootloaderOffline(unittest.TestCase):
                         self.assertEqual(flash[installer.PRIMARY_SIZE - 1], 0xff)
                         self.assertEqual((session / 'flash-before-a.bin').read_bytes(), original)
                         self.assertEqual((session / 'flash-before-b.bin').read_bytes(), original)
+
+    def test_factory_install_blank_or_existing_with_missing_secondary(self):
+        blank = b'\xff' * installer.FLASH_SIZE
+        valid = bytes.fromhex('d901ed96') + blank[4:]
+        existing = valid[:installer.PRIMARY_SIZE] + b'R' * (installer.FLASH_SIZE - installer.PRIMARY_SIZE)
+        for original in (blank, valid, existing):
+            for inspect_only, failure in ((True, False), (False, False), (False, True)):
+                with self.subTest(kind=installer.factory_flash_kind(original), inspect=inspect_only, failure=failure), tempfile.TemporaryDirectory() as td:
+                    root = Path(td)
+                    reference = root / 'native.bin'
+                    reference.write_bytes(original)
+                    image = b'N' * 10000
+                    flash = bytearray(original)
+                    def dump(path, reference=None):
+                        path.write_bytes(flash)
+                        return bytes(flash)
+                    def program(path):
+                        flash[:installer.PRIMARY_SIZE] = path.read_bytes()
+                        if failure:
+                            flash[200] ^= 1
+                    with mock.patch.object(installer, 'BUILD', root), \
+                         mock.patch.object(installer, 'packaged_image', return_value=image), \
+                         mock.patch.object(installer, 'detect'), \
+                         mock.patch.object(installer, 'dump', side_effect=dump), \
+                         mock.patch.object(installer, 'program', side_effect=program) as write:
+                        options = dict(runtime_primary=True, packaged=True, expected_sha256=sha(image),
+                                       auto_rollback=False, native_reference=reference,
+                                       native_sha256=sha(original), inspect_only=inspect_only)
+                        if failure:
+                            with self.assertRaisesRegex(ValueError, 'no automatic rollback'):
+                                installer.install(**options)
+                        else:
+                            installer.install(**options)
+                        self.assertEqual(write.call_count, 0 if inspect_only else 1)
+                    session = next(root.glob('flash-install-*'))
+                    retained, record = installer.load_backups(session)
+                    self.assertEqual(retained, original)
+                    self.assertEqual(record['initial_flash'], installer.factory_flash_kind(original))
+                    self.assertEqual(record['state'], 'BACKED_UP_NOT_WRITTEN' if inspect_only else
+                                     'RECOVERY_REQUIRED' if failure else 'INSTALLED_FULL_CHIP_VERIFIED')
+                    self.assertEqual(flash[installer.PRIMARY_SIZE:], original[installer.PRIMARY_SIZE:])
+                    (session / 'flash-before-native.bin').write_bytes(b'corrupt')
+                    with self.assertRaisesRegex(ValueError, 'independent native SPI'):
+                        installer.load_backups(session)
+
+    def test_factory_rejects_false_blank_and_unrecognized_flash(self):
+        blank = b'\xff' * installer.FLASH_SIZE
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            reference = root / 'native.bin'
+            reference.write_bytes(blank)
+            image = b'N' * 10000
+            # Two identical all-FF JTAG reads alone are insufficient.
+            wrong = bytes.fromhex('d901ed96') + blank[4:]
+            with mock.patch.object(installer, 'BUILD', root), \
+                 mock.patch.object(installer, 'packaged_image', return_value=image), \
+                 mock.patch.object(installer, 'detect'), \
+                 mock.patch.object(installer, 'dump', return_value=wrong), \
+                 mock.patch.object(installer, 'program') as write:
+                with self.assertRaisesRegex(ValueError, 'differ from independent native SPI'):
+                    installer.install(runtime_primary=True, packaged=True, expected_sha256=sha(image),
+                                      auto_rollback=False, native_reference=reference, native_sha256=sha(blank))
+                with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
+                    installer.install(runtime_primary=True, packaged=True, expected_sha256=sha(image),
+                                      auto_rollback=False, native_reference=reference, native_sha256='0' * 64)
+                write.assert_not_called()
+            with self.assertRaisesRegex(ValueError, 'unrecognized primary'):
+                installer.factory_flash_kind(blank[:-1] + b'R')
 
     def test_firmware_does_not_compete_for_configuration_flash(self):
         firmware = (ROOT / 'fw/ulx5m_bootloader.c').read_text(encoding='ascii')

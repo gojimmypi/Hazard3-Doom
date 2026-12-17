@@ -61,7 +61,7 @@ def save_json(path, record):
 
 
 def qualify_maintenance(expected):
-    workflow = runpy.run_path(str(ROOT / 'scripts/install-ulx5m-runtime.py'))
+    workflow = runpy.run_path(str(ROOT / 'scripts/factory-install-ulx5m-bootloader.py'))
     workflow['make']('maintenance-qualify', workflow['seed_from_receipt'](MAINT))
     require(digest(MAINT.read_bytes()) == check_hash(expected),
             'Maintenance image differs from physically probed image')

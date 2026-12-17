@@ -14,7 +14,7 @@ Git source: current index (`git ls-files --cached`)
 
 Files inventoried: 27
 
-Total bytes: 211305
+Total bytes: 237513
 
 ## Verification
 
@@ -45,12 +45,12 @@ should be identified before a public release.
 | `test-ulx5m-serv-at25ql321-protected.c` | 1062 | `929ce293f3db9e0e9a2cf9d68f2d11ef4dea15f955c3745570b5e12f432ba918` | REVIEW | File |
 | `test-ulx5m-serv-at25ql321.c` | 3562 | `b4019f4ac6d43b63c19980da2ed15c6259614602f161094b4bfec5627914408b` | REVIEW | File |
 | `test-ulx5m-serv-flash-program-protected.c` | 1606 | `69d6dc7de59ab1690798a977aebaea51e1d97237e0015e698301f346bd2d5163` | REVIEW | File |
-| `test_ulx5m_bootloader.py` | 39598 | `d4d57a9a9b74158285b7edc35e506e359b3303c6c21d6c3eea13696959753d9d` | REVIEW | File |
-| `test_ulx5m_runtime.py` | 16162 | `5fe84df5cb6e53b12dd605a99043c33709626e4951ed190eae2437e5cf79966c` | REVIEW | File |
+| `test_ulx5m_bootloader.py` | 52620 | `2d7d1968a8da544eeb44b1a97c29c50b3cc091dac63a149b95b9c052a8862f3b` | REVIEW | File |
+| `test_ulx5m_runtime.py` | 17601 | `c9d27dbb43948794613f9e4ee792042035e91989a79075577c0aa4b33680ca9c` | REVIEW | File |
 | `ulx5m-at25ql321-mock.c` | 4371 | `d78b34368777ff93f8b3da1902b67cdc0aa3240aea2d70fbb64413aee5d13cb3` | REVIEW | File |
 | `ulx5m-at25ql321-mock.h` | 799 | `696efd553b06cd9f6188b7d0d37b86850d788e78657a9ffdde6cfa0205f50aeb` | REVIEW | File |
 | `ulx5m_acceptance.py` | 24281 | `b219d07b4c26eb6394a6c562a597069dffd5a3c0f91e0741ff977aa75feca412` | REVIEW | File |
 | `ulx5m_bootloader.py` | 17917 | `99244ee8c1ad3b77e255d720bfa6f272493c37ba1bd677c692a90d79702a471c` | REVIEW | File |
 | `ulx5m_dfu_update.py` | 10425 | `bcf332af68eafca0e75032874c6dfc364dc393d9e05f6d3c6d426af5e3da38a1` | REVIEW | File |
-| `ulx5m_flash_install.py` | 16233 | `1dd61c60bef40751dd93e4d45b1acc0ec2ecba2f8b7af7f492926e6fc83b80e4` | REVIEW | File |
-| `ulx5m_runtime.py` | 15273 | `dbdc86c32d16b9747243dcc7a8b981f07efba31d59a4bebb8661d043559f62f2` | REVIEW | File |
+| `ulx5m_flash_install.py` | 26699 | `c70d73c69831cc51132879b9f75627b6ebf9ba3af3d1bd2fb0800254cb6b3a53` | REVIEW | File |
+| `ulx5m_runtime.py` | 16554 | `d11011ec5642d8379704b166713ff9d891641a46c2d5af96951996576f5604de` | REVIEW | File |

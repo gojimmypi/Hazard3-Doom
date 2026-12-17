@@ -38,8 +38,6 @@ A prebuilt ULX3S-12F monitor ELF is included in `bin/`. For firmware loading, pr
 | `INVENTORY.tsv` | Tab-separated package inventory intended for scripts, tooling, and other machine-readable processing. |
 | `libftdi1.dll` | Runtime library used by tools that communicate with FTDI USB devices. Keep it beside the executable that requires it. |
 | `libusb-1.0.dll` | Runtime library used for USB communication. Keep it beside the executable that requires it. |
-| `openFPGALoader-v1.1.1.exe` | v1.1.1 compiled from [tag/v1.1.1](https://github.com/trabucayre/openFPGALoader/releases/tag/v1.1.1)  Source: https://github.com/trabucayre/openFPGALoader |
-| `openFPGALoader-v1.2.0-ulx5m-rxfix.1.exe` | Windows executable, modified v1.2.0-ulx5m-rxfix.1. Source: [fork commit c1c588e](https://github.com/gojimmypi/openFPGALoader/commit/c1c588ee29b8a03dceacf395f4dd361f0216e586). GateMate/Tigard JTAG-SPI flash read verified; modified flash writes not qualified. |
 | `openFPGALoader-v1.2.0.exe` | v1.2.0 compiled from [tag/v1.2.0](https://github.com/trabucayre/openFPGALoader/releases/tag/v1.2.0). Source: https://github.com/trabucayre/openFPGALoader |
 | `openFPGALoader.exe` | Default Windows FPGA programming utility: `v1.2.0-gojimmypi.1+6396a74`, built from [test fork commit 6396a74](https://github.com/gojimmypi-test/openFPGALoader/commit/6396a74). Standalone static Windows build. ULX5M/Tigard full-chip erase, restore, independent verification and boot qualified on predecessor `43b12de`; the versioned build passed SRAM programming at 1 MHz. See `scripts/openfpgaloader_defaults.py` for the pinned identity. The stock `openFPGALoader-v1.2.0.exe` remains the historical reference. |
 | `openocd.exe` | OpenOCD JTAG debug server. It provides the connection between the FPGA JTAG interface and RISC-V GDB. |
@@ -86,7 +84,9 @@ See the [release record](../bootloader-serv/ulx5m-gs-dfu-runtime.md#qualified-v0
 
 The primary supports persistent DFU recovery and a host claim during its approximately 11-second startup window. Normal startup loads the runtime secondary, which displays walking LEDs. The runtime accepts USB DFU_DETACH; the host then rediscovers and claims the primary on the same physical USB port. The standalone blinky image does not support USB-only return.
 
-Use [guarded native USB primary installation](../scripts/README.md#guarded-native-usb-primary-installation) for installation. The workflow requires source-qualified build artifacts and explicit flash authorization; the packaged images and inventory hashes alone do not replace those checks. Do not substitute the new primary into the legacy FWTN factory installer or pass it as a secondary DFU payload. The PicoRV32 USB probe is no longer packaged.
+Use [`scripts/factory-install-ulx5m-bootloader.py`](../scripts/README.md#programming-and-debugging) for guarded installation. The default command validates both packaged images offline; `install` requires separate flash-write authorizations and hardware checks. No FPGA toolchain is required for the packaged pair. Developers can select both locally qualified build outputs with `--from-build`. The new guided installation path is intended for new or erased boards and boards with an existing GateMate primary, including an absent secondary; end-to-end hardware qualification of this path remains pending. Use `test-factory-flash` for non-writing factory inspection with independent native SPI and JTAG reads. Do not pass the primary as a secondary DFU payload. The PicoRV32 USB probe is no longer packaged.
+
+For an existing USB-readable primary and runtime, the separate [guarded native USB primary installation](../scripts/README.md#guarded-native-usb-primary-installation) requires source-qualified artifacts and preserves the secondary.
 
 ## Examples
 
