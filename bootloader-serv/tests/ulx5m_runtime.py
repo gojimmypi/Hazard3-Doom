@@ -125,7 +125,9 @@ def check_interface(device, protocol):
 
 def claim(device):
     if device.bcdDevice != PRIMARY_REVISION:
-        raise ValueError('not the opt-in claim-capable primary; BTN2 may still be needed')
+        if device.bcdDevice == RUNTIME_REVISION:
+            raise ValueError('runtime REV_0100 is active; use enter-dfu, not claim')
+        raise ValueError('unsupported USB revision REV_%04X; not the opt-in claim-capable primary' % device.bcdDevice)
     check_interface(device, 2)
     device.set_configuration()
     if device.ctrl_transfer(0x40, 0x70, 0x554c, 0, b'', timeout=1000) != 0:
@@ -143,10 +145,16 @@ def trace(verbose, message):
 
 def detach_runtime(find_devices, dispose):
     devices = list(find_devices())
-    if len(devices) != 1 or devices[0].bcdDevice != RUNTIME_REVISION:
-        raise ValueError('connect exactly one ULX5M runtime candidate before DETACH')
+    if not devices:
+        raise ValueError('no matching ULX5M USB device; check power and native USB connection')
+    if len(devices) != 1:
+        raise ValueError('multiple matching USB devices; connect exactly one ULX5M before DETACH')
     runtime = devices[0]
     try:
+        if runtime.bcdDevice == PRIMARY_REVISION:
+            raise ValueError('primary REV_0002 is already active; use claim, or power-cycle to runtime before DETACH')
+        if runtime.bcdDevice != RUNTIME_REVISION:
+            raise ValueError('unsupported USB revision REV_%04X; refuse DETACH' % runtime.bcdDevice)
         path = device_path(runtime)
         check_interface(runtime, 1)
         runtime.set_configuration()
@@ -204,7 +212,7 @@ def fresh_windows_claim(path, remaining, verbose=False):
     # Windows libusb can retain the runtime descriptor across FPGA reconfiguration.
     # A fresh native Python process uses a fresh backend, while the existing
     # launcher supplies the repository DLL and its Windows DLL search directory.
-    launcher = Path(__file__).resolve().parents[2] / 'scripts/install-ulx5m-runtime.py'
+    launcher = Path(__file__).resolve().parents[2] / 'scripts/factory-install-ulx5m-bootloader.py'
     command = [sys.executable, str(launcher), '_windows-usb', 'ulx5m_runtime.py',
                '_claim-returned-primary', json.dumps(path)]
     if verbose:
@@ -266,6 +274,7 @@ def main(argv=None):
     worker.add_argument('port_path', help='JSON bus and physical port chain')
     worker.add_argument('--verbose', action='store_true')
     modes.add_parser('claim-dfu', help='Claim an already enumerated opt-in primary')
+    modes.add_parser('require-no-device', help='Require no matching USB device before SRAM load')
     args = parser.parse_args(argv)
     try:
         if args.mode == 'bootstrap':
@@ -289,6 +298,14 @@ def main(argv=None):
             def find_devices():
                 return usb.core.find(find_all=True, idVendor=VID, idProduct=PID)
 
+            if args.mode == 'require-no-device':
+                devices = list(find_devices())
+                for device in devices:
+                    usb.util.dispose_resources(device)
+                if devices:
+                    raise ValueError('ULX5M USB already present before SRAM load; check SW1, power and other devices')
+                print('[PASS] No matching USB device before SRAM load')
+                return 0
             if args.mode == 'enter-dfu':
                 # Linux retains in-process polling; WSL delegates here to native Windows.
                 fresh = fresh_windows_claim if sys.platform == 'win32' else None
@@ -301,8 +318,10 @@ def main(argv=None):
                 return 0 if ready else USB_RETRY_EXIT
             else:
                 devices = list(find_devices())
+                if not devices:
+                    raise ValueError('no matching ULX5M USB device; check power and native USB connection')
                 if len(devices) != 1:
-                    raise ValueError('connect exactly one claim-capable primary')
+                    raise ValueError('multiple matching USB devices; connect exactly one claim-capable primary')
                 try:
                     claim(devices[0])
                 finally:

@@ -34,10 +34,13 @@ u direktoriju ``bootloader-serv/build-ulx5m-gs/``. Točne sažetke potražiti u
 ``bin/README.md`` i ``bin/INVENTORY.sha256``. Ne zamjenjivati primarnu i
 sekundarnu sliku. PicoRV32 USB sonda više nije priložena.
 
-Koristite postupak za izvorni USB iz ``scripts/README.md`` uz provjerene
-slike, sigurnosne kopije i izricito odobrenje. Stari instalacijski program
-za ograničeni bootloader odbija ovo izdanje. Nikada ne upisujte sam program
-za održavanje SRAM-a u flash. Za samostalno SPI
+Koristiti ``scripts/factory-install-ulx5m-bootloader.py`` za zaštićenu
+instalaciju. Skripta prema zadanim postavkama provjerava referentne SHA-256
+vrijednosti i zapise inventara obje priložene slike. Opcija ``--from-build``
+odabire obje lokalno kompilirane i kvalificirane slike. Oba načina
+zahtijevaju provjere hardvera, sigurnosne kopije i zasebna odobrenja pisanja.
+
+Nikada ne upisujte program za održavanje SRAM-a u flash. Za samostalno SPI
 pokretanje iskljucite napajanje i fizicki odspojite Tigard, Saleae i ostale
 sonde. Pricekajte deset sekundi sa svim ugasenim LED diodama. Koristite
 samo izvorni USB modul.
@@ -80,15 +83,108 @@ To je runtime, a ne DFU. Iz korijena repozitorija u WSL-u:
 
 .. code-block:: bash
 
-   python3 scripts/install-ulx5m-runtime.py enter-dfu --verbose && \
+   python3 scripts/factory-install-ulx5m-bootloader.py enter-dfu --verbose && \
        sleep 20 && \
-       python3 scripts/install-ulx5m-runtime.py claim
+       python3 scripts/factory-install-ulx5m-bootloader.py claim
 
 Obje operacije ne programiraju flash. Računalo šalje DETACH samo jednom,
 ponovno otkriva reviziju ``0002`` na istom fizičkom USB priključku i zadržava
 primar u ``dfuIDLE``. WSL interno koristi izvorni Windows Python. Primar
 ostaje u DFU nakon claim; prije novog testa hladno pokrenuti bez BTN2.
 Minimalni blinky ne podržava povratak u DFU samo putem USB-a; koristiti BTN2.
+
+Zaštićena instalacija bootloadera i runtimea
+--------------------------------------------
+
+.. warning:: Trajno programiranje flash memorije.
+
+   Potpuna kvalifikacija ovog postupka na hardveru još nije dovršena.
+   Svako trajno pisanje zahtijeva zasebno odobrenje.
+
+   Samo za ULX5M-GS V005. Podržani su nov ili obrisan flash te postojeći
+   GateMate primar sa sekundarom ili bez njega na ``0x201000``. Neprazan
+   i neprepoznat primarni sadržaj zahtijeva zasebnu analizu oporavka.
+   Prethodna instalacija bootloadera ili blinkyja nije potrebna.
+
+Koristiti Tigard s logikom 1,8 V, zajedničkom masom i odspojenim VTGT
+(:doc:`index`). Instalirati Python 3 i PyUSB. Koristiti priloženu kvalificiranu prilagođenu Windows verziju
+openFPGALoadera uz PyUSB i libusb DLL iz repozitorija, ili provjereni
+openFPGALoader v1.2.0 i USB dozvole na izvornom Linuxu. U WSL-u repozitorij mora biti na Windows
+pogonu (npr. ``/mnt/c``); USB i JTAG pristup izvršava Windows. Instalacija
+priloženih slika na izvornom Windowsu ne zahtijeva WSL, ali također
+zahtijeva provjeru na hardveru.
+
+Iz korijena repozitorija zadana naredba provjerava obje slike izvan mreže,
+bez pristupa hardveru. Samo izričita naredba ``install`` pokreće instalaciju.
+
+**Ubuntu u WSL-u (Bash)**
+
+.. code-block:: bash
+
+   cd /mnt/c/workspace/Hazard3-Doom
+   python3 scripts/factory-install-ulx5m-bootloader.py
+
+Za provjeru flasha bez pisanja (privremeni SRAM i čitanje):
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py test-factory-flash
+
+Za izričito odobrenu instalaciju:
+
+.. code-block:: bash
+
+   python3 scripts/factory-install-ulx5m-bootloader.py install
+
+**Windows PowerShell (priložene slike)**
+
+.. code-block:: powershell
+
+   cd C:\workspace\Hazard3-Doom
+   py -3 .\scripts\factory-install-ulx5m-bootloader.py preflight
+
+Windows naredba za vođenu instalaciju je
+``py -3 .\scripts\factory-install-ulx5m-bootloader.py install``.
+Na izvornom Linuxu koristiti iste Python naredbe kao u WSL-u, iz lokalnog
+repozitorija.
+
+Za razvoj koristiti ``build --seed 160`` u WSL-u ili izvornom Linuxu za
+kompilaciju i kvalifikaciju obje slike, a zatim ``install --from-build``
+za njihov odabir. Opcija vrijedi i za pojedinačne faze koje koriste slike.
+Nedostajući ili zastarjeli zapis kompilacije zaustavlja kvalifikaciju.
+Ne generirati inventar ponovno radi zaobilaženja nepodudarnosti.
+
+Slijediti upute za napajanje, SW1 i BTN2. Prije učitavanja SRAM-a ne smije
+biti prisutan odgovarajući ULX5M USB uređaj. Potvrditi ``PRIMARY-RUNNING``
+samo ako D4 svijetli i D7 treperi; inače pritisnuti Enter za prekid.
+Konfiguracijske LED-ice i završetak prijenosa ne dokazuju izvršavanje.
+Primar se zadržava u DFU načinu i svih 4 MiB čita se izvornim USB SPI
+sučeljem. Za hladno JTAG čitanje ostaviti SW1 ON/ON; korisničke LED-ice
+mogu ostati ugašene. Prije odobrenja primarnog pisanja provjerava se šest jednakih
+JTAG čitanja od 4 KiB i JEDEC AT25QL321 ``1F 42 16``. Dvije potpune JTAG
+kopije moraju odgovarati neovisnom izvornom SPI čitanju, čak i za potpuno
+obrisan flash. Svaki blok od 128 KiB odmah se uspoređuje; nepodudarnost
+ili pogreška programatora prekida postupak. Sačuvati dnevnike ``jtag.log``
+za SRAM i flash u direktorijima ``factory-sram-*``, ``factory-jtag-probe-*``
+i ``flash-install-*``. Piše se samo primarna particija od 512 KiB, a zatim se
+cijeli flash uspoređuje s očekivanim sadržajem. Sekundar se ažurira
+izvornim USB DFU na ``0x201000``, uz zasebno odobrenje vezano uz SHA-256
+i usporedbu cijelog flasha prije i nakon ažuriranja. Sektori izvan područja
+ažuriranja ostaju nepromijenjeni; neiskorišteni bajtovi zadnjeg obrisanog
+sektora moraju ostati ``0xFF``.
+Ažuriranje nije atomsko. Završni test hladno pokreće runtime i provjerava
+USB povratak i zadržavanje DFU načina tijekom 20 sekundi.
+
+Koristiti ``--help`` za zasebne faze: ``test-primary``,
+``test-jtag-flash`` (postojeći GateMate primar), ``test-factory-flash``,
+``install-primary``, ``resume-primary`` s prethodno provjerenim SHA-256
+primara u SRAM-u na istoj pločici (ponavlja SRAM test i usporedbe), ``install-secondary``,
+``test-return``, ``enter-dfu`` i ``claim``. Sačuvati sesije oporavka
+``bootloader-serv/build-ulx5m-gs/flash-install-*``, ``factory-native-*``
+i ``factory-secondary-*`` u istom direktoriju kompilacije te ih kopirati
+izvan njega prije čišćenja. Kod pogreške stati; instalacijski
+program ne ponavlja pisanje niti automatski vraća sadržaj. Oporavak
+zahtijeva zasebnu analizu i odobrenje. Ne koristiti Python -O.
 
 Povijest razvoja i tehnička referenca
 -------------------------------------
@@ -573,8 +669,9 @@ sekundarna aplikacija treba prikazati pomične LED-ove.
 Upis novog trajnog primarnog bitstreama je zaseban **destruktivan servisni
 postupak**. JTAG ``-m`` ga ne instalira. Za već pripremljenu flash memoriju
 postoje zaštićeni alat ``tests/ulx5m_flash_install.py``, sigurnosne kopije,
-provjere primarne regije i kontrolirani povratak. To **nije** postupak
-inicijalnog programiranja prazne pločice. Sačuvajte dvije nezavisne kopije
+provjere primarne regije i kontrolirani povratak. Za praznu pločicu
+koristiti kanonski tvornički instalacijski program opisan iznad.
+Sačuvajte dvije nezavisne kopije
 cijele flash memorije od 4 MiB i točne SHA-256 vrijednosti.
 
 Ažuriranje ``FWTF`` prepisuje sekundarnu sliku **na istome mjestu**.

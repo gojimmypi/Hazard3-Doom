@@ -86,7 +86,9 @@ See the [release record](../bootloader-serv/ulx5m-gs-dfu-runtime.md#qualified-v0
 
 The primary supports persistent DFU recovery and a host claim during its approximately 11-second startup window. Normal startup loads the runtime secondary, which displays walking LEDs. The runtime accepts USB DFU_DETACH; the host then rediscovers and claims the primary on the same physical USB port. The standalone blinky image does not support USB-only return.
 
-Use [guarded native USB primary installation](../scripts/README.md#guarded-native-usb-primary-installation) for installation. The workflow requires source-qualified build artifacts and explicit flash authorization; the packaged images and inventory hashes alone do not replace those checks. Do not substitute the new primary into the legacy FWTN factory installer or pass it as a secondary DFU payload. The PicoRV32 USB probe is no longer packaged.
+Use [`scripts/factory-install-ulx5m-bootloader.py`](../scripts/README.md#programming-and-debugging) for guarded installation. The default command validates both packaged images offline; `install` requires separate flash-write authorizations and hardware checks. No FPGA toolchain is required for the packaged pair. Developers can select both locally qualified build outputs with `--from-build`. The new guided installation path is intended for new or erased boards and boards with an existing GateMate primary, including an absent secondary; end-to-end hardware qualification of this path remains pending. Use `test-factory-flash` for non-writing factory inspection with independent native SPI and JTAG reads. Do not pass the primary as a secondary DFU payload. The PicoRV32 USB probe is no longer packaged.
+
+For an existing USB-readable primary and runtime, the separate [guarded native USB primary installation](../scripts/README.md#guarded-native-usb-primary-installation) requires source-qualified artifacts and preserves the secondary.
 
 ## Examples
 
