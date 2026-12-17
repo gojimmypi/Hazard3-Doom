@@ -16,6 +16,10 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parent / 'scripts'))
+from openfpgaloader_defaults import (WINDOWS_FILENAME, REFERENCE_WINDOWS_FILENAME,
+                                    verify_programmer)
+
 BUILD = ROOT / 'build-ulx5m-gs'
 RUN = BUILD / 'bootloader'
 BIT = RUN / 'top_ulx5m_gs_bootloader-PACK-ONLY.bit'
@@ -35,8 +39,21 @@ def is_wsl():
         'microsoft' in release.read_text(encoding='ascii').lower())
 
 
-PROGRAMMER = ((ROOT / '../bin/openFPGALoader.exe').resolve() if is_wsl()
+def uses_windows_programmer():
+    return is_wsl() or sys.platform == 'win32'
+
+
+PROGRAMMER = ((ROOT.parent / 'bin' / WINDOWS_FILENAME).resolve() if uses_windows_programmer()
               else Path(shutil.which('openFPGALoader') or 'openFPGALoader'))
+REFERENCE_PROGRAMMER = False
+
+
+def select_reference_programmer():
+    # Historical acceptance must use the same executable for detection and writes.
+    global PROGRAMMER, REFERENCE_PROGRAMMER
+    REFERENCE_PROGRAMMER = True
+    if uses_windows_programmer():
+        PROGRAMMER = (ROOT.parent / 'bin' / REFERENCE_WINDOWS_FILENAME).resolve()
 
 
 def digest(data):
@@ -138,12 +155,9 @@ def require_flash_id(output, offset):
 
 
 def detect():
-    require(PROGRAMMER.is_file(), 'openFPGALoader is missing: %s' % PROGRAMMER)
-    if not is_wsl():
-        version = subprocess.run([str(PROGRAMMER), '--version'], cwd=ROOT,
-                                 capture_output=True, text=True, check=True)
-        require((version.stdout + version.stderr).strip() == 'openFPGALoader v1.2.0',
-                'native openFPGALoader must be the validated v1.2.0 release')
+    version = verify_programmer(PROGRAMMER, windows=uses_windows_programmer(),
+                                reference=REFERENCE_PROGRAMMER)
+    print('[PROGRAMMER]', version, flush=True)
     cmd = [str(PROGRAMMER), '-c', 'tigard', '--freq', '1000k', '--detect']
     result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
                             check=True)
@@ -316,6 +330,8 @@ def restore(session):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--reference-programmer', action='store_true',
+                   help='use the pinned stock programmer for historical acceptance')
     modes = p.add_subparsers(dest='mode', required=True)
     preflight_parser = modes.add_parser('preflight', help='Offline qualify local bitstream, no hardware access')
     preflight_parser.add_argument('--runtime-primary', action='store_true')
@@ -327,6 +343,8 @@ def main(argv=None):
     restore_parser.add_argument('--confirm', required=True)
     args = p.parse_args(argv)
     try:
+        if args.reference_programmer:
+            select_reference_programmer()
         if args.mode == 'preflight':
             image, seed = candidate(runtime_primary=True) if args.runtime_primary else candidate()
             print('[PASS] Offline-qualified seed %d: %d bytes; SHA256 %s' %

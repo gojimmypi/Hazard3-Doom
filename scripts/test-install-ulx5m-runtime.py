@@ -12,10 +12,48 @@ import tempfile
 import unittest
 from unittest.mock import Mock, call, patch
 
+import openfpgaloader_defaults as programmer_defaults
+
 spec = importlib.util.spec_from_file_location(
     'workflow', Path(__file__).with_name('install-ulx5m-runtime.py'))
 workflow = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(workflow)
+
+
+class ProgrammerIdentityTests(unittest.TestCase):
+    def test_qualified_windows_and_reference_are_separate(self):
+        with tempfile.TemporaryDirectory() as td:
+            candidate = Path(td) / 'loader.exe'
+            candidate.write_bytes(b'fixture')
+            expected_hash = hashlib.sha256(b'fixture').hexdigest()
+            for reference, version, hash_name in (
+                    (False, programmer_defaults.WINDOWS_VERSION, 'WINDOWS_SHA256'),
+                    (True, programmer_defaults.UPSTREAM_VERSION, 'REFERENCE_WINDOWS_SHA256')):
+                with self.subTest(reference=reference), \
+                     patch.object(programmer_defaults, hash_name, expected_hash), \
+                     patch.object(programmer_defaults.subprocess, 'check_output',
+                                  return_value='openFPGALoader ' + version) as query:
+                    self.assertEqual(programmer_defaults.verify_programmer(
+                        candidate, windows=True, reference=reference),
+                        'openFPGALoader ' + version)
+                    query.return_value = 'openFPGALoader ' + version + '-unqualified'
+                    with self.assertRaisesRegex(ValueError, 'Unsupported'):
+                        programmer_defaults.verify_programmer(candidate, windows=True,
+                                                              reference=reference)
+                    query.reset_mock()
+                    with patch.object(programmer_defaults, hash_name, '0' * 64):
+                        with self.assertRaisesRegex(ValueError, 'SHA256'):
+                            programmer_defaults.verify_programmer(candidate, windows=True,
+                                                                  reference=reference)
+                    query.assert_not_called()
+
+    def test_native_linux_version(self):
+        with tempfile.TemporaryDirectory() as td:
+            candidate = Path(td) / 'openFPGALoader'
+            candidate.write_bytes(b'fixture')
+            with patch.object(programmer_defaults.subprocess, 'check_output',
+                              return_value='openFPGALoader ' + programmer_defaults.LINUX_VERSION):
+                programmer_defaults.verify_programmer(candidate, windows=False)
 
 
 class WorkflowTests(unittest.TestCase):
@@ -24,7 +62,7 @@ class WorkflowTests(unittest.TestCase):
         with patch('sys.platform', 'linux'), patch.dict('os.environ', {}, clear=True), \
                 patch('platform.release', return_value='Linux'), \
                 patch('shutil.which', return_value=str(factory)), \
-                patch('subprocess.check_output', return_value='openFPGALoader v1.2.0') as loader, \
+                patch('subprocess.check_output', return_value='openFPGALoader ' + programmer_defaults.UPSTREAM_VERSION) as loader, \
                 patch('subprocess.run', side_effect=AssertionError('unexpected JTAG')):
             with self.assertRaisesRegex(SystemExit, 'Legacy FWTN pair required'):
                 runpy.run_path(str(factory))
