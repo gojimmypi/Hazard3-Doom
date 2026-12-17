@@ -18,16 +18,19 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parent / 'scripts'))
+from openfpgaloader_defaults import (REFERENCE_WINDOWS_FILENAME,
+                                    REFERENCE_WINDOWS_SHA256, verify_programmer)
+
 BUILD = ROOT / 'build-ulx5m-gs'
 PRIMARY = BUILD / 'bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit'
 SECONDARY = BUILD / 'native-secondary/top_ulx5m_gs_secondary-SOURCE-CANDIDATE.bit'
 UPDATER = ROOT / 'tests/ulx5m_dfu_update.py'
 INSTALLER = ROOT / 'tests/ulx5m_flash_install.py'
-PROGRAMMER = (ROOT / '../bin/openFPGALoader.exe').resolve()
+PROGRAMMER = (ROOT.parent / 'bin' / REFERENCE_WINDOWS_FILENAME).resolve()
 SEED = 160
 PRIMARY_SHA = 'c73b8d6fe1ac1150ad3e3bba72c6d64664ee495185fade339f188f628dcfe167'
 SECONDARY_SHA = '25334f8fb384c413ee192d1ceab8b4940604eb53972217fbb232baba33e507f5'
-PROGRAMMER_SHA = '9be9dcdb6e00e6d473f1031a459658561c95630584b1a5739aa2b8788237adea'
 SECONDARY_TOKEN = 'REPLACE-SECONDARY-0x201000'
 PRIMARY_TOKEN = 'I_AUTHORIZE_ULX5M_PRIMARY_512K_WITH_VERIFIED_ROLLBACK'
 
@@ -226,13 +229,15 @@ class Acceptance:
                      'Windows enumeration 1D50:614B', match='[PASS] ULX5M USB VID/PID enumerated')
 
     def require_programmer(self):
+        try:
+            version = verify_programmer(self.programmer, windows=self.platform == 'wsl',
+                                        reference=True)
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            self.fail(str(exc))
         if self.platform == 'wsl':
-            self.require_reference(PROGRAMMER, PROGRAMMER_SHA, 'unmodified openFPGALoader v1.2.0')
-        else:
-            if not self.programmer.is_file():
-                self.fail('native Linux openFPGALoader not found; install v1.2.0 and add it to PATH')
-            self.run([str(self.programmer), '--version'], 'native Linux JTAG programmer version',
-                     match='openFPGALoader v1.2.0')
+            self.say('[HASH] %s: %s' % (self.programmer, REFERENCE_WINDOWS_SHA256))
+        self.say('[PASS] Historical reference programmer: ' + version)
+        self.passed.append('reference programmer identity')
 
     def dfu_boot(self, label):
         self.pause(label + ': unplug the ONE ULX5M USB power/data cable. With POWER OFF, '
@@ -265,7 +270,8 @@ class Acceptance:
                  'detect GateMate over Tigard', match='idcode 0x20000001')
         self.authorize('replace primary 0x000000..0x07ffff with verified FWTF; '
                        'create two 4 MiB backups and verify full chip', PRIMARY_TOKEN)
-        self.run(['python3', str(INSTALLER), 'install', '--confirm', PRIMARY_TOKEN],
+        self.run(['python3', str(INSTALLER), '--reference-programmer', 'install',
+                  '--confirm', PRIMARY_TOKEN],
                  'guarded primary installation and full-chip preservation check',
                  match='[PASS] Full 4 MiB readback matches expected; non-primary bytes unchanged')
         # Protect the latest guarded install session outside the Git checkout.
@@ -297,6 +303,7 @@ class Acceptance:
         pycode = ('import sys; from pathlib import Path; '
                   'sys.path.insert(0, "tests"); '
                   'import ulx5m_flash_install as guarded; '
+                  'guarded.select_reference_programmer(); '
                   'guarded.detect(); guarded.dump(Path(sys.argv[1]))')
         self.run(['python3', '-c', pycode, str(first)], label + ' JTAG flash dump')
         if first.stat().st_size != 0x400000:

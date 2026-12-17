@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 
+from openfpgaloader_defaults import REFERENCE_WINDOWS_FILENAME, verify_programmer
+
 if not __debug__:
     raise RuntimeError("Do not run with Python optimization enabled")
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -21,10 +23,10 @@ is_wsl = sys.platform == "linux" and (
 
 if sys.platform == "win32":
     environment = "Windows"
-    loader = root / "bin/openFPGALoader.exe"
+    loader = root / "bin" / REFERENCE_WINDOWS_FILENAME
 elif is_wsl:
     environment = "Ubuntu/Linux under WSL (Windows JTAG)"
-    loader = root / "bin/openFPGALoader.exe"
+    loader = root / "bin" / REFERENCE_WINDOWS_FILENAME
     if not shutil.which("wslpath"):
         sys.exit("ERROR: WSL requires wslpath for Windows JTAG file paths.")
     if not (os.environ.get("WSL_INTEROP")
@@ -52,16 +54,12 @@ if not loader.is_file():
 loader = str(loader)
 print(f"Environment: {environment}", flush=True)
 print(f"Executable:  {loader}", flush=True)
-expected_version = "openFPGALoader v1.2.0"
 try:
-    actual_version = subprocess.check_output(
-        [loader, "--version"], stderr=subprocess.STDOUT, text=True
-    ).strip()
-except (OSError, subprocess.CalledProcessError) as exc:
-    sys.exit(f"ERROR: Cannot execute {loader}: {exc}")
+    actual_version = verify_programmer(loader, windows=sys.platform == "win32" or is_wsl,
+                                       reference=True)
+except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+    sys.exit(f"ERROR: {exc}")
 print(f"Version:     {actual_version}", flush=True)
-if actual_version != expected_version:
-    sys.exit(f"ERROR: Unsupported openFPGALoader version. Expected: {expected_version}")
 
 
 write_attempted = False

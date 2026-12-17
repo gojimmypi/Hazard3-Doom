@@ -47,8 +47,8 @@ possible user bitstream.
 - **Optional Tigard/JTAG audit or primary installation:** on native Linux,
   install native `openFPGALoader` **v1.2.0** and make it available on `PATH`.
   The guarded JTAG installer requires that exact reported version. On WSL,
-  use the unmodified Windows `openFPGALoader.exe` **v1.2.0** at
-  `Hazard3-Doom/bin/openFPGALoader.exe`, SHA-256
+  use the unmodified Windows reference **v1.2.0** at
+  `Hazard3-Doom/bin/openFPGALoader-v1.2.0.exe`, SHA-256
   `9be9dcdb6e00e6d473f1031a459658561c95630584b1a5739aa2b8788237adea`.
   On native Linux, check Tigard USB permissions separately before attempting
   the optional audit. A matching version string alone cannot verify the
