@@ -221,7 +221,7 @@ Confirm the following prerequisites:
 - The external SERV **1.4.0**, commit `7d9cde4`. The canonical Makefile
   checks this and can fetch the exact tagged source if it is absent.
 - For JTAG: ULX5M-GS V005, Tigard, and the original, unmodified Windows
-  `../bin/openFPGALoader.exe` v1.2.0. For USB: Windows Python 3 with PyUSB,
+  `../bin/openFPGALoader-v1.2.0.exe` v1.2.0. For USB: Windows Python 3 with PyUSB,
   working libusb backend and the USB-visible ULX5M device. A project-local
   `../bin/libusb-1.0.dll` was used successfully in the Windows workflow.
 
@@ -271,8 +271,8 @@ powered before Tigard, JTAG detection has been reliable:
 
 ```bash
 cd /mnt/c/workspace/Hazard3-Doom/bootloader-serv
-../bin/openFPGALoader.exe -c tigard --freq 1000k --detect
-../bin/openFPGALoader.exe -c tigard --freq 1000k -m \
+../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --detect
+../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k -m \
   "$(wslpath -w "$PWD/build-ulx5m-gs/bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit")"
 ```
 

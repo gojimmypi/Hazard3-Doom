@@ -429,7 +429,7 @@ Newcomer prerequisites
   ``py -3 -m pip install pyusb`` and verify with
   ``py -3 -c "import usb.core"``. Do not install it only in WSL.
 * For temporary FPGA configuration, use the original Windows
-  ``bin/openFPGALoader.exe`` (v1.2.0) and Tigard at 1.8 V logic. Share ground;
+  ``bin/openFPGALoader-v1.2.0.exe`` (v1.2.0) and Tigard at 1.8 V logic. Share ground;
   keep Tigard VTGT disconnected. Do not change Windows USB drivers merely to
   make WSL ``lsusb`` work.
 * Verify the specific V005 board's voltage domains and power wiring first;
@@ -486,8 +486,8 @@ maintain a common ground, and never interrupt flash erase/program power.
 .. code-block:: bash
 
    cd /mnt/c/workspace/Hazard3-Doom/bootloader-serv
-   ../bin/openFPGALoader.exe -c tigard --freq 1000k --detect
-   ../bin/openFPGALoader.exe -c tigard --freq 1000k -m \
+   ../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --detect
+   ../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k -m \
      "$(wslpath -w "$PWD/build-ulx5m-gs/bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit")"
 
 Check JTAG IDCODE ``0x20000001`` and the ``Load SRAM via JTAG: 100%``
@@ -517,13 +517,13 @@ fails or the flash is not the expected AT25QL321 (JEDEC ``1F 42 16``).
 .. code-block:: powershell
 
    cd C:\workspace\Hazard3-Doom
-   .\bin\openFPGALoader.exe -c tigard --freq 1000k --detect
+   .\bin\openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --detect
    $output = "$HOME\ulx5m-bootloader.bin"
    $data = New-Object 'System.Collections.Generic.List[byte]'
    for ($offset = 0; $offset -lt 524288; $offset += 131072) {
        $chunk = "$output.$offset.chunk"
        if (Test-Path $chunk) { throw "Chunk already exists: $chunk" }
-       .\bin\openFPGALoader.exe -c tigard --freq 1000k --dump-flash --file-size 131072 -o $offset $chunk
+       .\bin\openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --dump-flash --file-size 131072 -o $offset $chunk
        if ($LASTEXITCODE -ne 0) { throw "Read failed: $offset" }
        $bytes = [IO.File]::ReadAllBytes($chunk)
        if ($bytes.Length -ne 131072) { throw "Invalid chunk size: $offset" }

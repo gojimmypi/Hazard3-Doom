@@ -408,7 +408,7 @@ Preduvjeti
   Koristite Windows ``py -3`` s PyUSB i ``bin/libusb-1.0.dll``.
   Po potrebi u PowerShellu instalirajte
   ``py -3 -m pip install pyusb``.
-* Za JTAG koristite izvorni Windows ``bin/openFPGALoader.exe`` v1.2.0
+* Za JTAG koristite izvorni Windows ``bin/openFPGALoader-v1.2.0.exe`` v1.2.0
   i Tigard s 1,8 V logičkim razinama, zajedničkom masom i odspojenim VTGT.
   Nemojte mijenjati upravljačke programe samo radi WSL ``lsusb``.
 * Provjerite naponske domene i upozorenja za V005 u :doc:`index`.
@@ -463,8 +463,8 @@ napajanje tijekom brisanja ili pisanja flasha.
 .. code-block:: bash
 
    cd /mnt/c/workspace/Hazard3-Doom/bootloader-serv
-   ../bin/openFPGALoader.exe -c tigard --freq 1000k --detect
-   ../bin/openFPGALoader.exe -c tigard --freq 1000k -m \
+   ../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --detect
+   ../bin/openFPGALoader-v1.2.0.exe -c tigard --freq 1000k -m \
      "$(wslpath -w "$PWD/build-ulx5m-gs/bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit")"
 
 Provjerite IDCODE ``0x20000001`` i ``Load SRAM via JTAG: 100%``.
@@ -494,13 +494,13 @@ Prekinite ako detekcija ne uspije ili flash nije očekivani AT25QL321
 .. code-block:: powershell
 
    cd C:\workspace\Hazard3-Doom
-   .\bin\openFPGALoader.exe -c tigard --freq 1000k --detect
+   .\bin\openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --detect
    $output = "$HOME\ulx5m-bootloader.bin"
    $data = New-Object 'System.Collections.Generic.List[byte]'
    for ($offset = 0; $offset -lt 524288; $offset += 131072) {
        $chunk = "$output.$offset.chunk"
        if (Test-Path $chunk) { throw "Chunk already exists: $chunk" }
-       .\bin\openFPGALoader.exe -c tigard --freq 1000k --dump-flash --file-size 131072 -o $offset $chunk
+       .\bin\openFPGALoader-v1.2.0.exe -c tigard --freq 1000k --dump-flash --file-size 131072 -o $offset $chunk
        if ($LASTEXITCODE -ne 0) { throw "Read failed: $offset" }
        $bytes = [IO.File]::ReadAllBytes($chunk)
        if ($bytes.Length -ne 131072) { throw "Invalid chunk size: $offset" }
