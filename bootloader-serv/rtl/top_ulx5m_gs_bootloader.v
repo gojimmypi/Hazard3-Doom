@@ -58,11 +58,11 @@ module top_ulx5m_gs_bootloader (
     localparam integer WB_DW = 32;
     localparam integer WB_AW = 16;
 
-    wire clk48, clk_cfg25, reset, locked;
+    wire clk48, clk_cfg25, reset, locked, config_reset;
     sysmgr_gatemate clocks (
         .clk_in(clk25), .rst_in(1'b0),
         .clk_25m(clk_cfg25), .clk_48m(clk48),
-        .rst_out(reset), .locked(locked)
+        .rst_out(reset), .locked(locked), .config_reset(config_reset)
     );
 
     wire fw_reset;
@@ -299,7 +299,8 @@ module top_ulx5m_gs_bootloader (
         wire claim = wb_cyc[5] && !wb_ack_cfg25 && wb_we &&
                      wb_addr == 0 && wb_wmsk == 4'hf && wb_wdata == 32'h44554652;
         ulx5m_dfu_entry_window entry_i (
-            .clk(clk48), .rst(fw_reset), .mode_valid(mode_valid),
+            .clk(clk48), .rst(fw_reset), .config_reset(config_reset),
+            .mode_valid(mode_valid),
             .btn2_selected(btn2_selected), .claim(claim),
             .dfu_selected(dfu_selected), .claimed(dfu_claimed)
         );

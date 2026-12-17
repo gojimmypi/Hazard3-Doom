@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Offline tests for the read-only ULX5M maintenance transport."""
+import errno
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -129,6 +130,35 @@ class Tests(unittest.TestCase):
     def test_address_crosses_64k(self):
         self.assertEqual(m.read_flash(self.device, 0xfff0, 65), self.data[0xfff0:0x10031])
         self.assertIn((0x5b, 16, 1, 32), self.device.calls)
+
+    def test_read_retry_preserves_address(self):
+        transfer = self.device.ctrl_transfer
+        calls = []
+        def flaky(kind, req, value, index, length, timeout):
+            if req == 0x5b:
+                calls.append((value, index, length))
+                if len(calls) == 1:
+                    raise OSError(errno.EIO, 'transient')
+            return transfer(kind, req, value, index, length, timeout)
+        with patch.object(self.device, 'ctrl_transfer', side_effect=flaky), \
+                patch.object(m.time, 'sleep'):
+            self.assertEqual(m.read_flash(self.device, 0xfff0, 65),
+                             self.data[0xfff0:0x10031])
+        self.assertEqual(calls[:2], [(0xfff0, 0, 32)] * 2)
+        self.assertEqual(calls[2:], [(16, 1, 32), (48, 1, 1)])
+
+    def test_read_retry_bounded_and_no_disconnect_retry(self):
+        for code, count in ((errno.EIO, 4), (errno.ETIMEDOUT, 4),
+                            (errno.ENODEV, 1), (errno.EPIPE, 1)):
+            with self.subTest(code=code), \
+                    patch.object(self.device, 'ctrl_transfer',
+                                 side_effect=OSError(code, 'test')) as transfer, \
+                    patch.object(m.time, 'sleep'):
+                with self.assertRaises(OSError):
+                    m.read_chunk(self.device, 0x1234, 32)
+                self.assertEqual(transfer.call_count, count)
+                for call in transfer.call_args_list:
+                    self.assertEqual(call.args, (0xc0, 0x5b, 0x1234, 0, 32))
 
     def test_range(self):
         for start, length in ((-1, 1), (0, 0), (m.FLASH_SIZE - 1, 2)):

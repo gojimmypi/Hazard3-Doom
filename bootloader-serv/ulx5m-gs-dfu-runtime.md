@@ -5,6 +5,132 @@ with a SERV-based USB DFU runtime interface. The LED-only secondary and the
 standard primary remain the default targets. The runtime does not implement
 flash reads, erase, writes or arbitrary configuration addresses.
 
+## Qualified V005 release
+
+On 2026-12-15 the primary and SRAM maintenance images were reproduced
+byte for byte from commit `75862389e540b2b599c07b65c544348301997b22`,
+tree `877e87ac38366f9fb9f477e2289af69b1e32b84b`. The earlier primary
+tree `b9aaee00e7dfccf86e90d0873484b7d252211636` differs only in the
+configuration parser and two tests. The unchanged runtime comes from
+`112dd586cc8f9168c3488b9159c80ca98137ea45`. See the
+[artifact table](../bin/README.md#ulx5m-gs-bootloader-and-runtime-images)
+for lengths, hashes and build paths. Verify the release checkout from its root.
+
+```sh
+(cd bin && sha256sum -c INVENTORY.sha256)
+python3 bootloader-serv/tests/ulx5m_dfu_update.py --runtime-image --image bin/fpga_ulx5m_gs_runtime.bit
+```
+
+### Reproduce the primary and maintenance images
+
+Use a separate clean checkout of the qualified commit. Keep the release
+checkout intact for comparison. Use OSS CAD Suite 2026-12-05 (Yosys
+0.71+207 1813f7b2b, nextpnr-himbaechel 0.11.1-146-gff473630, gmpack
+SHA256 `244094253e1a740f3e13f90d21f280dc4c1952277284a9fb027ede84198db1a6`),
+xPack RISC-V GCC 12.2.0 and SERV 1.4.0 at
+`7d9cde4e6ca4f4c84d7512a752a4c187537dd373`. Put the tools on PATH.
+Run from the qualified source root. Set RELEASE to the absolute path of
+the release checkout. Both builds use seed 160 and USB FAST slew at 3 mA.
+
+```sh
+set -e
+: "${RELEASE:?Set RELEASE to the release checkout}"
+test "$(git rev-parse HEAD)" = 75862389e540b2b599c07b65c544348301997b22
+CROSS="$(dirname "$(command -v riscv-none-elf-gcc)")/riscv-none-elf-"
+make -C bootloader-serv -f Makefile.ulx5m-gs SEED=160 CROSS="$CROSS" DFU_FULL_IMAGE=1 RUNTIME_WINDOW=1 build qualify
+make -C bootloader-serv -f Makefile.ulx5m-gs SEED=160 CROSS="$CROSS" maintenance-build
+out=bootloader-serv/build-ulx5m-gs
+cmp "$out/bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit" "$RELEASE/bin/fpga_ulx5m_gs_bootloader.bit"
+cmp "$out/maintenance/top_ulx5m_gs_bootloader-SRAM-MAINTENANCE.bit" "$RELEASE/bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit"
+git show 112dd586cc8f9168c3488b9159c80ca98137ea45:bin/fpga_ulx5m_gs_runtime.bit | cmp - "$RELEASE/bin/fpga_ulx5m_gs_runtime.bit"
+```
+
+### Installation and physical acceptance
+
+The initial installation was a primary-only upgrade on one USB-readable board
+with a working runtime. A subsequent same-payload runtime rewrite passed the
+secondary USB acceptance below. Blank-board installation remains unqualified.
+Use the [guarded native USB installer](../scripts/README.md#guarded-native-usb-primary-installation).
+Keep the original receipts, stable power and an independent recovery path.
+Never install FWPM in flash or substitute packaged files for build receipts.
+
+1. The primary passed 2048 consecutive read comparisons and a 4 MiB comparison
+   without retries. Preserve two matching full backups and their manifest.
+2. With power off select SW1 ON/ON for the guided SRAM procedure. Power
+   ULX5M before Tigard. Hold BTN2 for the FWPM load and release on D4.
+   Require disarmed FWPM, the expected protected range, JEDEC and sample.
+   Review the offline plan and live full-chip comparison before human approval.
+3. The installer reported all 524288 bytes programmed. During readback
+   USB disconnected at `0x2158c0` (EIO then ENODEV). Cause unresolved.
+   The attempt marker was retained. After a separately authorized volatile
+   FWPM reload, an independent read matched all 4194304 expected bytes,
+   including the unchanged 3.5 MiB above the primary. Never repeat a write
+   based on a verification failure.
+4. The initial BTN2 cold boot had dark D0-D7 and no enumeration with
+   unpowered Tigard attached and Saleae connected. Cause unresolved.
+   **Physically disconnect all test equipment**, including JTAG wiring
+   and probes, while unpowered. Set SW1 OFF/OFF. Wait ten seconds with
+   all LEDs dark and power only through the module native USB port.
+5. Without BTN2, SPI boot enumerated primary 0002 then walking-LED runtime
+   0100 in appIDLE. USB DETACH returned 0002 on the same port in about
+   604 ms. Claimed dfuIDLE persisted for 16 seconds. On an isolated boot
+   holding BTN2 until D4, dfuIDLE persisted at least 38 seconds before
+   claim. Both paths passed three matching 4 KiB reads. Neither isolated
+   boot used JTAG or a host SRAM load.
+
+
+### Secondary USB update acceptance (2026-12-15)
+
+**PASS: one same-payload secondary update on one ULX5M-GS V005.** The test
+used the packaged release commit `306cfc873adb5e933f49163d4e067b4d1a12568b`
+(tree `5158d05a217555c0fa83c19843ebb72551ceed98`), merged in PR #20 as
+`9f044dd6d70e7e5218c4ba0357d3813be2ed23a1`. No new firmware, RTL, build,
+primary installation or JTAG operation was required for the secondary test.
+
+Native Linux, SW1 OFF/OFF, module USB power/data only, Tigard and Saleae
+probes physically disconnected. The operator confirmed walking LEDs on the
+pre-write normal cold boot. The runtime enumerated at revision 0100 and
+recovered from a deliberately malformed GETSTATE (wValue 1, STALL followed
+by valid GETSTATE returning appIDLE). DETACH returned revision 0002 on
+the same physical USB port in 604 ms; claimed dfuIDLE persisted past
+16 seconds. The FWTF writer was idle and JEDEC was 1F 42 16.
+
+| Check | Result |
+| --- | --- |
+| Runtime candidate length / CRC32 | 297018 bytes / `5d9408f0` |
+| Runtime SHA256 | `285ebc693b9625e605240e5e917b0b5aeeb144859db3d361fc9fe3c62b7c7e0d` |
+| Primary first 4 KiB SHA256 | `23f712859ddb4ac6abb9f415939674a636b5e5ab51310495dbdf322e49808186` |
+| Two complete pre-write flash dumps | Matching 4194304 bytes each, matching the verified post-primary baseline |
+| Full-chip before/after SHA256 | `08f66e048d577263bc5610518a4a42e757c529327c6d5e5374c37bfa2879b84d` |
+| Intended image / erase footprint | `0x201000..0x249839` / `0x201000..0x249fff` (73 sectors) |
+| Guarded USB write | One explicitly authorized attempt; all bytes transferred; firmware FINISH and independent host readback passed |
+| Full-chip post-write comparison | All 4194304 bytes identical; primary and all out-of-range bytes unchanged; final 1990 padding bytes FF |
+| Post-write cold boot / USB return | Runtime 0100; same-port DETACH to 0002 in 604 ms; claimed dfuIDLE after 16 seconds |
+| Post-reboot read-only verification | Three matching primary 4 KiB samples and complete runtime readback passed |
+
+No USB errors or read retries were reported in the supplied acceptance
+transcripts. The first offline sector-padding assertion failed with an escape
+sequence warning despite matching full-chip digests. A corrected offline
+comparison of the saved files confirmed byte-for-byte equality and all 1990
+padding bytes FF, without another hardware read or write. Preserve both
+records. The final acceptance script reported `SECONDARY_FINAL_ACCEPTANCE=PASS`;
+the final runtime USB identity and successful DETACH establish runtime
+execution after the cold-boot step, not a separately logged final LED
+observation.
+
+This is functional qualification of the existing guarded USB updater
+(`tests/ulx5m_dfu_update.py --runtime-image`) and the exact packaged
+runtime, not proof that a different payload persisted or that a new version
+was installed. The update is in-place and non-atomic. Blank-board bootstrap,
+changed-version updates, interrupted-write recovery, other boards and
+long-term endurance remain unqualified. The earlier primary-maintenance
+disconnect and instrument-connected boot failure remain unexplained.
+FWPM remains SRAM-only. The walking-LED runtime is not Doom.
+
+Keep raw flash dumps, the milestone archive, write-attempt marker and
+complete logs private; share only the sanitized qualification record.
+Stop hardware testing after the scoped acceptance passes.
+
 ## Architecture
 
 - `rtl/ulx5m_usb_dfu_runtime.v`: reusable SERV/USB/return module. Connect the
@@ -39,7 +165,8 @@ make -f Makefile.ulx5m-gs runtime-secondary-build SEED=160
 make -f Makefile.ulx5m-gs runtime-secondary-qualify SEED=160
 ```
 
-Seed 160 is a starting point, not a qualified runtime seed. The runtime
+The packaged runtime predates the primary update. Treat a new runtime
+build as a separate candidate until verified. The runtime
 candidate is in `build-ulx5m-gs/runtime-secondary/`. Packing uses a fixed
 return target of zero and checks that the generated configuration command ROM
 matches the final packed image. Qualification checks the source manifest,

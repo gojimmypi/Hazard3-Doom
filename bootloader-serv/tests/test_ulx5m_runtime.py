@@ -52,6 +52,9 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.derive_return(runtime_image()), BOOTSTRAP)
         no_gpio_status = bytes.fromhex('1F 10 00 21 C3 00 00 00 00 00 00 00')
         self.assertEqual(runtime.derive_return(runtime_image(status=no_gpio_status)), BOOTSTRAP)
+        image = runtime_image()
+        with self.assertRaisesRegex(ValueError, 'unexpected earlier JUMP'):
+            runtime.derive_return(image[:7] + packet(CMD_JUMP, bytes(4)) + image[7:])
         with self.assertRaisesRegex(ValueError, 'address zero'):
             runtime.derive_return(runtime_image(0x201000))
         with self.assertRaisesRegex(ValueError, 'SPI-active'):

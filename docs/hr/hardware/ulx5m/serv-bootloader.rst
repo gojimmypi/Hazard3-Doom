@@ -16,10 +16,13 @@ Priložene slike za ULX5M-GS V005 koriste sjeme 160 i OSS CAD Suite
      - Namjena
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - FWTF-RUNTIME primar, USB revizija ``0002``, 359659 bajtova
+     - USB DFU bootloader, USB revizija ``0002``, 357524 bajtova
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
-     - USB runtime sekundar, revizija ``0100``, 297018 bajtova
+     - USB runtime aplikacija, revizija ``0100``, 297018 bajtova
+   * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
+     - SRAM
+     - Program za održavanje samo u SRAM-u, USB ``0003``, 361610 B
    * - ``bin/fpga_ulx5m_gs_blinky.bit``
      - ``0x201000``
      - Minimalna sekundarna dijagnostika, bez USB DETACH
@@ -31,10 +34,46 @@ u direktoriju ``bootloader-serv/build-ulx5m-gs/``. Točne sažetke potražiti u
 ``bin/README.md`` i ``bin/INVENTORY.sha256``. Ne zamjenjivati primarnu i
 sekundarnu sliku. PicoRV32 USB sonda više nije priložena.
 
-Koristiti ``scripts/install-ulx5m-runtime.py`` za zaštićeni postupak.
-Skripta koristi kvalificirane izlazne datoteke kompilacije, ne kopije u
-``bin/``. Sažeci priloženih slika ne zamjenjuju kvalifikaciju, sigurnosne
-kopije ni izričito odobrenje pisanja u flash.
+Koristite postupak za izvorni USB iz ``scripts/README.md`` uz provjerene
+slike, sigurnosne kopije i izricito odobrenje. Stari instalacijski program
+za ograničeni bootloader odbija ovo izdanje. Nikada ne upisujte sam program
+za održavanje SRAM-a u flash. Za samostalno SPI
+pokretanje iskljucite napajanje i fizicki odspojite Tigard, Saleae i ostale
+sonde. Pricekajte deset sekundi sa svim ugasenim LED diodama. Koristite
+samo izvorni USB modul.
+
+``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
+
+Normalno pokretanje
+~~~~~~~~~~~~~~~~~~~
+
+Uz isključeno napajanje odspojite Tigard, Saleae i ostale sonde.
+Postavite SW1 na OFF/OFF, pričekajte deset sekundi dok su sve LED diode
+ugašene, zatim spojite USB kabel modula bez pritiskanja BTN2.
+Uz priloženi runtime očekuje se pomični LED uzorak i USB revizija
+``0100`` (runtime, ne DFU).
+
+Ulazak u DFU pomoću BTN2
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Ovaj postupak oporavka zahtijeva instalirani USB DFU bootloader,
+ali ne zahtijeva funkcionalni sekundar.
+
+#. Odspojite napajanje i sve ispitne sonde s ULX5M.
+#. Postavite oba prekidača SW1 na OFF/OFF uz isključeno napajanje.
+#. Pričekajte deset sekundi dok su sve LED diode ugašene.
+#. Pritisnite i držite BTN2.
+#. Ponovno spojite USB kabel modula dok držite BTN2.
+#. Pričekajte da D4 zasvijetli i D7 treperi, zatim otpustite BTN2.
+
+D4/D5/D6 trebaju svijetliti, D3 biti ugašena, a D7 treperiti, bez pomičnog
+LED uzorka. Provjerite USB VID:PID ``1D50:614B``, reviziju ``0002``.
+Samo D7 ne dokazuje USB komunikaciju. Ako očekivano stanje izostane,
+zaustavite postupak bez upisa u flash. Za povratak u runtime hladno
+pokrenite pločicu bez BTN2.
+
+Ulazak u DFU samo putem USB-a
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Uz SW1 OFF/OFF hladno pokrenuti bez BTN2 i pričekati pomični LED uzorak.
 To je runtime, a ne DFU. Iz korijena repozitorija u WSL-u:
@@ -51,19 +90,26 @@ primar u ``dfuIDLE``. WSL interno koristi izvorni Windows Python. Primar
 ostaje u DFU nakon claim; prije novog testa hladno pokrenuti bez BTN2.
 Minimalni blinky ne podržava povratak u DFU samo putem USB-a; koristiti BTN2.
 
+Povijest razvoja i tehnička referenca
+-------------------------------------
+
+Sljedeći odjeljci su povijesni zapisi razvoja i tehnička referenca za
+razvojne programere, a ne upute za instalaciju priloženog izdanja.
+Za normalan rad slijedite prethodne upute.
+
 .. important:: Opseg sljedećih postupaka
 
-   Postupci za FWTN i FWTF v2d u SRAM-u u nastavku odnose se samo na
-   odgovarajuće starije izdanje i njegove izvorne slike, ne na priloženi
-   FWTF-RUNTIME primar. Ne preimenovati niti zamjenjivati nove slike radi
+   Postupci za ograničeni bootloader i eksperimentalni zapisivač cijele slike
+   u SRAM-u (v2d) odnose se samo na odgovarajuće starije izdanje i njegove
+   izvorne slike, ne na priloženi USB DFU bootloader. Ne preimenovati niti zamjenjivati nove slike radi
    pokretanja starog tvorničkog instalacijskog programa ili starih naredbi
    za ažuriranje flasha. Ti postupci ne kvalificiraju instalaciju novog para
    na tvornički novoj pločici.
 
 .. important:: Stanje provjerenih funkcija
 
-   Trajni primarni ``FWTN`` (sjeme 160) potvrđen je za DFU oporavak i
-   autonomno pokretanje sekundarne slike. ``FWTF`` v2d, učitan samo u
+   Stariji trajni ograničeni bootloader (sjeme 160) potvrđen je za DFU oporavak i
+   autonomno pokretanje sekundarne slike. Eksperimentalni zapisivač cijele slike (v2d), učitan samo u
    SRAM, potvrđen je za USB ponovno pisanje iste sekundarne slike od
    3 026 bajtova, uključujući FINISH, USB povratno čitanje i neovisnu
    JTAG usporedbu cijelog flasha. Ažuriranje nije atomsko; veće slike i
@@ -74,79 +120,6 @@ za pločicu Intergalaktik ULX5M-GS **V005**. Mali RV32I procesor SERV
 unutar bootloadera nije isto što i procesor Hazard3 koji pokreće Doom.
 Provjerena sekundarna aplikacija je primjer s pomičnim LED uzorkom,
 a ne Doom.
-
-Starije izdanje: prva instalacija FWTN
---------------------------------------
-
-.. note::
-
-   Ovaj postupak koristi prethodno provjerene operacije programiranja i
-   povratnog čitanja flash memorije putem JTAG-a. Cijeli postupak instalacije
-   još nije neovisno ispitan na tvornički novoj pločici.
-
-.. warning:: Trajno programiranje flash memorije.
-
-   Trajno pisanje samo na novu ULX5M-GS V005 uz izričito odobrenje zamjene
-   tvorničke konfiguracije. Alat za održavanje zahtijeva postojeći sekundar
-   i kvalificirani FWTF build; ne koristiti ga ovdje. Nikada ne instalirati
-   FWTF kao trajni primarni bootloader.
-
-Kompilacija nije potrebna za ovaj stariji postupak. Nabaviti izvorne
-datoteke istog starijeg izdanja
-``bin/ulx5m_gs_bootloader.bit`` (FWTN) i ``bin/ulx5m_gs_blinky.bit``
-te manifest ``bin/INVENTORY.sha256`` istog izdanja. Potrebni su Tigard,
-openFPGALoader v1.2.0 i Python 3. Na Windowsu koristiti priloženi izvršni
-program; na izvornom Ubuntu sustavu instalirati v1.2.0 u PATH i podesiti
-USB dozvole. U WSL-u skripta koristi priloženi Windows izvršni program
-putem Windows interoperabilnosti. Repozitorij mora biti na Windows pogonu
-(npr. ``/mnt/c``); izravan USB pristup iz WSL-a nije potreban.
-
-Isključiti oba uređaja, postaviti SW1 ON/ON. Spojiti Tigard s logikom 1,8 V,
-zajedničkom masom i odspojenim VTGT; provjeriti napone (:doc:`index`).
-Prvo uključiti ULX5M, zatim Tigard, BTN2 otpušten. Očekuje se jedan IDCODE
-``0x20000001`` i JEDEC ``1F 42 16``; zaustaviti se kod odstupanja.
-
-Prije bilo kakvog JTAG pristupa skripta automatski provjerava obje datoteke
-prema zapisima u ``bin/INVENTORY.sha256``. Ručni unos SHA-256 nije potreban.
-Nedostajući manifest, nedostajući ili dvostruki zapis, neispravna ili
-različita SHA-256 vrijednost zaustavljaju skriptu prije JTAG pristupa.
-Koristiti manifest istog pouzdanog izdanja; ne generirati ga ponovno radi
-zaobilaženja nepodudarnosti.
-
-Pokrenuti ``scripts/factory-install-ulx5m-bootloader.py`` iz korijena projekta.
-Dvije neovisne kopije od 4 MiB čitaju se u blokovima od 128 KiB prije potvrde
-pisanja. Sačuvati kopije izvan direktorija za kompilaciju. Primarna particija
-ima 512 KiB od nule, sekundar počinje na ``0x201000``. Mijenjaju se samo
-primarna particija i sektori koje zauzima sekundar; ostali bajtovi moraju
-ostati isti. Ne koristiti Python -O.
-
-**Windows PowerShell**
-
-.. code-block:: powershell
-
-   cd C:\workspace\Hazard3-Doom
-   py -3 .\scripts\factory-install-ulx5m-bootloader.py
-
-**Ubuntu u WSL-u (Bash)**
-
-.. code-block:: bash
-
-   cd /mnt/c/workspace/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-**Native Ubuntu / Linux (Bash)**
-
-.. code-block:: bash
-
-   cd ~/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-Nakon PASS isključiti oba uređaja, odspojiti Tigard i postaviti SW1 OFF/OFF.
-Držati BTN2 prije uključivanja ULX5M i otpustiti nakon USB enumeracije
-``1D50:614B``. Donjim upitom identiteta potvrditi FWTN. Ponovno hladno
-pokrenuti bez BTN2: očekuje se pomični LED uzorak demonstracijskog sekundara.
-Kod pogreške stati, sačuvati kopije i zapisnike, ne ponavljati pisanje niti
-pokušavati automatski povrat. Automatski oporavak nije predviđen.
 
 Dostupne funkcije
 -----------------
@@ -283,12 +256,15 @@ bulk krajnje točke. Naziv proizvoda u deskriptoru je
 ``ULX5M-GS FPGA (DFU Probe)``. Windows može zadržati staro ime ULX4M,
 pa uređaj prepoznajte po VID:PID i stvarnom deskriptoru.
 
-``FWTN`` i ``FWTF`` su četveroznakovni ASCII **identifikatori profila
+``FWTN``, ``FWTF`` i ``FWPM`` su četveroznakovni ASCII **identifikatori profila
 firmvera**, a ne nazivi datoteka, GateMate naredbe ili USB identifikatori.
 Nalaze se u bajtovima 0..3 odgovora proizvođačeve naredbe STATUS od
 24 bajta (zahtjev ``0x5D``). Označavaju firmver koji odgovara preko USB-a,
-a ne sadržaj sekundarne flash slike. Oba profila koriste VID:PID
-``1D50:614B``.
+a ne sadržaj sekundarne flash slike. Ovi su identifikatori specifični za projekt, a ne dio standarda DFU.
+Za prihvaćene nazive vidjeti :term:`FWTN`, :term:`FWTF` i :term:`FWPM`.
+Trenutni USB DFU bootloader vraća ``FWTF``, kao i stariji eksperimentalni
+zapisivači. Kvalificirano izdanje prepoznaje se po izgradnji i sažetku slike,
+a ne samo po ovom identifikatoru.
 
 ``FWTN``
    Zadani ograničeni profil (bez ``DFU_FULL_IMAGE=1``), instaliran kao
@@ -297,14 +273,20 @@ a ne sadržaj sekundarne flash slike. Oba profila koriste VID:PID
    ažuriranje cijele slike; host odbija ``--execute`` s tim profilom.
 
 ``FWTF``
-   Opcijski zapisivač cijele slike (``DFU_FULL_IMAGE=1``), privremeno
-   učitan u SRAM putem JTAG ``-m``; nije instaliran u primarni flash.
-   Verzija v2d prošla je fizički USB upis 3 026 bajtova, FINISH i
+   Profil zapisivača cijele slike (``DFU_FULL_IMAGE=1``). Priloženi USB DFU
+   bootloader koristi taj profil s vremenskim prozorom za runtime.
+   Ranija eksperimentalna verzija v2d, privremeno učitana u SRAM putem JTAG
+   ``-m`` i neinstalirana u primarni flash, prošla je fizički USB upis 3 026 bajtova, FINISH i
    neovisnu USB provjeru. Dva potpuna JTAG ispisa, povratak na ``FWTN``
    i autonomno pokretanje također su prošli. Oporavak nakon prekida i
    veće slike još nisu provjereni.
 
-Nakon ASCII oznake, STATUS vraća pet 32-bitnih little-endian vrijednosti:
+``FWPM``
+   Program za održavanje samo u SRAM-u za zaštićeno programiranje primarnog
+   flasha. Nikada ne instalirati sam program u flash.
+
+Za ograničeni profil i profil zapisivača cijele slike, nakon ASCII oznake
+STATUS vraća pet 32-bitnih little-endian vrijednosti:
 fazu, očekivanu duljinu, očekivani CRC32, broj primljenih bajtova i kod
 greške. Faze su ``0`` (nije naoružan), ``1`` (naoružan), ``4`` (provjera
 u tijeku), ``2`` (provjereno) i ``3`` (pogreška). Potvrda zahtjeva FINISH

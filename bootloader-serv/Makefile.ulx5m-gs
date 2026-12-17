@@ -143,6 +143,10 @@ prepare: $(CMD) $(MC)
 # Host tests exercise flash boundaries and native DFU chains without any
 # physical flash accesses or target programming.
 test-host: | $(OUT)
+	$(CC_HOST) -std=c11 -Wall -Wextra -Werror -fno-builtin -DULX5M_SERV_TEST -DULX5M_EP0_HOST_TEST -Ifw \
+	  -o $(OUT)/test-ep0-recovery tests/test-ulx5m-ep0-recovery.c fw/usb_ctrl_ep0.c
+	$(OUT)/test-ep0-recovery
+	@echo '[PASS] 1000 interrupted EP0 control transfers; no blocking UART logging'
 	$(CC_HOST) -std=c11 -Wall -Wextra -Werror -Ifw \
 	  -o $(OUT)/test-at25-protected fw/ulx5m_at25ql321.c \
 	  tests/test-ulx5m-serv-at25ql321-protected.c
@@ -209,6 +213,7 @@ synth-check: verify-serv $(SERV_RTL) $(MC) $(FW) $(CMD) | $(RUN)
 	@command -v '$(YOSYS)' >/dev/null || { echo '[FAIL] yosys required' >&2; exit 1; }
 	$(PYTHON) $(CLI) bootstrap --output $(CMD)
 	$(YOSYS) -p 'read_verilog -defer $(PRIMARY_DEFINE) -Icores/usb/rtl $(SRC); synth_gatemate -top $(TOP) -luttree -nomx8 -json $(abspath $(JSON))' > $(RUN)/synth.log
+	$(PYTHON) $(CLI) check-usb-pll --json $(JSON)
 	@test -s '$(JSON)' || { echo '[FAIL] frozen netlist missing' >&2; exit 1; }
 	@echo '[PASS] offline synthesis smoke check; NOT a qualified boot image'
 
@@ -241,6 +246,7 @@ build: test verify-serv $(SERV_RTL) $(MC) $(FW)
 	  for pass in 1 2 3; do \
 	    echo "[INFO] Packing pass $$pass, seed $(SEED)"; \
 	    $(YOSYS) -p 'read_verilog -defer $(PRIMARY_DEFINE) -Icores/usb/rtl $(SRC); synth_gatemate -top $(TOP) -luttree -nomx8 -json $(abspath $(JSON))' > $(RUN)/synth.log; \
+	    $(PYTHON) $(CLI) check-usb-pll --json $(JSON); \
 	    echo "[INPUT] pass $$pass, seed $(SEED):"; sha256sum $(CMD) $(JSON); \
 	    $(NEXTPNR) --device CCGM1A1 --json $(abspath $(JSON)) \
 	      -o ccf=$(abspath $(CCF)) -o out=$(abspath $(IMPL)) \
@@ -355,6 +361,7 @@ runtime-secondary-build: runtime-secondary-test verify-serv $(SERV_RTL) $(MC) $(
 	  $(PYTHON) $(RUNTIME_CLI) bootstrap --hex $(RUNTIME_CMD); \
 	  for pass in 1 2 3; do \
 	    $(YOSYS) -p 'read_verilog -defer -Icores/usb/rtl $(RUNTIME_RTL); synth_gatemate -top $(RUNTIME_TOP) -luttree -nomx8 -json $(abspath $(RUNTIME_JSON))' > $(RUNTIME_RUN)/synth.log; \
+	    $(PYTHON) $(CLI) check-usb-pll --json $(RUNTIME_JSON); \
 	    $(NEXTPNR) --device CCGM1A1 --json $(abspath $(RUNTIME_JSON)) \
 	      -o ccf=$(abspath $(RUNTIME_CCF)) -o out=$(abspath $(RUNTIME_IMPL)) \
 	      --sdc $(abspath $(SDC)) --router router2 \
@@ -413,6 +420,7 @@ maintenance-build: maintenance-host-test verify-serv $(SERV_RTL) $(MC) $(MAINT_F
 	@set -eu; \
 	  rm -f -- $(MAINT_BIT) $(MAINT_JSON) $(MAINT_LOG) $(MAINT_SOURCE) $(MAINT_STAMP); \
 	  $(YOSYS) -p 'read_verilog -defer -DULX5M_PRIMARY_MAINTENANCE=1 -DULX5M_RUNTIME_WINDOW=0 -Icores/usb/rtl $(SRC); synth_gatemate -top $(TOP) -luttree -nomx8 -json $(abspath $(MAINT_JSON))' > $(MAINT_RUN)/synth.log; \
+	  $(PYTHON) $(CLI) check-usb-pll --json $(MAINT_JSON); \
 	  $(NEXTPNR) --device CCGM1A1 --json $(abspath $(MAINT_JSON)) \
 	    -o ccf=$(abspath $(CCF)) -o out=$(abspath $(MAINT_RUN)/$(TOP).txt) \
 	    --sdc $(abspath $(SDC)) --router router2 --placer-heap-beta=$(HEAP_BETA) \

@@ -141,6 +141,22 @@
         --h3-border: #59636f;
         --h3-link: #8bcaff;
         --h3-visited: #d7b6ff;
+        /* Used only by the optional Read the Docs search modal (popup).
+           Standard Sphinx search does not use these properties. The modal
+           inherits these documented properties, including inside its shadow DOM. */
+        --readthedocs-search-backdrop-color: rgba(0, 0, 0, 0.65);
+        --readthedocs-search-color: var(--h3-text);
+        --readthedocs-search-content-background-color: var(--h3-page);
+        --readthedocs-search-content-border-color: var(--h3-border);
+        --readthedocs-search-filters-border-color: var(--h3-border);
+        --readthedocs-search-footer-background-color: var(--h3-panel);
+        --readthedocs-search-footer-code-background-color: var(--h3-code);
+        --readthedocs-search-footer-code-border-color: var(--h3-border);
+        --readthedocs-search-input-background-color: var(--h3-code);
+        --readthedocs-search-result-section-border-color: var(--h3-border);
+        --readthedocs-search-result-section-color: var(--h3-text);
+        --readthedocs-search-result-section-highlight-color: var(--h3-link);
+        --readthedocs-search-result-section-subheading-color: var(--h3-muted);
         background: var(--h3-page);
         color: var(--h3-text);
     }

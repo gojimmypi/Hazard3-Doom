@@ -10,7 +10,8 @@ module sysmgr_gatemate (
     output wire clk_25m,
     output wire clk_48m,
     output wire rst_out,
-    output wire locked
+    output wire locked,
+    output wire config_reset
 );
     wire clk_ref;
     wire clk_pll;
@@ -33,14 +34,18 @@ module sysmgr_gatemate (
         .O(clk_25m)
     );
 
-    CC_PLL #(
-        .REF_CLK(25.0),
-        .OUT_CLK(48.0),
-        .LOW_JITTER(1),
-        .LOCK_REQ(1)
+    // nextpnr ff473630 selected 47.5 MHz for CC_PLL (including
+    // LOW_JITTER=0). Pin the experimentally exercised internal-feedback
+    // divider configuration: K=5, N1=12, N2=16, M1=2, M2=5, PDIV1=2.
+    // DCO=1920 MHz; CLK0=25*12*16/(5*2*2*5)=48 MHz nominal.
+    // Both banks identical; no dynamic configuration or external feedback.
+    CC_PLL_ADV #(
+        .PLL_CFG_A(96'h01cb01106400140508103082),
+        .PLL_CFG_B(96'h01cb01106400140508103082)
     ) pll_i (
         .CLK_REF(clk_ref),
         .USR_CLK_REF(1'b0),
+        .USR_SEL_A_B(1'b0),
         .CLK_FEEDBACK(1'b0),
         .USR_LOCKED_STDY_RST(1'b1),
         .USR_PLL_LOCKED_STDY(),
@@ -79,6 +84,8 @@ module sysmgr_gatemate (
         end
     end
 
+    // Separate configuration reset from the recoverable clock/firmware reset.
+    assign config_reset = !usr_rstn;
     assign locked = pll_locked;
     assign rst_out = !ready;
 endmodule

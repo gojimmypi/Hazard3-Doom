@@ -16,10 +16,13 @@ The packaged ULX5M-GS V005 images use seed 160 and OSS CAD Suite
      - Role
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - FWTF-RUNTIME primary, USB revision ``0002``, 359659 bytes
+     - USB DFU bootloader, USB revision ``0002``, 357524 bytes
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
-     - USB-capable runtime secondary, revision ``0100``, 297018 bytes
+     - USB runtime application, revision ``0100``, 297018 bytes
+   * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
+     - SRAM
+     - SRAM-only maintenance programmer, USB ``0003``, 361610 B
    * - ``bin/fpga_ulx5m_gs_blinky.bit``
      - ``0x201000``
      - Minimal secondary diagnostic, without USB DETACH
@@ -32,10 +35,44 @@ under ``bootloader-serv/build-ulx5m-gs/``. See ``bin/README.md`` and
 primary and secondary images. The standalone PicoRV32 USB probe is no
 longer packaged.
 
-Use ``scripts/install-ulx5m-runtime.py`` for the guarded runtime workflow.
-It uses source-qualified build outputs, not the copies in ``bin/``.
-The packaged checksums do not replace build qualification, backups or
-explicit flash-write authorization.
+Use the guarded native USB primary procedure in ``scripts/README.md``.
+It requires qualified build outputs, backups and explicit authorization.
+The legacy factory installer pairs the restricted bootloader with a diagnostic
+secondary and rejects this release. Never install the SRAM-only maintenance
+programmer in flash. For autonomous SPI boot,
+remove power and physically disconnect Tigard, Saleae and other test wiring.
+Wait ten seconds with all LEDs dark. Use only native module USB.
+
+``bootloader-serv/ulx5m-gs-dfu-runtime.md`` (V005, 2026-12-15)
+
+Normal power-up
+~~~~~~~~~~~~~~~~
+
+With power disconnected, remove Tigard, Saleae and other test wiring.
+Set SW1 OFF/OFF, wait ten seconds with all LEDs dark, then connect the
+module USB cable without pressing BTN2. With the packaged runtime installed,
+expect walking LEDs and USB revision ``0100`` (runtime, not DFU).
+
+Enter DFU mode using BTN2
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This recovery procedure requires the installed USB DFU bootloader but
+does not require a working secondary.
+
+#. Disconnect all power and test wiring from the ULX5M.
+#. Set both SW1 switches OFF/OFF while powered off.
+#. Wait ten seconds with all LEDs dark.
+#. Press and hold BTN2.
+#. Reconnect the module USB cable while holding BTN2.
+#. Wait for D4 to illuminate and D7 to blink, then release BTN2.
+
+Expect D4/D5/D6 on, D3 off, D7 blinking and no walking LEDs.
+Confirm USB VID:PID ``1D50:614B``, revision ``0002``, before proceeding.
+D7 alone does not prove USB communication. If the expected state is absent,
+stop; do not program flash. To return to runtime, cold boot without BTN2.
+
+Enter DFU mode entirely over USB
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 With SW1 OFF/OFF, cold boot without BTN2 and wait for walking LEDs.
 This is runtime mode, not DFU. From the repository root in WSL:
@@ -52,19 +89,26 @@ once, rediscovers revision ``0002`` on the same physical USB port and claims
 stays in DFU; cold boot without BTN2 again before repeating this test.
 The minimal blinky image cannot perform USB-only return; use BTN2 recovery.
 
+Historical development and technical reference
+----------------------------------------------
+
+The remaining sections are historical development records and developer
+reference, not installation instructions for the packaged release.
+For normal operation, follow the instructions above.
+
 .. important:: Scope of the remaining procedures
 
-   All FWTN and SRAM-only FWTF v2d procedures below apply to the matching
-   legacy release and its original bitstreams, not to the packaged
-   FWTF-RUNTIME primary. Do not rename or substitute the current images
+   The restricted bootloader and experimental SRAM-only full-image writer
+   (v2d) procedures below apply only to the matching legacy release and its
+   original bitstreams, not to the packaged USB DFU bootloader. Do not rename or substitute the current images
    to run the legacy factory installer or legacy flash-update commands.
    The factory-new installation sequence for the new pair is not qualified
    by these legacy procedures.
 
 .. important:: Verified configuration and limitations
 
-   The seed-160 ``FWTN`` primary is validated for persistent DFU recovery
-   and autonomous secondary boot. The SRAM-only ``FWTF`` v2d profile is
+   The seed-160 legacy restricted bootloader is validated for persistent DFU recovery
+   and autonomous secondary boot. The experimental SRAM-only full-image writer (v2d) is
    validated for a same-image, 3,026-byte USB secondary rewrite, including
    firmware verification, independent USB readback and full-flash JTAG
    comparison. Updates are in-place; power-loss recovery and larger images
@@ -75,79 +119,6 @@ This guide applies to the Intergalaktik ULX5M-GS **V005** and the
 SERV RV32I bootloader, **not** the Hazard3 CPU or the Doom application. The
 verified secondary in this record is a small walking-LED GateMate image; a
 ULX5M Doom application is a separate integration task.
-
-Legacy factory-new board: initial FWTN installation
----------------------------------------------------
-
-.. note::
-
-   This procedure uses previously verified JTAG flash programming
-   and readback operations. The complete installation sequence has
-   not yet been independently tested on a factory-new board.
-
-.. warning:: Persistent flash programming.
-
-   This writes persistent flash. Use only on a factory-new ULX5M-GS V005
-   with explicit authorization to replace its factory configuration. Do not
-   use the maintenance installer for this task: it requires an existing
-   secondary and a qualified FWTF build. Never install FWTF as the golden primary.
-
-No firmware build is required for this legacy procedure. Obtain the original,
-matching legacy release files
-``bin/ulx5m_gs_bootloader.bit`` (FWTN) and ``bin/ulx5m_gs_blinky.bit``
-with the matching release manifest ``bin/INVENTORY.sha256``. Use a Tigard,
-openFPGALoader v1.2.0 and Python 3. On Windows use the bundled executable;
-on native Ubuntu install a compatible v1.2.0 executable on PATH and configure
-USB permissions. Under WSL, the installer uses the bundled Windows
-executable via Windows interoperability. Keep the repository on a Windows
-drive (for example, ``/mnt/c``); no native WSL USB access is required.
-
-With both devices off, set SW1 ON/ON. Connect Tigard at 1.8 V logic with
-common ground and VTGT disconnected; verify the board voltage domains (see
-:doc:`index`). Power the ULX5M first, then Tigard. Leave BTN2 released.
-Expect a single GateMate IDCODE ``0x20000001`` and flash JEDEC ``1F 42 16``.
-Stop on unexpected devices or errors.
-
-Before any JTAG access, the installer automatically checks both bitstreams
-against their entries in ``bin/INVENTORY.sha256``. No manual hash entry is
-required. A missing inventory, missing or duplicate entry, invalid hash or
-mismatch stops the installer before JTAG access. Use the inventory from the
-same trusted release; do not regenerate it to bypass a mismatch.
-
-Run ``scripts/factory-install-ulx5m-bootloader.py`` from the project root.
-It reads two independent 4 MiB backups in 128 KiB chunks before asking for
-permission to write. Keep the backups outside any disposable build directory.
-The primary occupies 512 KiB at zero; the secondary starts at ``0x201000``.
-Only the primary partition and the secondary's occupied erase sectors are
-replaced. All other bytes must remain unchanged. Do not run with Python -O.
-
-**Windows PowerShell**
-
-.. code-block:: powershell
-
-   cd C:\workspace\Hazard3-Doom
-   py -3 .\scripts\factory-install-ulx5m-bootloader.py
-
-**Ubuntu under WSL (Bash)**
-
-.. code-block:: bash
-
-   cd /mnt/c/workspace/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-**Native Ubuntu / Linux (Bash)**
-
-.. code-block:: bash
-
-   cd ~/Hazard3-Doom
-   python3 ./scripts/factory-install-ulx5m-bootloader.py
-
-After PASS, power off Tigard and ULX5M, disconnect Tigard, set SW1 OFF/OFF.
-Hold BTN2 before powering the ULX5M; release after USB ``1D50:614B`` enumerates.
-Use the identity query below to confirm FWTN. Power off again, release BTN2,
-and power on: expect the secondary walking LEDs for the demo image.
-If anything fails, stop, retain both factory backups and logs, and do not
-retry or attempt automatic rollback. This procedure has no automatic recovery.
 
 Verified capabilities
 ---------------------
@@ -299,11 +270,15 @@ The device-reported product is ``ULX5M-GS FPGA (DFU Probe)``. Windows can
 show a cached ULX4M-friendly name; identify the device by VID:PID and its
 actual descriptors rather than the tree label.
 
-``FWTN`` and ``FWTF`` are four-byte ASCII **firmware profile identifiers**,
+``FWTN``, ``FWTF`` and ``FWPM`` are four-byte ASCII **firmware profile identifiers**,
 not image filenames, GateMate configuration commands or USB product IDs.
 They occupy bytes 0..3 of the 24-byte vendor STATUS response (request
 ``0x5D``), identifying the firmware currently answering over USB, not the
-contents of secondary flash. Both profiles use USB VID:PID ``1D50:614B``.
+contents of secondary flash. These identifiers are project-specific, not standard DFU terminology. See
+:term:`FWTN`, :term:`FWTF` and :term:`FWPM` for their adopted names.
+The current USB DFU bootloader reports ``FWTF`` as did earlier experimental
+writers. Identify the qualified release by its build and image hash, not
+this identifier alone.
 
 ``FWTN``
    Default restricted profile (build without ``DFU_FULL_IMAGE=1``), installed
@@ -312,14 +287,21 @@ contents of secondary flash. Both profiles use USB VID:PID ``1D50:614B``.
    **not** the full-image updater; the host refuses ``--execute`` on ``FWTN``.
 
 ``FWTF``
-   Opt-in full-image writer (``DFU_FULL_IMAGE=1``), tested by temporary JTAG
-   ``-m`` SRAM loading, **not** installed to primary flash. The v2d candidate
+   Full-image writer profile (``DFU_FULL_IMAGE=1``). The packaged USB DFU
+   bootloader uses this profile with a runtime entry window. The earlier
+   experimental v2d candidate was tested by temporary JTAG ``-m`` SRAM
+   loading, **not** installed to primary flash. That candidate
    passed a physical 3,026-byte secondary rewrite, firmware FINISH and
    independent USB host readback. Two independent post-write 4 MiB JTAG
    dumps, golden ``FWTN`` recovery and autonomous secondary boot also passed.
    Interrupted-write recovery and larger images remain unqualified.
 
-After the four ASCII bytes, STATUS returns five little-endian 32-bit values:
+``FWPM``
+   SRAM-only maintenance programmer for guarded primary flash programming.
+   Never install the programmer itself in persistent flash.
+
+For the restricted and full-image writer profiles, after the four ASCII
+bytes, STATUS returns five little-endian 32-bit values:
 phase, expected image length, expected CRC32, received byte count and error
 code. Phase ``0`` is disarmed, ``1`` armed, ``4`` verifying, ``2`` verified
 and ``3`` failed. An accepted FINISH request is **not** itself proof of

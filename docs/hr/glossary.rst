@@ -1436,6 +1436,9 @@ Pojmovi
       storage or loading. The format may include a header, payload, digest,
       signature, or other metadata.
 
+   Firmware profile identifier
+      Četverobajtni ASCII identifikator u odgovoru STATUS (0x5D) uređaja ULX5M označava profil firmvera, a ne datoteku, USB proizvod ili jedinstveno izdanje. Engleska značenja oznaka FWTN, FWTF i FWPM u nastavku naknadno su prihvaćeni opisni nazivi postojećih identifikatora, a ne njihova povijesna etimologija.
+
    Firmware signing
       Definicija na engleskom: See :term:`Image signing`.
 
@@ -1574,6 +1577,15 @@ Pojmovi
       Definicija na engleskom: Testing a parser or program using many varied, malformed, or mutated
       inputs to expose unexpected failures. A successful fuzz test does not
       prove all inputs are safe.
+
+   FWPM
+      Firmware Primary Maintenance (održavanje primarnog firmvera). Program za zaštićeno programiranje primarnog flasha koji se učitava samo u SRAM. Nikada ne instalirati sam program u flash.
+
+   FWTF
+      Firmware Transfer - Full Image (prijenos cijele slike). Profil zapisivača cijele slike. Priloženi USB DFU bootloader i raniji eksperimentalni zapisivači dijele ovaj identifikator; on ne označava jedinstveno izdanje.
+
+   FWTN
+      Firmware Transfer - Native (izvorni prijenos firmvera). Stariji ograničeni profil bootloadera, bez ažuriranja cijele slike. Native je dio prihvaćenog naziva, a ne tvrdnja o isključivoj podršci za izvorni USB.
 
    Gate
       Definicija na engleskom: A digital logic function such as AND, OR, or NOT. FPGA logic implements
@@ -3493,6 +3505,9 @@ Pojmovi
    RTS
       Definicija na engleskom: See :term:`CTS / RTS`.
 
+   Runtime
+      Normalna konfiguracija FPGA aplikacije. Priloženi USB runtime podržava povratak u bootloader putem DETACH.
+
    RV32
       Definicija na engleskom: The 32-bit RISC-V architecture family, in which integer registers have a
       width of 32 bits. Hazard3 implements RV32, with selected extensions.
@@ -3853,6 +3868,9 @@ Pojmovi
       Definicija na engleskom: Static Random Access Memory. Volatile storage that does not require
       DRAM-style periodic refresh. It can refer to CPU data memory or,
       separately, FPGA configuration memory.
+
+   SRAM maintenance programmer
+      Privremena FPGA konfiguracija za zaštićeno održavanje primarnog flasha, nije trajni bootloader.
 
    STA
       Definicija na engleskom: See :term:`Static timing analysis (STA)`.

@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 import unittest
@@ -18,6 +19,18 @@ spec.loader.exec_module(workflow)
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_factory_rejects_current_package_before_detection(self):
+        factory = Path(__file__).with_name('factory-install-ulx5m-bootloader.py')
+        with patch('sys.platform', 'linux'), patch.dict('os.environ', {}, clear=True), \
+                patch('platform.release', return_value='Linux'), \
+                patch('shutil.which', return_value=str(factory)), \
+                patch('subprocess.check_output', return_value='openFPGALoader v1.2.0') as loader, \
+                patch('subprocess.run', side_effect=AssertionError('unexpected JTAG')):
+            with self.assertRaisesRegex(SystemExit, 'Legacy FWTN pair required'):
+                runpy.run_path(str(factory))
+            self.assertEqual(loader.call_count, 1)
+            self.assertEqual(loader.call_args.args[0][-1], '--version')
+
     def test_default_is_offline(self):
         with patch.object(workflow, 'preflight') as offline, \
                 patch.object(workflow, 'install') as install:

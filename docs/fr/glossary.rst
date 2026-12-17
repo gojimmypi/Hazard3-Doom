@@ -1440,6 +1440,9 @@ Termes
       storage or loading. The format may include a header, payload, digest,
       signature, or other metadata.
 
+   Firmware profile identifier
+      Identifiant ASCII de quatre octets dans la réponse STATUS (0x5D) de l'ULX5M, indiquant le profil du micrologiciel, et non un fichier, un produit USB ou une version unique. Les développements anglais de FWTN, FWTF et FWPM ci-dessous sont des noms descriptifs adoptés pour les identifiants existants, et non des étymologies historiques.
+
    Firmware signing
       Définition en anglais : See :term:`Image signing`.
 
@@ -1578,6 +1581,15 @@ Termes
       Définition en anglais : Testing a parser or program using many varied, malformed, or mutated
       inputs to expose unexpected failures. A successful fuzz test does not
       prove all inputs are safe.
+
+   FWPM
+      Firmware Primary Maintenance (maintenance du micrologiciel primaire). Programme de maintenance en SRAM uniquement, destiné à la programmation protégée de la flash primaire. Ne jamais installer ce programme en flash.
+
+   FWTF
+      Firmware Transfer - Full Image (transfert d'une image complète). Profil d'écriture d'image complète. Le bootloader USB DFU fourni et les anciens programmes expérimentaux partagent cet identifiant, qui ne désigne pas une version unique.
+
+   FWTN
+      Firmware Transfer - Native (transfert natif du micrologiciel). Ancien profil de bootloader restreint, sans mise à jour d'image complète. Le terme Native fait partie du nom adopté et ne désigne pas une prise en charge exclusive de l'USB natif.
 
    Gate
       Définition en anglais : A digital logic function such as AND, OR, or NOT. FPGA logic implements
@@ -3499,6 +3511,9 @@ Termes
    RTS
       Définition en anglais : See :term:`CTS / RTS`.
 
+   Runtime
+      Configuration FPGA de l'application normale. Le runtime USB ULX5M fourni permet le retour au bootloader par DETACH.
+
    RV32
       Définition en anglais : The 32-bit RISC-V architecture family, in which integer registers have a
       width of 32 bits. Hazard3 implements RV32, with selected extensions.
@@ -3860,6 +3875,9 @@ Termes
       Définition en anglais : Static Random Access Memory. Volatile storage that does not require
       DRAM-style periodic refresh. It can refer to CPU data memory or,
       separately, FPGA configuration memory.
+
+   SRAM maintenance programmer
+      Configuration FPGA temporaire pour la maintenance protégée de la flash primaire, non persistante.
 
    STA
       Définition en anglais : See :term:`Static timing analysis (STA)`.
