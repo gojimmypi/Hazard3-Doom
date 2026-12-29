@@ -34,7 +34,7 @@ on other hardware remains unresolved.
 
 ## Production acceptance (2026-12-24)
 
-One ULX5M-GS V005 with JP1 closed ran the [historical production pair](https://github.com/gojimmypi-test/Hazard3-Doom/blob/3c306c49f7a10452d6f329e184dbd6d33aa0008f/bin/ulx5m-gs/91444761/README.md)
+One ULX5M-GS V005 with JP1 closed ran the [production pair now packaged under the canonical filenames](https://github.com/gojimmypi-test/Hazard3-Doom/blob/3c306c49f7a10452d6f329e184dbd6d33aa0008f/bin/ulx5m-gs/91444761/README.md)
 from source `914447610b705d12c2132ba6f2cfd25785708761`. The earlier
 primary diagnostic measured 47.999861 +/- 0.002401 MHz from the divided
 clock and maintained lock for 1802.017 seconds after acquisition.
