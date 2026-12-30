@@ -77,10 +77,10 @@ def require(condition, message):
 # Release identities are independent of the editable inventory. A regenerated
 # manifest must not authorize a different image or the historical FWTN primary.
 PACKAGED = {
-    'primary': ('fpga_ulx5m_gs_bootloader.bit', 357524,
-                '449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4'),
-    'secondary': ('fpga_ulx5m_gs_runtime.bit', 297018,
-                  '285ebc693b9625e605240e5e917b0b5aeeb144859db3d361fc9fe3c62b7c7e0d'),
+    'primary': ('fpga_ulx5m_gs_bootloader.bit', 421539,
+                'a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5'),
+    'secondary': ('fpga_ulx5m_gs_runtime.bit', 340730,
+                  '940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc'),
 }
 
 

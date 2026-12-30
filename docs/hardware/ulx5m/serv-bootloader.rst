@@ -19,10 +19,10 @@ The packaged ULX5M-GS V005 images use seed 160 and OSS CAD Suite
      - Role
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - USB DFU bootloader, USB revision ``0002``, 357524 bytes
+     - USB DFU bootloader, USB revision ``0002``, 421539 bytes
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
-     - USB runtime application, revision ``0100``, 297018 bytes
+     - USB runtime application, revision ``0100``, 340730 bytes
    * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
      - SRAM
      - SRAM-only maintenance programmer, USB ``0003``, 361610 B
