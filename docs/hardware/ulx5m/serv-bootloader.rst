@@ -892,57 +892,64 @@ can retain events from different times. DS1001 Table 3.3 discounts short
 failure pulses and cautions about CFG_DONE in user mode. LED history
 cannot qualify a transfer or diagnose supply, strap or backfeed faults.
 
-.. warning::
-
-   The primary-specific experiment below is historical and is not ready
-   to run against the current canonical primary. The wrapper pins SHA-256
-   ``449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4``
-   and expects idle FWTF. Do not bypass the hash check or substitute a
-   new checksum without qualifying the expected USB behavior.
-
-The December 2026 canonical artifacts (PR #42) are:
+The wrapper pins the packaged FWTF-RUNTIME primary (421,539 bytes):
 
 * ``bin/fpga_ulx5m_gs_bootloader.bit``: SHA-256
   ``a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5``.
-* ``bin/fpga_ulx5m_gs_runtime.bit``: SHA-256
-  ``940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc``.
 
-The general-purpose volatile loader in ``openocd/ulx5m-sram.cfg``
-(PR #41) is separate from this primary-specific diagnostic. Its physical
-BRAM diagnostic results do not qualify the additional primary USB checks.
-Windows OpenOCD invoked from WSL1 has been used for the general-purpose
-loader; that does not qualify this native Linux Python/PyUSB wrapper.
-WSL1 does not provide native Linux USB access. Keep JP1 closed and follow
-:doc:`hardware-test-preflight` before any authorized hardware experiment.
+The source-qualified pair is recorded in
+`the immutable release archive <https://github.com/gojimmypi-test/Hazard3-Doom/tree/3c306c49f7a10452d6f329e184dbd6d33aa0008f/bin/ulx5m-gs/91444761>`_.
+The prior primary hash is superseded. PR 33 uses the same pair and
+requires revision 0002, dfuIDLE and a disarmed FWTF writer. Its persistent
+boot evidence and read-only stress requirements do not qualify this
+volatile loading path.
 
-The following records the proposed single diagnostic experiment. It
-requires operator authorization and reconciliation of the image and USB
-checks before execution. Use one V005, one 1.8 V Tigard, common ground, four JTAG
-signals, no reset wiring. Keep the analyzer arrangement constant. Remove
-power from both, set SW1 ON/ON while unpowered, power the board first,
-then Tigard. Leave BTN2 released. Use native Linux, Python with PyUSB and
-the reviewed OpenOCD 0.12.0+dev build with GateMate and Tigard support.
-From the repository root, substitute the known physical USB path for 1-1.
+The general SRAM loader (``openocd/ulx5m-sram.cfg``, PR 41) checks the
+setup event; the primary wrapper also requires the exact versioned TAP,
+one initialization attempt and a recognized transcript. It does not
+use the generic GateMate configuration's ignore-version option.
+Windows OpenOCD from WSL1 passed the general BRAM diagnostic, not this
+native Linux PyUSB procedure.
 
-#. Run ``python3 -B openocd/ulx5m-primary.py --volatile-primary-at 1-1``
-   once. A clean 1 MHz scan, exact 0x20000001 and successful IR/setup are
-   prerequisites in the same process as the sole SRAM transfer. The
-   wrapper stages a hash-checked copy. It checks USB once four seconds
-   later, claims the device and requires retained dfuIDLE and idle FWTF
-   after 16 seconds. Stop on any failure. A transfer message alone proves
-   neither startup nor USB function.
-#. With power unchanged run ``python3 -B openocd/ulx5m-primary.py`` once.
-   This is an ID/IR scan only. Record the exit code and complete log.
-   Loss of TAP supports takeover. A valid ID challenges it. An unrelated
+.. warning::
+
+   This is a proposed, separately authorized volatile-only experiment,
+   not a completed physical qualification or a flash installation.
+   Stop on any unexpected result; do not relax the guard or retry.
+
+Follow :doc:`hardware-test-preflight`. Use native Linux with PyUSB,
+the reviewed GateMate-capable OpenOCD, JP1 closed, Tigard at 1.8 V,
+VTGT disconnected, common ground and four JTAG signals (no reset wiring).
+Disconnect Saleae and unnecessary probes. With both devices unpowered,
+set SW1 ON/ON; power the board first, then Tigard. Leave BTN2 released.
+Record the actual physical USB path before the experiment (1-1 below).
+
+#. From the repository root, run once:
+   ``python3 -B openocd/ulx5m-primary.py --volatile-primary-at 1-1``.
+   The wrapper checks the image hash, requires the exact TAP and clean
+   setup at 1 MHz in the same process as the sole SRAM transfer, and
+   checks USB once four seconds after OpenOCD exits. It claims revision
+   0002 at the specified physical port, checks freshly disarmed FWTF,
+   then requires retained dfuIDLE and idle FWTF after 16 seconds on
+   the same handle. No USB retries or flash-writing requests are used.
+   A transfer message alone is not a USB PASS.
+#. With power unchanged, run ``python3 -B openocd/ulx5m-primary.py``
+   once. Record the exit status and complete log. A rejected TAP/IR scan
+   supports bank takeover; a valid ID challenges it. An unrelated
    adapter or tool error ends the experiment.
-#. Fully remove power from both, avoiding residual probe power. Keep SW1
-   unchanged. Restore board then Tigard and run the same ID-only command
-   once. Require the exact ID and clean setup. Failure leaves clean-start
-   recovery unresolved. Stop in either case. No second load.
+#. Fully remove power from both devices, avoiding residual probe power.
+   Keep SW1 unchanged. Restore board then Tigard and run the ID-only
+   command once. Require the exact ID and clean setup; otherwise stop.
+   Do not load again.
+#. After successful recovery, power both off, physically disconnect
+   Tigard, set SW1 OFF/OFF and cold boot with BTN2 released. Record
+   walking LEDs and runtime revision 0100. This is a normal SPI boot,
+   not a flash write. Stop on any unexpected result.
 
 The project guard deliberately rejects unfamiliar initialization output.
 It overrides OpenOCD's fallback reset and checks setup because the tested
 build can return success after bypassing setup. A possible upstream change
 to propagate chain and IR errors is independent of this safeguard.
-Run ``python3 -B openocd/test-ulx5m-primary.py`` offline with a Unix-socket
-remote_bitbang build. The tests use a synthetic TAP and mocked USB.
+Run ``python3 -B openocd/test-ulx5m-primary.py Host`` offline for mocked
+USB tests, or omit ``Host`` to also exercise a synthetic TAP using an
+OpenOCD build with Unix-socket remote_bitbang support.

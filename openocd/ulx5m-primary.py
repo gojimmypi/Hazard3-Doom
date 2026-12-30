@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -9,11 +10,13 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = Path('bin/fpga_ulx5m_gs_bootloader.bit')
-SHA = '449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4'
+SHA = 'a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5'
 
 
 def run(load, port):
     if load:
+        if not isinstance(port, str) or not re.fullmatch(r'[1-9][0-9]*-[1-9][0-9]*(?:\.[1-9][0-9]*)*', port):
+            raise ValueError('Expected native Linux physical USB path BUS-PORT')
         import usb.core
         import usb.util
         sys.path.insert(0, str(ROOT / 'bootloader-serv/tests'))
@@ -33,7 +36,7 @@ def run(load, port):
             target = Path(tmp) / IMAGE
             target.parent.mkdir()
             target.write_bytes(image)
-        cmd = ['openocd', '-c', 'gdb_port disabled; telnet_port disabled; tcl_port disabled',
+        cmd = ['openocd', '-s', str(ROOT / 'openocd'), '-c', 'gdb_port disabled; telnet_port disabled; tcl_port disabled',
                '-f', 'interface/ftdi/tigard.cfg', '-c', f'set volatile_primary {int(load)}',
                '-f', str(ROOT / 'openocd/ulx5m-primary.cfg')]
         subprocess.run(cmd, cwd=tmp, check=True, timeout=30)
@@ -46,12 +49,15 @@ def run(load, port):
         bus, ports = runtime.device_path(device)
         if f"{bus}-" + '.'.join(map(str, ports)) != port:
             raise ValueError('Unexpected physical USB port')
-        runtime.claim(device)
+        runtime.claim(device)  # Verifies revision 0002, DFU interface and dfuIDLE.
+        if status(device) != (0, 0, 0, 0, 0):
+            raise ValueError('Expected freshly disarmed FWTF')
         time.sleep(16)
-        state = bytes(device.ctrl_transfer(0xa1, 5, 0, 0, 1, timeout=1000))
+        state = bytes(runtime.control_transfer(device, 0xa1, 5, 0, 0, 1, timeout=1000))
         if state != b'\x02' or status(device) != (0, 0, 0, 0, 0):
             raise ValueError('Expected retained dfuIDLE and idle FWTF')
-        print('PASS: qualified primary claimed, FWTF idle after 16 seconds')
+        print('PASS: pinned primary %s claimed at %s (REV_0002); FWTF idle after 16 seconds' %
+              (SHA, port))
     finally:
         usb.util.dispose_resources(device)
 
