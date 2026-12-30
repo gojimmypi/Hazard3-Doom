@@ -1,7 +1,7 @@
 .. NOTE: English fallback - French translation pending.
 
 V005 blank-flash evidence
-========================
+=========================
 
 .. warning::
 
