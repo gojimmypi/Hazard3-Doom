@@ -22,7 +22,18 @@ import struct
 import sys
 
 
-def main(argv0, in_name, out_name):
+def main(argv0, in_name, out_name, profile=None):
+	if profile == '--boot-rom':
+		with open(in_name, 'rb') as f:
+			data = f.read()
+		if not 0 < len(data) <= 16384 or len(data) % 4:
+			raise ValueError('GateMate boot ROM requires 1..4096 complete words')
+		with open(out_name, 'w', encoding='ascii') as out:
+			for word, in struct.iter_unpack('<I', data.ljust(16384, b'\0')):
+				out.write('%08x\n' % word)
+		return
+	if profile is not None:
+		raise ValueError('unknown image profile')
 	with open(in_name, 'rb') as in_fh, open(out_name, 'w') as out_fh:
 		while True:
 			b = in_fh.read(4)

@@ -48,6 +48,17 @@ class FakeDevice:
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_require_no_device_is_read_only_and_rejects_existing_primary(self):
+        primary = FakeDevice(runtime.PRIMARY_REVISION, 2)
+        core = SimpleNamespace(find=mock.Mock(side_effect=[[], [primary]]))
+        util = SimpleNamespace(dispose_resources=mock.Mock())
+        usb = SimpleNamespace(core=core, util=util)
+        with mock.patch.dict(runtime.sys.modules, {'usb': usb, 'usb.core': core, 'usb.util': util}):
+            self.assertEqual(runtime.main(['require-no-device']), 0)
+            self.assertEqual(runtime.main(['require-no-device']), 1)
+        self.assertEqual(primary.calls, [])
+        util.dispose_resources.assert_called_once_with(primary)
+
     def test_return_rom(self):
         self.assertEqual(runtime.derive_return(runtime_image()), BOOTSTRAP)
         no_gpio_status = bytes.fromhex('1F 10 00 21 C3 00 00 00 00 00 00 00')
@@ -70,6 +81,33 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(updater.check_image(image, runtime_image=True), updater.zlib.crc32(image))
         with self.assertRaisesRegex(ValueError, 'address zero'):
             updater.check_image(runtime_image(0x201000), runtime_image=True)
+
+    def test_runtime_update_claims_same_device_before_mutation(self):
+        image = runtime_image()
+        dev = FakeDevice(runtime.PRIMARY_REVISION, 2)
+        core = SimpleNamespace(find=mock.Mock(return_value=[dev]))
+        usb = SimpleNamespace(core=core)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'runtime.bit'
+            path.write_bytes(image)
+            argv = ['--runtime-image', '--image', str(path), '--execute',
+                    '--confirm', updater.CONFIRM, '--expected-sha256',
+                    updater.hashlib.sha256(image).hexdigest()]
+            def checked_update(device, data, **kwargs):
+                self.assertIs(device, dev)
+                self.assertEqual(dev.calls, ['configure',
+                    (0x40, 0x70, 0x554c, 0, b''), (0xa1, 5, 0, 0, 1)])
+                return updater.hashlib.sha256(data).hexdigest()
+            with mock.patch.dict(sys.modules, {'usb': usb, 'usb.core': core}), \
+                    mock.patch.object(updater, 'update', side_effect=checked_update) as update:
+                self.assertEqual(updater.main(argv), 0)
+                update.assert_called_once()
+                core.find.assert_called_once()
+            with mock.patch.dict(sys.modules, {'usb': usb, 'usb.core': core}), \
+                    mock.patch.object(dev, 'ctrl_transfer', side_effect=OSError(32, 'Pipe error')), \
+                    mock.patch.object(updater, 'update') as update:
+                self.assertEqual(updater.main(argv), 1)
+                update.assert_not_called()
 
     def test_same_port_handoff(self):
         app = FakeDevice(runtime.RUNTIME_REVISION, 1)
@@ -94,6 +132,18 @@ class RuntimeTests(unittest.TestCase):
         app.port_numbers = None
         with self.assertRaisesRegex(ValueError, 'physical port path'):
             runtime.enter_dfu(lambda: [app], mock.Mock(), OSError)
+
+    def test_initial_discovery_diagnostics_do_not_send_detach(self):
+        app = FakeDevice(runtime.RUNTIME_REVISION, 1)
+        primary = FakeDevice(runtime.PRIMARY_REVISION, 2)
+        unknown = FakeDevice(0x1234, 1)
+        for devices, message in (([], 'no matching'), ([app, primary], 'multiple matching'),
+                                 ([primary], 'already active'), ([unknown], 'unsupported USB revision')):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                runtime.detach_runtime(lambda: devices, mock.Mock())
+        with self.assertRaisesRegex(ValueError, 'use enter-dfu'):
+            runtime.claim(app)
+        self.assertEqual(app.calls + primary.calls + unknown.calls, [])
 
     def test_fresh_discovery_avoids_stale_parent_and_sends_detach_once(self):
         app = FakeDevice(runtime.RUNTIME_REVISION, 1)
@@ -177,7 +227,7 @@ class RuntimeTests(unittest.TestCase):
                 mock.patch('builtins.print') as output:
             self.assertFalse(runtime.fresh_windows_claim(path, 29, True))
             self.assertTrue(runtime.fresh_windows_claim(path, 28, True))
-        launcher = runtime.Path(runtime.__file__).resolve().parents[2] / 'scripts/install-ulx5m-runtime.py'
+        launcher = runtime.Path(runtime.__file__).resolve().parents[2] / 'scripts/factory-install-ulx5m-bootloader.py'
         cmd = [runtime.sys.executable, str(launcher), '_windows-usb', 'ulx5m_runtime.py',
                '_claim-returned-primary', '[1, [1, 2]]', '--verbose']
         self.assertEqual(run.call_args_list, [mock.call(cmd, capture_output=True, text=True, timeout=29),

@@ -203,6 +203,7 @@ fi
 sweep_ecp5_require_tool nextpnr-himbaechel
 sweep_ecp5_require_tool timeout
 sweep_ecp5_require_tool gmpack
+sweep_ecp5_require_tool python3
 
 extra_args=()
 if [[ -n "${SWEEP_NEXTPNR_EXTRA_ARGS}" ]]; then
@@ -284,6 +285,11 @@ run_seed()
     fi
 
     if [[ "${timing_status}" == "PASS" ]]; then
+        if ! python3 "${SCRIPT_DIR}/check-ulx5m-por-pin.py" --ccf "${CCF}" --pnr-log "${log}"; then
+            printf '%d,%s,%s,POR_PIN_ERROR\n' "${seed}" "${clk_sys}" "${route_seconds}" > "${result}"
+            rm -f "${impl}" "${bit}"
+            return 1
+        fi
         if ! gmpack "${impl}" "${bit}"; then
             printf '%d,%s,%s,PACK_ERROR\n' \
                 "${seed}" "${clk_sys}" "${route_seconds}" > "${result}"

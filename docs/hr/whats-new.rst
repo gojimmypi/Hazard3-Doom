@@ -12,6 +12,20 @@ označavaju commitove, a ne nužno objavu. Opisi sažimaju važne promjene; sitn
 izmjene i promjene samo prijevoda uglavnom su izostavljene. Poveznice vode na
 aktualne stranice odabrane verzije, a ne na povijesne snimke.
 
+.. _whats-new-2026-12-22:
+
+2026-12-22
+----------
+
+.. _whats-new-2026-12-22-01:
+
+ULX5M-GS JP1 and POR_EN probe
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* **Added:** :doc:`hardware/ulx5m/por-probe` - SRAM-only diagnostic walkthrough,
+  verified JP1 open and closed LED observations, and a separate cold-start
+  screening procedure.
+
 .. _whats-new-2026-12-10:
 
 2026-12-10

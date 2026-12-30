@@ -183,6 +183,8 @@ d'installation, de vérification et de récupération.
    :maxdepth: 1
 
    serv-bootloader
+   hardware-test-preflight
+   por-probe
 
 Dossiers d'essais historiques (en partie en anglais)
 ----------------------------------------------------

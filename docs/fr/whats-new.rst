@@ -14,6 +14,20 @@ résument les changements importants ; les retouches et traductions seules sont
 généralement omises. Les liens mènent aux pages actuelles de la version choisie,
 non à des instantanés historiques.
 
+.. _whats-new-2026-12-22:
+
+2026-12-22
+----------
+
+.. _whats-new-2026-12-22-01:
+
+ULX5M-GS JP1 and POR_EN probe
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* **Added:** :doc:`hardware/ulx5m/por-probe` - SRAM-only diagnostic walkthrough,
+  verified JP1 open and closed LED observations, and a separate cold-start
+  screening procedure.
+
 .. _whats-new-2026-12-10:
 
 2026-12-10

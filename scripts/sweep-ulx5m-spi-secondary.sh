@@ -115,7 +115,8 @@ for (( i=0; i<count; i++ )); do
                 # Packing is part of PASS qualification; use the SAME secondary
                 # boot address as Makefile.ulx5m-spi-secondary.
                 bit="$result_dir/seed-$seed.bit"
-                if gmpack --bootaddr 2101248 "$impl" "$bit" >> "$stdout" 2>&1 && \
+                if python3 "$script_dir/check-ulx5m-por-pin.py" --ccf "$ccf" --pnr-log "$log" >> "$stdout" 2>&1 && \
+                    gmpack --bootaddr 2101248 "$impl" "$bit" >> "$stdout" 2>&1 && \
                     python3 "$source_dir/tests/inspect-ulx5m-v47-primary.py" "$bit" >> "$stdout" 2>&1; then
                     status=PASS
                 else

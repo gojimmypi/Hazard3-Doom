@@ -30,6 +30,7 @@ qualifié pour chacune d'elles.
 .. toctree::
    :maxdepth: 2
 
+   first-blinky
    overview-and-variants
    fpga-and-clocking
    memory

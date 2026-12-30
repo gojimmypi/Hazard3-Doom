@@ -2942,6 +2942,16 @@ Pojmovi
       and rewritten through normal operation; permanent provisioning requires
       special care.
 
+   OD1
+      Zelena statusna LED na plocici ULX5M-GS. Vidi :term:`OD2`.
+
+   OD2
+      Crvena statusna LED na plocici ULX5M-GS. Prijedlog preimenovanja
+      dvostrukih oznaka D1/D2 na reviziji V005 i mogucim ranijim revizijama
+      nalazi se na `popisu zelja za hardver izvornog projekta
+      <https://github.com/intergalaktik/ulx5m-gs/issues/36>`_. Ta promjena
+      nije potvrdena ni za jednu reviziju plocice.
+
    Out-of-tree build
       Definicija na engleskom: Generating build output outside the source directory, which helps isolate
       generated files and separate configurations.

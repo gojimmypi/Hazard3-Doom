@@ -27,6 +27,7 @@ possible ULX3S population.
 .. toctree::
    :maxdepth: 2
 
+   first-blinky
    overview-and-variants
    schematic-highlights
    fpga-and-clocking
