@@ -1,67 +1,67 @@
-# Hazard3 Doom openocd
+# Hazard3 Doom OpenOCD
 
-## WSL1
+## ULX5M volatile SRAM loading
 
-### ULX5M
+Follow the [hardware preflight](../docs/hardware/ulx5m/hardware-test-preflight.rst)
+and [BRAM diagnostic procedure](../diagnostics/ulx5m-bram/README.md).
+Use 1.8 V JTAG, Tigard VTGT disconnected, JP1 closed, SW1 ON/ON and
+BTN2 released. Remove power before changing wiring.
 
-Call the windows executable from the WSL1 shell from the repository root:
-
-```
-./bin/openocd.exe -s openocd -f openocd/ulx5m-sram.cfg
-```
-
-or lower speed:
+From the repository root in WSL1, use the Windows executable:
 
 ```bash
-./bin/openocd.exe -s openocd \
-    -c "set JTAG_KHZ 100" \
-    -f openocd/ulx5m-sram.cfg
+OCD=./bin/openocd.exe
 ```
 
-Expect output like:
+On native Linux with OSS CAD Suite on PATH, use `OCD=openocd` instead.
+The native Linux variant has not been bench-tested in this qualification.
 
-```text
-gojimmypi:/mnt/c/workspace/Hazard3-Doom-gojimmypi-test
-$ ./bin/openocd.exe -s openocd -f openocd/ulx5m-sram.cfg
-xPack Open On-Chip Debugger 0.12.0+dev-02228-ge5888bda3-dirty (2025-10-04-22:44)
-Licensed under GNU GPL v2
-For bug reports, read
-        http://openocd.org/doc/doxygen/bugs.html
-Info : clock speed 1000 kHz
-Info : JTAG tap: gatemate.tap tap/device found: 0x20000001 (mfg: 0x000 (<invalid>), part: 0x0000, ver: 0x2)
-Warn : gdb services need one or more targets defined
-PASS: JTAG setup guard
-Detection only; no bitstream loaded
-shutdown command invoked
-gojimmypi:/mnt/c/workspace/Hazard3-Doom-gojimmypi-test
-$
+Detection only (default 1000 kHz):
+
+```bash
+"$OCD" -s openocd -f openocd/ulx5m-sram.cfg
 ```
 
-Load a ULX5M bitstream into volatile FPGA SRAM using JTAG OpenOCD. This operation does not program SPI flash.
+Optional 100 kHz detection:
 
+```bash
+"$OCD" -s openocd -c "set JTAG_KHZ 100" -f openocd/ulx5m-sram.cfg
 ```
-./bin/openocd.exe -s openocd \
+
+Require TAP ID 0x20000001, PASS: JTAG setup guard, and no JTAG or IR
+capture errors. Detection only does not load a bitstream.
+
+After building the diagnostic and arming Saleae, load volatile SRAM:
+
+```bash
+"$OCD" -s openocd \
     -c "set SRAM_BITSTREAM diagnostics/ulx5m-bram/readonly-build/screen.bit" \
     -f openocd/ulx5m-sram.cfg
 ```
 
-Expect output like:
+Require the guard PASS and SRAM load command completed messages, with
+no errors. This does not write SPI flash. Verify FPGA operation using
+the diagnostic decoder, not merely OpenOCD completion.
+
+## Qualification
+
+Windows xPack OpenOCD 0.12.0+dev-02228-ge5888bda3-dirty (2025-10-04)
+was tested from WSL1 on 2026-12-30. Detection passed at 1000 and 100 kHz;
+read-only BRAM SRAM loading passed at 1000 kHz. All 64 BRAM halves
+passed three scans with zero errors. See the diagnostic evidence.
+The guard failure path and normal SPI boot restoration were not verified
+in this run. PR 25 remains separate work on primary-specific safeguards.
+
+The Tigard and GateMate configuration files were copied from OSS CAD
+Suite 2026-12-05. Verify from the repository root:
+
+```bash
+sha256sum openocd/interface/ftdi/tigard.cfg openocd/fpga/gatemate.cfg
+```
+
+Expected hashes, respectively:
 
 ```text
-gojimmypi:/mnt/c/workspace/Hazard3-Doom-gojimmypi-test
-$ ./bin/openocd.exe -s openocd \
-    -c "set SRAM_BITSTREAM diagnostics/ulx5m-bram/readonly-build/screen.bit" \
-    -f openocd/ulx5m-sram.cfg
-xPack Open On-Chip Debugger 0.12.0+dev-02228-ge5888bda3-dirty (2025-10-04-22:44)
-Licensed under GNU GPL v2
-For bug reports, read
-        http://openocd.org/doc/doxygen/bugs.html
-diagnostics/ulx5m-bram/readonly-build/screen.bit
-Info : clock speed 1000 kHz
-Info : JTAG tap: gatemate.tap tap/device found: 0x20000001 (mfg: 0x000 (<invalid>), part: 0x0000, ver: 0x2)
-Warn : gdb services need one or more targets defined
-PASS: JTAG setup guard
-Loading volatile SRAM: diagnostics/ulx5m-bram/readonly-build/screen.bit
-SRAM load command completed
-shutdown command invoked
+d463833c32a5abb7545d7c645ad6110a63366809f0f7960a63f0be9dcc587b73
+e5cc69d547722b17a831a4249af2eed529f5800e51cc626ca39eb1e7efb74cce
 ```

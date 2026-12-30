@@ -62,51 +62,36 @@ Windows executable; native Linux USB access is not available in WSL1.
 On native Linux use the OpenOCD executable and scripts from OSS CAD Suite.
 The Windows build tested below was xPack 0.12.0+dev-02228-ge5888bda3-dirty.
 
-The standalone `openocd/ulx5m-sram.cfg` used in the qualification is
-separate programmer maintenance work (see [PR 25](https://github.com/gojimmypi-test/Hazard3-Doom/pull/25));
-do not assume it is present in a clean checkout. The following inline
-procedure does not require that file. It requires compatible Tigard and
-GateMate scripts. For Windows, copy the two scripts from the Linux OSS
-CAD Suite 2026-12-05 installation into the corresponding repository paths
-if they are not already present. Do not overwrite differing tracked files
-without review. The tested source files were:
+The repository includes `openocd/ulx5m-sram.cfg` and the compatible
+Tigard and GateMate scripts used for the Windows qualification. See
+[OpenOCD instructions](../../openocd/README.md). The scripts were copied
+from OSS CAD Suite 2026-12-05; the tested SHA256 hashes are:
 
-    interface/ftdi/tigard.cfg
-    fpga/gatemate.cfg
-
-Their SHA256 hashes, respectively, were:
-
-    d463833c32a5abb7545d7c645ad6110a63366809f0f7960a63f0be9dcc587b73
-    e5cc69d547722b17a831a4249af2eed529f5800e51cc626ca39eb1e7efb74cce
+    d463833c32a5abb7545d7c645ad6110a63366809f0f7960a63f0be9dcc587b73  openocd/interface/ftdi/tigard.cfg
+    e5cc69d547722b17a831a4249af2eed529f5800e51cc626ca39eb1e7efb74cce  openocd/fpga/gatemate.cfg
 
 The GateMate script must declare gatemate.tap with IR length 6 and
 expected ID 0x20000001, and gatemate.pld. Verify the script provenance and
-hardware preflight before proceeding. Choose one environment:
+hardware preflight before proceeding. Choose one environment (from the repository root):
 
 ```bash
-# WSL1 (Windows executable and repository-local scripts)
+# WSL1 (Windows executable)
 OCD=./bin/openocd.exe
-SCRIPTS=openocd
-
 # Native Linux alternative (OSS CAD Suite on PATH)
 # OCD=openocd
-# SCRIPTS="$HOME/.local/oss-cad-suite/2026-12-05/oss-cad-suite/share/openocd/scripts"
 ```
 
 Detection only (no load):
 
 ```bash
-"$OCD" -s "$SCRIPTS" -f interface/ftdi/tigard.cfg \
-    -f fpga/gatemate.cfg \
-    -c 'set ::jtag_ok 0; jtag configure gatemate.tap -event setup {set ::jtag_ok 1}; adapter speed 1000; init; if {!$::jtag_ok} {error "JTAG setup failed"}; echo "PASS: JTAG setup guard"; shutdown'
+"$OCD" -s openocd -f openocd/ulx5m-sram.cfg
 ```
 
 Require the expected TAP ID and PASS message with no scan or IR capture
 errors. The setup event is the guard for successful chain validation;
 this is not an independent measurement of IR capture. The guard success
 path was tested on Windows; the failure path and native Linux variant
-were not qualified in this run. Stop if the executable or scripts do not
-support this procedure. Do not bypass the guard.
+were not qualified in this run. Do not bypass the guard.
 
 Select the exact bitstream from the successful build and retain its map:
 
@@ -120,18 +105,18 @@ sha256sum "$BIT"
 Arm Saleae before executing the load. Use a timed capture of at least
 10 seconds initially, with only digital D0-D5 enabled. Increase the
 capture duration if configuration takes longer; retain at least 0.6 s
-after configuration. The diagnostic strobe sequence lasts about 509 ms.
+of capture after configuration. The diagnostic strobe sequence lasts
+about 509 ms.
 
 ```bash
-"$OCD" -s "$SCRIPTS" -f interface/ftdi/tigard.cfg \
-    -f fpga/gatemate.cfg -c "set SRAM_BITSTREAM $BIT" \
-    -c 'set ::jtag_ok 0; jtag configure gatemate.tap -event setup {set ::jtag_ok 1}; adapter speed 1000; init; if {!$::jtag_ok} {error "JTAG setup failed"}; echo "PASS: JTAG setup guard"; pld load gatemate.pld $SRAM_BITSTREAM; echo "SRAM load command completed"; shutdown'
+"$OCD" -s openocd -c "set SRAM_BITSTREAM $BIT" \
+    -f openocd/ulx5m-sram.cfg
 ```
 
-The inline load is equivalent in intent to the tested standalone script,
-but has not itself been bench-tested. Require both PASS and completion
-messages and no errors; a completed load is not proof of correct BRAM
-operation. No SPI flash operations are permitted.
+The standalone load was bench-tested on Windows with the read-only
+bitstream. Require both PASS and completion messages and no errors;
+a completed load is not proof of correct BRAM operation. No SPI flash
+operations are permitted.
 
 ### Capture export and troubleshooting
 
@@ -211,9 +196,9 @@ PASS on one ULX5M-GS V005 board. JP1 closed, SW1 ON/ON, BTN2 released.
 Tigard at 1.8 V and 1000 kHz, Windows xPack OpenOCD
 0.12.0+dev-02228-ge5888bda3-dirty (2025-10-04), invoked from WSL1.
 The same-session JTAG setup guard passed and the volatile SRAM load
-completed. No SPI flash writes were performed. The local OpenOCD
-configuration is separate programmer maintenance work, not included
-in this diagnostic PR. Its failure path was not exercised here.
+completed. No SPI flash writes were performed. The tested OpenOCD 
+configuration is included in this PR. Its failure path was not 
+exercised here.
 
 The read-only build used OSS CAD Suite 2026-12-05, seed 161, router2,
 and placer heap beta 0.6. Simulation, packed initialization verification
