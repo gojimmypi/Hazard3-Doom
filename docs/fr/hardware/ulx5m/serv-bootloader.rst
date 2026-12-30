@@ -16,10 +16,10 @@ Suite ``2026-12-05`` :
      - Rôle
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - Bootloader USB DFU, USB ``0002``, 357524 octets
+     - Bootloader USB DFU, USB ``0002``, 421539 octets
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
-     - Application runtime USB, révision ``0100``, 297018 octets
+     - Application runtime USB, révision ``0100``, 340730 octets
    * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
      - SRAM
      - Programme de maintenance en SRAM uniquement, USB ``0003``, 361610 B

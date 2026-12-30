@@ -16,10 +16,10 @@ Priložene slike za ULX5M-GS V005 koriste sjeme 160 i OSS CAD Suite
      - Namjena
    * - ``bin/fpga_ulx5m_gs_bootloader.bit``
      - ``0x000000``
-     - USB DFU bootloader, USB revizija ``0002``, 357524 bajtova
+     - USB DFU bootloader, USB revizija ``0002``, 421539 bajtova
    * - ``bin/fpga_ulx5m_gs_runtime.bit``
      - ``0x201000``
-     - USB runtime aplikacija, revizija ``0100``, 297018 bajtova
+     - USB runtime aplikacija, revizija ``0100``, 340730 bajtova
    * - ``bin/fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit``
      - SRAM
      - Program za održavanje samo u SRAM-u, USB ``0003``, 361610 B
