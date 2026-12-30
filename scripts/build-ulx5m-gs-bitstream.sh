@@ -91,6 +91,7 @@ require_tool yosys
 require_tool nextpnr-himbaechel
 require_tool gmpack
 require_tool install
+require_tool python3
 require_file "${HAZARD3_SYNTH}/ULX5M_GS.mk"
 require_file "${HAZARD3_SYNTH}/fpga_ulx5m_gs.ccf"
 require_file "${HAZARD3_SYNTH}/fpga_ulx5m_gs.sdc"
@@ -116,6 +117,7 @@ if [[ -s "${BITSTREAM_OUTPUT}" && "${FORCE_BITSTREAM_REBUILD}" == 0 ]]; then
     if [[ "${existing_clock}" == "${ULX5M_SYS_CLK_MHZ}" &&
           "${existing_seed}" == "${NEXTPNR_SEED}" &&
           "${existing_beta}" == "${NEXTPNR_HEAP_BETA}" ]]; then
+        python3 "${SCRIPT_DIR}/check-ulx5m-por-pin.py" --ccf "${HAZARD3_SYNTH}/fpga_ulx5m_gs.ccf" --pnr-log "${PNR_LOG_OUTPUT}"
         printf 'Reusing existing ULX5M-GS %s MHz bitstream: %s\n' \
             "${ULX5M_SYS_CLK_MHZ}" "${BITSTREAM_OUTPUT}"
         printf 'Set FORCE_BITSTREAM_REBUILD=1 to rebuild it.\n'
@@ -139,6 +141,12 @@ fi
 
 printf 'ULX5M-GS system clock: %s MHz\n' "${ULX5M_SYS_CLK_MHZ}"
 printf 'ULX5M-GS nextpnr seed: %s, HeAP beta: %s\n' "${NEXTPNR_SEED}" "${NEXTPNR_HEAP_BETA}"
+make -C "${HAZARD3_SYNTH}" -f ULX5M_GS.mk \
+    BUILD_DIR="${BUILD_DIR}" \
+    ULX5M_SYS_CLK_MHZ="${ULX5M_SYS_CLK_MHZ}" \
+    PNR_OPT="${pnr_options}" \
+    pnr
+python3 "${SCRIPT_DIR}/check-ulx5m-por-pin.py" --ccf "${HAZARD3_SYNTH}/fpga_ulx5m_gs.ccf" --pnr-log "${BUILD_DIR}/pnr.log"
 make -C "${HAZARD3_SYNTH}" -f ULX5M_GS.mk \
     BUILD_DIR="${BUILD_DIR}" \
     ULX5M_SYS_CLK_MHZ="${ULX5M_SYS_CLK_MHZ}" \

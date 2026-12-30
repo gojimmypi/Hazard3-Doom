@@ -82,7 +82,7 @@ $(BUILD_DIR)/ulx5m_bootloader.bin: $(BUILD_DIR)/ulx5m_bootloader.elf
 	$(OBJCOPY) -O binary $< $@
 
 $(BUILD_DIR)/ulx5m_bootloader.hex: $(BUILD_DIR)/ulx5m_bootloader.bin bin2hex.py
-	python3 bin2hex.py $< $@
+	python3 bin2hex.py $< $@ --boot-rom
 
 # Application firmware uses the same USB stack, but links no flash routines.
 RUNTIME_SRCS := start.S ulx5m_runtime_main.c usb_desc_ulx5m_runtime.c \
@@ -97,4 +97,4 @@ $(BUILD_DIR)/ulx5m_runtime.bin: $(BUILD_DIR)/ulx5m_runtime.elf
 	$(OBJCOPY) -O binary $< $@
 
 $(BUILD_DIR)/ulx5m_runtime.hex: $(BUILD_DIR)/ulx5m_runtime.bin bin2hex.py
-	python3 bin2hex.py $< $@
+	python3 bin2hex.py $< $@ --boot-rom

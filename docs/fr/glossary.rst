@@ -2946,6 +2946,16 @@ Termes
       and rewritten through normal operation; permanent provisioning requires
       special care.
 
+   OD1
+      LED verte d'etat integree a l'ULX5M-GS. Voir :term:`OD2`.
+
+   OD2
+      LED rouge d'etat integree a l'ULX5M-GS. La proposition de renommer les
+      inscriptions D1/D2 en double sur la revision V005 et potentiellement
+      les revisions anterieures figure dans la `liste de souhaits materiels
+      du projet amont <https://github.com/intergalaktik/ulx5m-gs/issues/36>`_.
+      Ce changement n'est confirme pour aucune revision de la carte.
+
    Out-of-tree build
       Définition en anglais : Generating build output outside the source directory, which helps isolate
       generated files and separate configurations.

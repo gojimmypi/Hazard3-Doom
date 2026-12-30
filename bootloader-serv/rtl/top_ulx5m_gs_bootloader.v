@@ -51,6 +51,9 @@ module top_ulx5m_gs_bootloader (
     inout  wire [3:0] flash_io,
     output wire flash_cs_n,
     output wire flash_sck
+`ifdef ULX5M_STARTUP_DIAG
+    , output wire [5:0] startup_diag
+`endif
 );
     parameter integer RUNTIME_WINDOW = `ULX5M_RUNTIME_WINDOW;
     localparam integer RAM_AW = 13;
@@ -66,6 +69,7 @@ module top_ulx5m_gs_bootloader (
     );
 
     wire fw_reset;
+    wire bram_init_ready, bram_init_failed;
     wire [7:0] fw_led_n;
     wire mode_valid, dfu_selected, btn2_pressed, dfu_enable;
     wire btn2_selected, dfu_claimed;
@@ -77,11 +81,18 @@ module top_ulx5m_gs_bootloader (
         .mode_valid(mode_valid), .dfu_selected(btn2_selected),
         .btn2_pressed(btn2_pressed)
     );
+    `ifdef ULX5M_STARTUP_DIAG
+    ulx5m_startup_diagnostic diagnostic_i (
+        .clk25(clk_cfg25), .clk48(clk48), .locked(locked),
+        .config_reset(config_reset), .reset(reset), .mode_valid(mode_valid),
+        .status(startup_diag)
+    );
+    `endif
     // Keep the system-reset/mode-select combinational path away from the
     // CPU and BRAM register enables. Assertion is asynchronous; only
     // deassertion waits for the 48 MHz clock after BTN2 selection latches.
     ulx5m_normal_boot_reset normal_reset_i (
-        .clk(clk48), .rst(reset), .mode_valid(mode_valid),
+        .clk(clk48), .rst(reset), .mode_valid(mode_valid && bram_init_ready && !bram_init_failed),
         .fw_reset(fw_reset)
     );
     assign dfu_enable = mode_valid && dfu_selected && !reset;
@@ -176,13 +187,16 @@ module top_ulx5m_gs_bootloader (
     // GateMate synthesis. No ECP5 ecpbram patching is needed.
 `ifdef ULX5M_PRIMARY_MAINTENANCE
     localparam FW_IMAGE = "build-ulx5m-gs/maintenance/ulx5m_bootloader.hex";
+`elsif ULX5M_STARTUP_DIAG
+    localparam FW_IMAGE = "build-ulx5m-gs/startup-diagnostic/ulx5m_bootloader.hex";
 `else
     localparam FW_IMAGE = "build-ulx5m-gs/bootloader/ulx5m_bootloader.hex";
 `endif
-    soc_bram #(.AW(RAM_AW), .INIT_FILE(FW_IMAGE)) bram_i (
+    soc_bram_gatemate #(.AW(RAM_AW), .INIT_FILE(FW_IMAGE)) bram_i (
         .addr(bram_addr), .rdata(bram_rdata),
         .wdata(bram_wdata), .wmsk(bram_wmsk),
-        .we(bram_we), .clk(clk48)
+        .we(bram_we), .clk(clk48), .rst(reset),
+        .ready(bram_init_ready), .failed(bram_init_failed)
     );
 
     // Peripheral 0: minimal LED/button register block, without ECP5 pads.
@@ -313,7 +327,11 @@ module top_ulx5m_gs_bootloader (
     // Maintenance cannot reconfigure out of SRAM, even if BTN2 was missed.
     assign release_spi_for_config = 1'b0;
 `else
-    ulx5m_cfg_autoboot_25 cfg25_i (
+    ulx5m_cfg_autoboot_25
+`ifdef ULX5M_STARTUP_DIAG
+        #(.CMD_FILE("build-ulx5m-gs/startup-diagnostic/cmd.hex"))
+`endif
+        cfg25_i (
         .clk25(clk_cfg25), .normal_mode(mode_valid && !dfu_selected),
         .release_spi(release_spi_for_config)
     );

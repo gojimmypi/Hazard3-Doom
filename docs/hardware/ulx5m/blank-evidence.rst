@@ -21,6 +21,23 @@ insufficient. To compare already acquired primary-only evidence, append
 erased tail, and rejects all-FF files even if identical. File comparison
 cannot establish device identity, freshness or transport independence.
 
+The canonical primary from PR #42 is the seed-160 FWTF-RUNTIME release
+from source revision ``914447610b705d12c2132ba6f2cfd25785708761``.
+The packaged ``bin/fpga_ulx5m_gs_bootloader.bit`` is 421539 bytes:
+
+* SHA256:
+  ``a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5``.
+* Primary-only payload (524288 bytes, including 102749 FF padding bytes):
+  ``20a17c098c85b5afb495d61e254f6bb19d60a5cbe4e11fa6c27bc530319bbc08``.
+
+These pins replace the historical primary and padded-payload pins. The
+payload is the raw packaged bitstream followed by FF to the end of the
+512 KiB partition; it does not include the runtime. The one-board
+persistent boot qualification does not qualify blank-flash erase,
+programming or SRAM evidence acquisition. See :doc:`hardware-test-preflight`
+before any separately approved bench work. The read-only BRAM qualification
+in PR #41 does not demonstrate flash erasure or authorize a write.
+
 What the pinned program establishes
 -----------------------------------
 
@@ -34,7 +51,7 @@ Line references are relative to that revision's src directory.
   alone cannot prove the command ran. spiFlashdb.hpp:901 has bp_len zero
   for 1F4216. This agrees with the
   `Renesas AT25QL321 Rev. E datasheet <https://www.renesas.com/en/document/dst/at25ql321-datasheet>`_,
-  section 7, Tables 2–4. SR1 bits 6..2 are reserved. SRP1/SRP0 protect
+  section 7, Tables 2-4. SR1 bits 6..2 are reserved. SRP1/SRP0 protect
   status-register writes. They are not an array block mask. Leave the
   database unchanged. Reject unknown status patterns without changing
   protection, QE or OTP. Sections 8.5 and 8.20 describe polling during

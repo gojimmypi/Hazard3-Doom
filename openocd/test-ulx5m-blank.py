@@ -114,7 +114,23 @@ class Blank(unittest.TestCase):
                 b.write_bytes(gate.BLANK)
                 with self.assertRaises(ValueError):
                     gate.verify_erasure(*params)
+                b.write_bytes(baseline[:-1])
+                with self.assertRaises(ValueError):
+                    gate.verify_erasure(*params)
                 b.write_bytes(baseline)
+                with self.assertRaises(ValueError):
+                    gate.verify_erasure(session, Device(), PORT, a, a,
+                                        sha256(baseline).hexdigest(), CYCLE)
+                with self.assertRaises(ValueError):
+                    gate.verify_erasure(session, Device(), PORT, a, b, '0' * 64, CYCLE)
+                for path in (a, b):
+                    path.write_bytes(gate.BLANK)
+                with self.assertRaises(ValueError):
+                    gate.verify_erasure(session, Device(), PORT, a, b,
+                                        sha256(gate.BLANK).hexdigest(), CYCLE)
+                for path in (a, b):
+                    path.write_bytes(baseline)
+                self.assertEqual(params[1].cursor, 0)
                 self.assertEqual(gate.verify_erasure(*params), sha256(gate.BLANK).hexdigest())
                 self.assertEqual(params[1].cursor, gate.FLASH_SIZE)
                 with self.assertRaises(ValueError):

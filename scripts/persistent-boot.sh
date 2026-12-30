@@ -21,6 +21,19 @@ set -euo pipefail
 
 echo "ULX3S fpga_ulx3s_85f-25MHz-640x480.bit loader only. See also flash-ulx3s-persistent.sh (TODO merge into one script)"
 
+# IS_WSL=0
+kernel_release=""
+kernel_release="$(uname -r 2>/dev/null || true)"
+
+if [[ -n "${WSL_DISTRO_NAME:-}" || -n "${WSL_INTEROP:-}" ]] ||
+    [[ "${kernel_release,,}" == *microsoft* ]]; then
+    echo "Found WSL"
+    # IS_WSL=1
+else
+    echo "ERROR: This script is only for WSL"
+    exit 1
+fi
+
 
 printf '\n'
 printf 'WARNING: This operation will permanently modify the FPGA SPI flash.\n'
@@ -48,6 +61,8 @@ done
 # Verify this script against the recorded inventory without blocking normal execution.
 "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/inventory.sh" \
     --check-file "${BASH_SOURCE[0]}" || true
+
+./bin/openFPGALoader.exe --version
 
 ./bin/openFPGALoader.exe \
   --board ulx3s \

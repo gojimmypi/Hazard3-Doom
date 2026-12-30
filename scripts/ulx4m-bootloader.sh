@@ -464,6 +464,7 @@ preflight()
     printf '  FPGA IDCODE:           %s\n' "${IDCODE}"
     printf '  DFU VID:PID:           %s:%s\n' "${DFU_VID}" "${DFU_PID}"
     printf '  openFPGALoader:        %s\n' "${OPENFPGALOADER}"
+    "${OPENFPGALOADER}" --version
     printf '  dfu-util:              %s\n' "${DFU_UTIL}"
     printf '  User bitstream start:  %s\n' "${USER_BITSTREAM_ADDR}"
 }

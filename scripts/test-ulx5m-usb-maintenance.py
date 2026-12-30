@@ -62,6 +62,80 @@ class Tests(unittest.TestCase):
         self.data = m.SYNC + bytes(range(256)) * 512
         self.device = Device(self.data)
 
+    def test_factory_read_blank_and_wrong_identity(self):
+        class FactoryDevice(Device):
+            profile = b'FWTF' + bytes(20)
+            state = b'\x02'
+            claimed = False
+            def set_configuration(self):
+                self.claimed = False
+                self.calls.append('configure')
+            def ctrl_transfer(self, kind, req, value, index, length, timeout):
+                if (kind, req) == (0x40, 0x70):
+                    assert (value, index, length) == (0x554c, 0, b'')
+                    self.calls.append('claim')
+                    self.claimed = True
+                    return 0
+                assert self.claimed, 'factory read did not claim this device'
+                if (kind, req) == (0xa1, 5):
+                    self.calls.append('getstate')
+                    return self.state
+                assert kind == 0xc0
+                if req == 0x5d:
+                    self.calls.append('status')
+                    return self.profile
+                return super().ctrl_transfer(kind, req, value, index, length, timeout)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m, 'FLASH_SIZE', 8192):
+            output = Path(tmp) / 'flash.bin'
+            dev = FactoryDevice(b'\xff' * 8192)
+            m.factory_read(dev, output)
+            self.assertEqual(output.read_bytes(), dev.data)
+            self.assertEqual(dev.calls[:4], ['configure', 'claim', 'getstate', 'status'])
+            with self.assertRaises(FileExistsError):
+                m.factory_read(dev, output)
+            dev.profile = b'FWTN' + bytes(20)
+            with self.assertRaisesRegex(ValueError, 'FWTF'):
+                m.factory_read(dev, Path(tmp) / 'wrong.bin')
+            dev.profile = b'FWTF' + struct.pack('<5I', 1, 0, 0, 0, 0)
+            with self.assertRaisesRegex(ValueError, 'active or failed'):
+                m.factory_read(dev, Path(tmp) / 'armed.bin')
+
+            # FINISH leaves DFU download-idle; only verified writer phase 2 is safe.
+            dev.state = b'\x05'
+            dev.profile = b'FWTF' + struct.pack('<5I', 2, 0, 0, 0, 0)
+            m.factory_read(dev, Path(tmp) / 'post-write.bin')
+            dev.profile = b'FWTF' + bytes(20)
+            with self.assertRaisesRegex(ValueError, 'without verified writer completion'):
+                m.factory_read(dev, Path(tmp) / 'unverified.bin')
+
+            # A failed claim must not reach any SPI or writer-status request.
+            dev.calls.clear()
+            dev.state = b'\x0a'
+            with self.assertRaisesRegex(ValueError, 'dfuIDLE'):
+                m.factory_read(dev, Path(tmp) / 'claim-failed.bin')
+            self.assertEqual(dev.calls, ['configure', 'claim', 'getstate'])
+
+            # Strict acceptance never retries the first failed SPI request.
+            dev.state = b'\x02'
+            original = dev.ctrl_transfer
+            def fail_read(kind, req, value, index, length, timeout):
+                if req == 0x5b:
+                    raise OSError(errno.EIO, 'test failure')
+                return original(kind, req, value, index, length, timeout)
+            with patch.object(dev, 'ctrl_transfer', side_effect=fail_read) as transfer:
+                with self.assertRaises(OSError):
+                    m.factory_read(dev, Path(tmp) / 'interrupted.bin')
+                flash_reads = [c for c in transfer.call_args_list if c.args[1] == 0x5b]
+                self.assertEqual(len(flash_reads), 1)
+            self.assertFalse((Path(tmp) / 'interrupted.bin').exists())
+
+    def test_factory_read_wsl_path_conversion(self):
+        with patch.object(m, 'is_wsl', return_value=True), \
+                patch.object(m.subprocess, 'check_output', return_value='C:\\path with spaces\\flash.bin\n'), \
+                patch.object(m, 'delegate') as delegate:
+            self.assertEqual(m.main(['factory-read', '--output', 'path with spaces/flash.bin']), 0)
+            delegate.assert_called_once_with(['factory-read', '--output', 'C:\\path with spaces\\flash.bin'])
+
     def test_probe(self):
         reference = self.data[:m.SAMPLE_SIZE]
         self.assertEqual(m.probe(self.device, m.digest(reference), sram=True), reference)

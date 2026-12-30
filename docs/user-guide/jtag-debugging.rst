@@ -9,6 +9,8 @@ uses the ECP5 private ER1/ER2 instructions to reach Hazard3 DTMCS and DMI.
 For an explanation of the hardware path, abstract commands, instruction
 injection, system-bus access, and which debug features are selected in this
 bitstream, see :doc:`../architecture/hazard3/debug`.
+For GateMate ULX5M-GS bench wiring and TAP detection, see
+:doc:`../hardware/ulx5m/hardware-test-preflight`.
 
 OpenOCD and GDB
 ---------------

@@ -9,13 +9,15 @@ sys.path.insert(0, str(ROOT / 'bootloader-serv/tests'))
 from ulx5m_flash_install import FLASH_SIZE, PRIMARY_SIZE, require
 
 STOCK = 'fdfb074c15bd7416ab54458ba4b1781c81686b53b992d8f5639e4e3e7804b508'
-BOOT = '449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4'
-PAYLOAD = '1711496388d9f3b1c4c0a1a278c27169b210979e34180c07521352ffec2c40ff'
+BOOT = 'a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5'
+PAYLOAD = '20a17c098c85b5afb495d61e254f6bb19d60a5cbe4e11fa6c27bc530319bbc08'
 
 
 def primary():
     image = (ROOT / 'bin/fpga_ulx5m_gs_bootloader.bit').read_bytes()
-    require(sha256(image).hexdigest() == BOOT, 'Unqualified primary')
+    require(len(image) == 421539 and len(image) <= PRIMARY_SIZE and
+            image[:4] == bytes.fromhex('d901ed96') and
+            sha256(image).hexdigest() == BOOT, 'Unqualified primary')
     padded = image.ljust(PRIMARY_SIZE, b'\xff')
     require(sha256(padded).hexdigest() == PAYLOAD, 'Wrong primary payload')
     return padded

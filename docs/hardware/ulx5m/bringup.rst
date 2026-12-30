@@ -6,6 +6,8 @@ It supplements :doc:`index` and :doc:`../../user-guide/bootloader`; it
 does not replace the current source, test logs, or board schematics. Dates
 and design revisions matter: a passing result from one bitstream does not
 qualify another bitstream.
+For new bench sessions, use :doc:`hardware-test-preflight` before applying
+power or loading an image.
 
 Toolchain, synthesis and timing
 -------------------------------

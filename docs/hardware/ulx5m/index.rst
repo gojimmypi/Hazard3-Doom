@@ -291,6 +291,8 @@ persistent startup modes. Full-image USB flash writing is still experimental.
 
    serv-bootloader
    blank-evidence
+   hardware-test-preflight
+   por-probe
    bringup
    multiboot-v72
 

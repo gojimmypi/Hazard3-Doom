@@ -1,0 +1,11 @@
+/bank??.hex
+/*.log
+/*.json
+/*.bit
+/screen.txt
+/unpacked.txt
+/mapping.csv
+/sim.bin
+/sim.vvp
+/__pycache__/
+/readonly-build/
