@@ -86,14 +86,15 @@ def pin(c, name):
     return c['connections'][name]
 
 
-USB_PLL_CONFIG = 0x01cb01106400140508103082
+USB_PLL_CONFIG = 0x01cb01106400640408206082
 
 
 def check_usb_pll(data):
-    """Require the exact tested divider and analog-control configuration.
+    """Require the exact revised divider and analog-control configuration.
 
     This checks the synthesized primitive, not the requested SDC frequency.
-    A nominal 48 MHz configuration is not an external jitter measurement.
+    A nominal 48 MHz configuration does not verify physical frequency,
+    jitter or sustained lock.
     """
     plls = cells_by_type(data, 'CC_PLL') + cells_by_type(data, 'CC_PLL_ADV')
     if len(plls) != 1 or plls[0][1]['type'] != 'CC_PLL_ADV':

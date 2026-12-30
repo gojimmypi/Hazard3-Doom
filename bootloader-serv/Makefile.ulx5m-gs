@@ -70,6 +70,7 @@ SOURCE := $(RUN)/source.sha256
 STAMP := $(RUN)/build.ok
 SERV_STAMP := $(OUT)/serv-pinned.stamp
 CLI := tests/ulx5m_bootloader.py
+BRAM_CHECK := tests/check_ulx5m_bram.py
 
 # Independent, source-backed native LED secondary; never flash this target.
 NATIVE_TOP := top_ulx5m_gs_secondary
@@ -106,7 +107,7 @@ SRC := rtl/top_ulx5m_gs_bootloader.v rtl/soc_ulx5m_misc.v \
 ifeq ($(STARTUP_DIAG),1)
 SRC += rtl/ulx5m_startup_diagnostic.v
 endif
-FINGERPRINT := $(SRC) $(wildcard cores/usb/rtl/*.vh) \
+FINGERPRINT := $(BRAM_CHECK) $(SRC) $(wildcard cores/usb/rtl/*.vh) \
   $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
   fw/bin2hex.py fw/Makefile.ulx5m-gs $(FW) $(CMD) $(MC) \
   $(CCF) $(if $(filter 1,$(STARTUP_DIAG)),$(BASE_CCF) $(DIAG_PINOUT),) $(SDC) $(CLI) tests/cfgcmd_codec.py \
@@ -316,6 +317,7 @@ build:
 
 # Explicit, separate and repeatable verification of the completed build.
 qualify:
+	$(PYTHON) $(BRAM_CHECK) verify $(BIT) $(JSON) $(FW)
 	$(PYTHON) $(CLI) qualify --bit $(BIT) --hex $(CMD) \
 	  --json $(JSON) --pnr-log $(LOG) --source-sha $(SOURCE) \
 	  --stamp $(STAMP) --seed $(SEED) --profile $(FW_PROFILE) --inputs $(FINGERPRINT)
@@ -366,11 +368,11 @@ RUNTIME_BIT := $(RUNTIME_RUN)/$(RUNTIME_TOP)-SOURCE-CANDIDATE.bit
 RUNTIME_LOG := $(RUNTIME_RUN)/pnr.log
 RUNTIME_CCF := data/ulx5m-gs-runtime-secondary.ccf
 RUNTIME_CLI := tests/ulx5m_runtime.py
-RUNTIME_RTL := rtl/$(RUNTIME_TOP).v rtl/ulx5m_usb_dfu_runtime.v $(NATIVE_RTL) \
+RUNTIME_RTL := rtl/$(RUNTIME_TOP).v rtl/ulx5m_usb_dfu_runtime.v $(NATIVE_RTL) rtl/ulx5m_normal_boot_reset.v \
   rtl/sysmgr_gatemate.v rtl/soc_bridge.v rtl/soc_bram.v rtl/soc_mem_response_reg.v \
   rtl/soc_serv_cpu.v rtl/ulx5m_cfg_autoboot_25.v $(MISC_RTL) \
   $(wildcard cores/usb/rtl/*.v) $(SERV_RTL)
-RUNTIME_INPUTS := $(RUNTIME_RTL) $(wildcard cores/usb/rtl/*.vh) \
+RUNTIME_INPUTS := $(BRAM_CHECK) $(RUNTIME_RTL) $(wildcard cores/usb/rtl/*.vh) \
   $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
   fw/bin2hex.py fw/Makefile.ulx5m-gs $(RUNTIME_FW) $(RUNTIME_CMD) $(MC) \
   $(RUNTIME_CCF) $(SDC) $(RUNTIME_CLI) tests/cfgcmd_codec.py $(CLI) \
@@ -433,6 +435,7 @@ runtime-secondary-build: runtime-secondary-test verify-serv $(SERV_RTL) $(MC) $(
 	  echo '[FAIL] Return ROM did not converge in 3 passes' >&2; exit 1
 
 runtime-secondary-qualify:
+	$(PYTHON) $(BRAM_CHECK) verify $(RUNTIME_BIT) $(RUNTIME_JSON) $(RUNTIME_FW)
 	$(PYTHON) $(RUNTIME_CLI) qualify --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD) \
 	  --json $(RUNTIME_JSON) --pnr-log $(RUNTIME_LOG) \
 	  --source-sha $(RUNTIME_RUN)/source.sha256 --stamp $(RUNTIME_RUN)/build.ok \
@@ -446,7 +449,7 @@ MAINT_JSON := $(MAINT_RUN)/$(TOP).json
 MAINT_LOG := $(MAINT_RUN)/pnr.log
 MAINT_SOURCE := $(MAINT_RUN)/source.sha256
 MAINT_STAMP := $(MAINT_RUN)/build.ok
-MAINT_INPUTS := $(SRC) $(wildcard cores/usb/rtl/*.vh) \
+MAINT_INPUTS := $(BRAM_CHECK) $(SRC) $(wildcard cores/usb/rtl/*.vh) \
   $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
   fw/bin2hex.py fw/Makefile.ulx5m-gs $(MAINT_FW) $(MC) $(CCF) $(SDC) \
   $(CLI) tests/cfgcmd_codec.py Makefile.ulx5m-gs
@@ -487,6 +490,7 @@ maintenance-build: maintenance-host-test verify-serv $(SERV_RTL) $(MC) $(MAINT_F
 	  $(MAKE) -f Makefile.ulx5m-gs maintenance-qualify SEED=$(SEED)
 
 maintenance-qualify:
+	$(PYTHON) $(BRAM_CHECK) verify $(MAINT_BIT) $(MAINT_JSON) $(MAINT_FW)
 	$(PYTHON) $(CLI) qualify-maintenance --bit $(MAINT_BIT) --json $(MAINT_JSON) \
 	  --pnr-log $(MAINT_LOG) --source-sha $(MAINT_SOURCE) --stamp $(MAINT_STAMP) \
 	  --seed $(SEED) --inputs $(MAINT_INPUTS)

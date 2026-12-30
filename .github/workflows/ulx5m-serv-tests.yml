@@ -73,13 +73,32 @@ jobs:
           set -euo pipefail
           make -C bootloader-serv -f Makefile.ulx5m-gs synth-check
           test -s bootloader-serv/build-ulx5m-gs/bootloader/top_ulx5m_gs_bootloader.json
-          echo 'Software regression tests, RTL checks and FPGA synthesis passed. Routing, timing closure, bitstream generation and hardware operation were not tested.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Software regression tests, RTL checks and FPGA synthesis passed. This synthesis step alone does not test routing, timing closure, packing or hardware.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build and qualify runtime-capable primary
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C bootloader-serv -f Makefile.ulx5m-gs build qualify DFU_FULL_IMAGE=1 RUNTIME_WINDOW=1 SEED=160
+
+      - name: Build and qualify USB runtime secondary
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C bootloader-serv -f Makefile.ulx5m-gs runtime-secondary-build runtime-secondary-qualify SEED=160 NEXTPNR_EXTRA_ARGS=--tmg-ripup
+
+      - name: Build and qualify SRAM-only maintenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C bootloader-serv -f Makefile.ulx5m-gs maintenance-build maintenance-qualify SEED=160 NEXTPNR_EXTRA_ARGS=--tmg-ripup
+          (cd bootloader-serv && python3 tests/check_ulx5m_bram.py)
 
       - name: Build and qualify isolated startup diagnostic
         shell: bash
         run: |
           set -euo pipefail
-          make -C bootloader-serv -f Makefile.ulx5m-gs build qualify STARTUP_DIAG=1 DFU_FULL_IMAGE=1 RUNTIME_WINDOW=1 SEED=160
+          make -C bootloader-serv -f Makefile.ulx5m-gs build qualify STARTUP_DIAG=1 DFU_FULL_IMAGE=1 RUNTIME_WINDOW=1 SEED=160 HEAP_BETA=0.5
 
       - name: Upload startup diagnostic only after qualification
         uses: actions/upload-artifact@v7

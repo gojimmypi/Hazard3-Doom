@@ -50,10 +50,19 @@ module ulx5m_usb_dfu_runtime #(
     localparam integer WB_N = 5;
     localparam integer WB_DW = 32;
     localparam integer WB_AW = 16;
-    wire clk48, fw_reset;
+    wire clk48, reset, fw_reset;
+    wire bram_init_ready, bram_init_failed;
     sysmgr_gatemate clocks (
         .clk_in(clk25), .rst_in(1'b0), .clk_25m(clk_app),
-        .clk_48m(clk48), .rst_out(fw_reset), .locked()
+        .clk_48m(clk48), .rst_out(reset), .locked()
+    );
+
+    // Restart the copy on clock reset. Keep SERV, USB attach and the return
+    // request in reset until the entire RAM has passed readback.
+    ulx5m_normal_boot_reset runtime_reset_i (
+        .clk(clk48), .rst(reset),
+        .mode_valid(bram_init_ready && !bram_init_failed),
+        .fw_reset(fw_reset)
     );
 
     wire mem_valid, mem_instr, mem_ready;
@@ -122,12 +131,13 @@ module ulx5m_usb_dfu_runtime #(
         .clk(clk48), .rst(fw_reset)
     );
 
-    // Firmware is compiled into this word-addressed RAM image before
+    // Firmware is compiled into a read-only initialization ROM before
     // GateMate synthesis. No ECP5 ecpbram patching is needed.
-    soc_bram #(.AW(RAM_AW), .INIT_FILE(FW_IMAGE)) bram_i (
+    soc_bram_gatemate #(.AW(RAM_AW), .INIT_FILE(FW_IMAGE)) bram_i (
         .addr(bram_addr), .rdata(bram_rdata),
         .wdata(bram_wdata), .wmsk(bram_wmsk),
-        .we(bram_we), .clk(clk48)
+        .we(bram_we), .clk(clk48), .rst(reset),
+        .ready(bram_init_ready), .failed(bram_init_failed)
     );
 
     // Startup assembly writes LED witnesses here; the application owns LEDs.

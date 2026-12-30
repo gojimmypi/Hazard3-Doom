@@ -35,7 +35,7 @@ def sample_netlist():
         'clocks.cfg_clock_i': {'type': 'CC_BUFG',
                                'connections': {'I': [2], 'O': [3]}},
         'clocks.pll_i': {'type': 'CC_PLL_ADV',
-                         'parameters': {bank: format(0x01cb01106400140508103082, '096b')
+                         'parameters': {bank: format(0x01cb01106400640408206082, '096b')
                                         for bank in ('PLL_CFG_A', 'PLL_CFG_B')},
                          'connections': {'CLK_REF': [2], 'CLK0': [4]}},
         'clocks.bufg_i': {'type': 'CC_BUFG',
@@ -256,12 +256,19 @@ class BootloaderOffline(unittest.TestCase):
                         self.assertEqual(main(base + ['--check-convergence']), 1)
 
     def test_exact_usb_pll_guard(self):
-        for failure in ('legacy', 'wrong-a', 'wrong-b', 'missing', 'extra'):
+        for failure in ('legacy', 'old-a', 'old-b', 'old-both',
+                        'wrong-a', 'wrong-b', 'missing', 'extra'):
             data = sample_netlist()
             cells = data['modules']['top_ulx5m_gs_bootloader']['cells']
             pll = cells['clocks.pll_i']
             if failure == 'legacy':
                 pll['type'] = 'CC_PLL'
+            elif failure.startswith('old-'):
+                old = format(0x01cb01106400140508103082, '096b')
+                if failure in ('old-a', 'old-both'):
+                    pll['parameters']['PLL_CFG_A'] = old
+                if failure in ('old-b', 'old-both'):
+                    pll['parameters']['PLL_CFG_B'] = old
             elif failure == 'wrong-a':
                 pll['parameters']['PLL_CFG_A'] = '0' * 96
             elif failure == 'wrong-b':
@@ -371,6 +378,10 @@ class BootloaderOffline(unittest.TestCase):
             directory = root / 'bin'
             directory.mkdir()
             primary, secondary = (installer.packaged_image(role) for role in ('primary', 'secondary'))
+            self.assertEqual((len(primary), sha(primary)), (421539,
+                'a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5'))
+            self.assertEqual((len(secondary), sha(secondary)), (340730,
+                '940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc'))
             for role, data in (('primary', primary), ('secondary', secondary)):
                 name, _, expected = installer.PACKAGED[role]
                 (directory / name).write_bytes(data)
@@ -391,6 +402,9 @@ class BootloaderOffline(unittest.TestCase):
                 with self.assertRaises(OSError):
                     installer.packaged_image('primary')
                 # Wrong role, or a replacement plus regenerated inventory, cannot pass.
+                path.write_bytes(bytes([primary[0] ^ 1]) + primary[1:])
+                with self.assertRaisesRegex(ValueError, 'trusted release'):
+                    installer.packaged_image('primary')
                 path.write_bytes(secondary)
                 with self.assertRaisesRegex(ValueError, 'trusted release'):
                     installer.packaged_image('primary')

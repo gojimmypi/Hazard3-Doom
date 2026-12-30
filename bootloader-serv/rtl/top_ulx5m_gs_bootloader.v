@@ -69,6 +69,7 @@ module top_ulx5m_gs_bootloader (
     );
 
     wire fw_reset;
+    wire bram_init_ready, bram_init_failed;
     wire [7:0] fw_led_n;
     wire mode_valid, dfu_selected, btn2_pressed, dfu_enable;
     wire btn2_selected, dfu_claimed;
@@ -91,7 +92,7 @@ module top_ulx5m_gs_bootloader (
     // CPU and BRAM register enables. Assertion is asynchronous; only
     // deassertion waits for the 48 MHz clock after BTN2 selection latches.
     ulx5m_normal_boot_reset normal_reset_i (
-        .clk(clk48), .rst(reset), .mode_valid(mode_valid),
+        .clk(clk48), .rst(reset), .mode_valid(mode_valid && bram_init_ready && !bram_init_failed),
         .fw_reset(fw_reset)
     );
     assign dfu_enable = mode_valid && dfu_selected && !reset;
@@ -191,10 +192,11 @@ module top_ulx5m_gs_bootloader (
 `else
     localparam FW_IMAGE = "build-ulx5m-gs/bootloader/ulx5m_bootloader.hex";
 `endif
-    soc_bram #(.AW(RAM_AW), .INIT_FILE(FW_IMAGE)) bram_i (
+    soc_bram_gatemate #(.AW(RAM_AW), .INIT_FILE(FW_IMAGE)) bram_i (
         .addr(bram_addr), .rdata(bram_rdata),
         .wdata(bram_wdata), .wmsk(bram_wmsk),
-        .we(bram_we), .clk(clk48)
+        .we(bram_we), .clk(clk48), .rst(reset),
+        .ready(bram_init_ready), .failed(bram_init_failed)
     );
 
     // Peripheral 0: minimal LED/button register block, without ECP5 pads.
