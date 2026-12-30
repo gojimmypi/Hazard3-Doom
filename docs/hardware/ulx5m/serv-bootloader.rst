@@ -834,8 +834,8 @@ the descriptors instead (with appropriate USB permissions).
 See Microsoft's `USBView source (DisplayHidDescriptor) <https://github.com/microsoft/Windows-driver-samples/blob/main/usb/usbview/display.c>`_
 for the HID decoding implementation.
 
-Qualification reference
------------------------
+Historical qualification reference (October 2026)
+-------------------------------------------------
 
 .. list-table:: Reference configuration and image checksums
    :header-rows: 1
@@ -849,7 +849,7 @@ Qualification reference
      - 420,175 bytes; SHA-256 ``c73b8d6fe1ac1150ad3e3bba72c6d64664ee495185fade339f188f628dcfe167``
    * - Known-good native walking-LED secondary
      - 3,026 bytes; SHA-256 ``68e15779871aa50d23ccb9cd52d458d072c0ca963310b2c74a96bde2861489dd``
-   * - Two matching current pre-write 4 MiB backups
+   * - Two matching historical pre-write 4 MiB backups
      - SHA-256 ``3aa6280fd96de3c00ef844a2f0298a919f7cea9311d5a267ee0be85bc4375c78``; ``../ulx5m-prewrite-readonly-20261030-FN1nVy/``
    * - Two matching post-write 4 MiB JTAG dumps
      - Same SHA-256; ``../ulx5m-postwrite-readonly-20261030-fiHyVE/``
@@ -871,7 +871,7 @@ Related documentation
   older ULX5M development context; do not apply their flash addresses to V005.
 
 V005 clean-start JTAG and volatile primary
------------------------------------------
+------------------------------------------
 
 GateMate DS1001 section 3.4.1 (repository copy
 ``docs/ds1001-gatemate1-datasheet-latest.pdf``) specifies that global reset
@@ -892,8 +892,32 @@ can retain events from different times. DS1001 Table 3.3 discounts short
 failure pulses and cautions about CFG_DONE in user mode. LED history
 cannot qualify a transfer or diagnose supply, strap or backfeed faults.
 
-The following is a single diagnostic experiment requiring operator
-authorization. Use one V005, one 1.8 V Tigard, common ground, four JTAG
+.. warning::
+
+   The primary-specific experiment below is historical and is not ready
+   to run against the current canonical primary. The wrapper pins SHA-256
+   ``449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4``
+   and expects idle FWTF. Do not bypass the hash check or substitute a
+   new checksum without qualifying the expected USB behavior.
+
+The December 2026 canonical artifacts (PR #42) are:
+
+* ``bin/fpga_ulx5m_gs_bootloader.bit``: SHA-256
+  ``a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5``.
+* ``bin/fpga_ulx5m_gs_runtime.bit``: SHA-256
+  ``940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc``.
+
+The general-purpose volatile loader in ``openocd/ulx5m-sram.cfg``
+(PR #41) is separate from this primary-specific diagnostic. Its physical
+BRAM diagnostic results do not qualify the additional primary USB checks.
+Windows OpenOCD invoked from WSL1 has been used for the general-purpose
+loader; that does not qualify this native Linux Python/PyUSB wrapper.
+WSL1 does not provide native Linux USB access. Keep JP1 closed and follow
+:doc:`hardware-test-preflight` before any authorized hardware experiment.
+
+The following records the proposed single diagnostic experiment. It
+requires operator authorization and reconciliation of the image and USB
+checks before execution. Use one V005, one 1.8 V Tigard, common ground, four JTAG
 signals, no reset wiring. Keep the analyzer arrangement constant. Remove
 power from both, set SW1 ON/ON while unpowered, power the board first,
 then Tigard. Leave BTN2 released. Use native Linux, Python with PyUSB and
@@ -904,7 +928,7 @@ From the repository root, substitute the known physical USB path for 1-1.
    once. A clean 1 MHz scan, exact 0x20000001 and successful IR/setup are
    prerequisites in the same process as the sole SRAM transfer. The
    wrapper stages a hash-checked copy. It checks USB once four seconds
-   later, claims revision 0002 and requires retained dfuIDLE and idle FWTF
+   later, claims the device and requires retained dfuIDLE and idle FWTF
    after 16 seconds. Stop on any failure. A transfer message alone proves
    neither startup nor USB function.
 #. With power unchanged run ``python3 -B openocd/ulx5m-primary.py`` once.
