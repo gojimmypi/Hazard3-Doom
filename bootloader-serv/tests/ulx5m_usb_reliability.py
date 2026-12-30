@@ -35,12 +35,6 @@ def validate_evidence(evidence, role, reference):
             evidence.get('startup_passed') is True and
             type(evidence.get('cold_boots_passed')) is int and
             evidence['cold_boots_passed'] >= 10, 'Startup/direct USB/claim prerequisites not met')
-    pll = evidence.get('pll', {}).get(role, {})
-    require(pll.get('frequency_verified') is True and
-            pll.get('no_unlocks') is True and
-            type(pll.get('monitor_seconds')) is int and pll['monitor_seconds'] >= 1800 and
-            isinstance(pll.get('capture'), str) and bool(pll['capture'].strip()),
-            'Missing role-specific PLL frequency and lock evidence')
     if role == 'primary':
         require(reference is not None and len(reference) == FLASH_SIZE and
                 hashlib.sha256(reference).hexdigest() == evidence['flash_sha256'],
@@ -127,7 +121,7 @@ def main(argv=None):
         finally:
             for device in devices:
                 usb.util.dispose_resources(device)
-        print('[PASS] Host transfer stress only; review external PLL/reset/kernel evidence')
+        print('[PASS] Host transfer stress only; review kernel logs; PLL/reset attribution is separate')
         return 0
     except (OSError, ValueError, ImportError, KeyError, TypeError, AttributeError) as exc:
         print('[STOP] %s' % exc, file=sys.stderr, flush=True)

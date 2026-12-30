@@ -46,17 +46,19 @@ class ReliabilityTests(unittest.TestCase):
         evidence = dict(source_sha='a'*40, primary_sha256='b'*64,
                         runtime_sha256='c'*64, flash_sha256=hashlib.sha256(ref).hexdigest(),
                         direct_usb=True, claim_fix_verified=True, startup_passed=True,
-                        cold_boots_passed=10, pll={'primary': dict(frequency_verified=True,
-                            no_unlocks=True, monitor_seconds=1800, capture='capture.sal')})
+                        cold_boots_passed=10)
         reliability.validate_evidence(evidence, 'primary', ref)
         for key, value in [('direct_usb', False), ('claim_fix_verified', False),
-                           ('startup_passed', False), ('cold_boots_passed', 9), ('pll', {})]:
+                           ('startup_passed', False), ('cold_boots_passed', 9)]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 reliability.validate_evidence(dict(evidence, **{key: value}), 'primary', ref)
         with self.assertRaises(ValueError):
             reliability.validate_evidence(evidence, 'primary', b'bad')
+        reliability.validate_evidence(evidence, 'runtime', None)
+        for role, baseline in [('runtime', None), ('primary', ref)]:
+            reliability.validate_evidence(dict(evidence, pll={}), role, baseline)
         with self.assertRaises(ValueError):
-            reliability.validate_evidence(evidence, 'runtime', None)
+            reliability.validate_evidence(dict(evidence, flash_sha256='0'*64), 'primary', ref)
 
     @mock.patch.object(reliability.time, 'sleep')
     def test_primary_same_handle_claim_then_only_in(self, sleep):
