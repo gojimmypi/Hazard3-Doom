@@ -267,6 +267,42 @@ phosphor treatment. No web font is downloaded. If an IBM/VGA or VT220-style font
 is already installed locally it is preferred; otherwise the page falls back to
 Lucida Console / Courier New / monospace.
 
+## ULX4M and ULX5M-GS USB DFU detection
+
+The separate **FPGA USB DFU** panel provides read-only detection for ULX4M-LD,
+ULX4M-LS and ULX5M-GS. Select the board, enter the installed bootloader's DFU
+mode, then click **Connect and probe USB DFU**. Both board families use
+`1d50:614b`; the browser checks the DFU-mode interface and product descriptor,
+but these descriptors alone do not establish hardware identity.
+
+For ULX4M, ordinary DFU exposes alternate 0 for the user image. The probe
+rejects the bootloader-upgrade alternate 5. For ULX5M-GS, the existing read-only
+vendor status request distinguishes the golden FWTN primary from the opt-in
+FWTF secondary writer. An unrecognized response or product descriptor is not
+treated as successful identification.
+
+The browser does not send DFU downloads, erase commands, detach requests or
+reconfiguration commands. Use the established native programming tools and
+board-specific documentation for image installation. The existing ULX3S
+WebUSB JTAG flasher and UART uploaders are unchanged.
+
+Run the offline descriptor, profile and mocked USB transaction tests with the same local HTTP server
+used for the Device Tool (see Run locally). Open
+`http://localhost:8000/tests/test-dfu-probe.html` in Chrome or Edge (adjust
+the port if needed). The expected summary is `22 passed, 0 failed`.
+No USB device, Node.js, npm or additional test packages are required.
+Cancelling the chooser reports USB selection cancelled and restores the controls;
+errors after selection remain diagnostics.
+
+Physical qualification (2026-12-30, D7, native Ubuntu, Chrome
+159.0.8154.112, ULX5M-GS V005, tested commit `4d5a268`): runtime revision
+0100 rejected; BTN2 cold boot revision 0002 detected as FWTF via vendor IN;
+ULX4M selection rejected the ULX5M; chooser cancellation restored controls.
+Normal power cycle restored revision 0100 (final walking LEDs not confirmed).
+No flash writes, FPGA programming or USB permission changes were performed.
+Physical ULX4M, FWTN, Windows USB and ULX3S JTAG/UART transfers remain untested
+in this session; Windows and Linux UI checks are not transfer qualification.
+
 ## FPGA web flasher
 
 The page now includes a collapsible **FPGA web flasher** in the Serial connection panel. It is independent of the Hazard3 UART terminal: the UART continues to use Web Serial and the external USB-to-UART adapter, while FPGA programming uses WebUSB and the ULX3S `US1` FT231X interface.
