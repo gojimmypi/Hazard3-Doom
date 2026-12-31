@@ -1,0 +1,10 @@
+{
+  "source_sha": "914447610b705d12c2132ba6f2cfd25785708761",
+  "primary_sha256": "a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5",
+  "runtime_sha256": "940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc",
+  "flash_sha256": "593758ee709d17417ab9eeb33d7d4abd43d4de39fec9769c7893b3c9af6be4a7",
+  "direct_usb": true,
+  "claim_fix_verified": true,
+  "startup_passed": true,
+  "cold_boots_passed": 11
+}
