@@ -394,6 +394,7 @@ runtime-host-test: | $(RUNTIME_RUN)
 	  tests/test-ulx5m-dfu-runtime.c
 	$(RUNTIME_RUN)/test-runtime
 	$(PYTHON) tests/test_ulx5m_runtime.py
+	$(PYTHON) tests/test_ulx5m_usb_reliability.py
 
 runtime-secondary-test: runtime-host-test native-secondary-test | $(RUNTIME_RUN)
 	$(PYTHON) $(RUNTIME_CLI) bootstrap --hex $(RUNTIME_RUN)/return-test.hex
