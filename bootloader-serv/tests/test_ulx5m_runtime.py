@@ -82,6 +82,33 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'address zero'):
             updater.check_image(runtime_image(0x201000), runtime_image=True)
 
+    def test_runtime_update_claims_same_device_before_mutation(self):
+        image = runtime_image()
+        dev = FakeDevice(runtime.PRIMARY_REVISION, 2)
+        core = SimpleNamespace(find=mock.Mock(return_value=[dev]))
+        usb = SimpleNamespace(core=core)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'runtime.bit'
+            path.write_bytes(image)
+            argv = ['--runtime-image', '--image', str(path), '--execute',
+                    '--confirm', updater.CONFIRM, '--expected-sha256',
+                    updater.hashlib.sha256(image).hexdigest()]
+            def checked_update(device, data, **kwargs):
+                self.assertIs(device, dev)
+                self.assertEqual(dev.calls, ['configure',
+                    (0x40, 0x70, 0x554c, 0, b''), (0xa1, 5, 0, 0, 1)])
+                return updater.hashlib.sha256(data).hexdigest()
+            with mock.patch.dict(sys.modules, {'usb': usb, 'usb.core': core}), \
+                    mock.patch.object(updater, 'update', side_effect=checked_update) as update:
+                self.assertEqual(updater.main(argv), 0)
+                update.assert_called_once()
+                core.find.assert_called_once()
+            with mock.patch.dict(sys.modules, {'usb': usb, 'usb.core': core}), \
+                    mock.patch.object(dev, 'ctrl_transfer', side_effect=OSError(32, 'Pipe error')), \
+                    mock.patch.object(updater, 'update') as update:
+                self.assertEqual(updater.main(argv), 1)
+                update.assert_not_called()
+
     def test_same_port_handoff(self):
         app = FakeDevice(runtime.RUNTIME_REVISION, 1)
         primary = FakeDevice(runtime.PRIMARY_REVISION, 2)

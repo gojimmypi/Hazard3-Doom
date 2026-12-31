@@ -481,6 +481,19 @@ the bundled JTAG tool; physical qualification is separate. Source-build
 commands require WSL or native Linux. `--help` lists all stages. Run the offline orchestration tests with
 `python3 scripts/test-install-ulx5m-runtime.py`.
 
+For a **designated blank board only**, the experimental `bootstrap-blank`
+stage bypasses the intermittent SRAM startup path. It requires two complete
+matching all-FF JTAG backups, the exact packaged primary, the pinned
+programmer identity, and separate primary-write authorization. It does not
+bulk erase a provisioned board. Use
+`finish-bootstrap --bootstrap-session <session> --verify-only` to validate
+the flash-booted primary over native USB against the entire expected flash
+before authorizing any secondary write. The same command without
+`--verify-only` repeats that check and requests separate runtime-write
+authorization. This alternative installation path is not yet physically
+qualified; retain all evidence and stop on any discrepancy. See the
+[ULX5M bootloader guide](../docs/hardware/ulx5m/serv-bootloader.rst).
+
 For USB-only return, use `python3 scripts/factory-install-ulx5m-bootloader.py enter-dfu --verbose`
 from WSL or `py -3 scripts/factory-install-ulx5m-bootloader.py enter-dfu --verbose` from Windows.
 Windows uses a fresh native Python/libusb process for each rediscovery attempt

@@ -1,0 +1,57 @@
+name: ULX5M POR pin safety
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  por-pin:
+    name: Reserve IO_WA_A3 (POR_EN)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Test checker and audit tracked constraints
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s .github/scripts -p 'test_ulx5m_por_pin.py' -v
+          test -s third_party/Hazard3/example_soc/synth/fpga_ulx5m_gs.ccf
+          # Include new CCFs, including diagnostic overlays and the pinned submodule.
+          { find bootloader bootloader-serv -type f -name '*.ccf' -print0; find third_party/Hazard3 -type f -iname '*ulx5m*.ccf' -print0; } |
+            xargs -0 -r -n1 python3 scripts/check-ulx5m-por-pin.py --ccf
+
+      - uses: YosysHQ/setup-oss-cad-suite@v4
+        with:
+          version: '2026-12-05'
+          github-token: ${{ github.token }}
+          python-override: true
+
+      - name: Verify actual GateMate packing detects forbidden output
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}"
+          printf '%s\n' 'module top(input wire btn, output wire led); assign led = btn; endmodule' > por-test.v
+          yosys -p 'read_verilog por-test.v; synth_gatemate -top top -luttree -nomx8 -json por-test.json'
+          printf '%s\n' 'Pin_in "btn" Loc = "IO_SB_A8";' 'Pin_out "led" Loc = "IO_SB_A0";' > safe.ccf
+          printf '%s\n' 'Pin_in "btn" Loc = "IO_SB_A8";' 'Pin_out "led" Loc = "IO_WA_A3";' > unsafe.ccf
+          nextpnr-himbaechel --device CCGM1A1 --json por-test.json -o ccf=safe.ccf -o out=safe.txt --pack-only -l safe.log
+          python3 "${GITHUB_WORKSPACE}/scripts/check-ulx5m-por-pin.py" --ccf safe.ccf --pnr-log safe.log
+          nextpnr-himbaechel --device CCGM1A1 --json por-test.json -o ccf=unsafe.ccf -o out=unsafe.txt --pack-only -l unsafe.log
+          if python3 "${GITHUB_WORKSPACE}/scripts/check-ulx5m-por-pin.py" --pnr-log unsafe.log; then
+            echo 'ERROR: Unsafe packed design was accepted' >&2
+            exit 1
+          fi
+          # Ensure rejection was due to the physical pad, not missing evidence.
+          grep -E "Constraining .* to pad 'IO_WA_A3'" unsafe.log
+          echo 'Safe design accepted and unsafe output rejected; no bitstreams generated or loaded.'

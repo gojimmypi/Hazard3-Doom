@@ -1,0 +1,15 @@
+
+# Diagnostic-only overlay for ULX5M V005 GPIO header (nominal 1.8 V).
+# Verify the carrier wiring and voltage before connecting probes.
+# GPIO17, header 11
+Pin_out "startup_diag[0]" Loc = "IO_NA_A6";
+# GPIO27, header 13
+Pin_out "startup_diag[1]" Loc = "IO_NA_A8";
+# GPIO22, header 15
+Pin_out "startup_diag[2]" Loc = "IO_NA_B8";
+# GPIO23, header 16
+Pin_out "startup_diag[3]" Loc = "IO_NA_B7";
+# GPIO24, header 18
+Pin_out "startup_diag[4]" Loc = "IO_NB_B0";
+# GPIO25, header 22
+Pin_out "startup_diag[5]" Loc = "IO_NB_A0";

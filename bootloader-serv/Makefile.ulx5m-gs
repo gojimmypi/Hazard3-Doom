@@ -24,30 +24,53 @@ RUNTIME_WINDOW ?= 0
 ifneq ($(filter-out 0 1,$(RUNTIME_WINDOW)),)
 $(error RUNTIME_WINDOW must be 0 or 1)
 endif
-FW_PROFILE := $(if $(filter 1,$(DFU_FULL_IMAGE)),FWTF,FWTN)$(if $(filter 1,$(RUNTIME_WINDOW)),-RUNTIME,)
+STARTUP_DIAG ?= 0
+ifneq ($(filter-out 0 1,$(STARTUP_DIAG)),)
+$(error STARTUP_DIAG must be 0 or 1)
+endif
+ifeq ($(STARTUP_DIAG),1)
+ifneq ($(DFU_FULL_IMAGE)$(RUNTIME_WINDOW),11)
+$(error STARTUP_DIAG requires DFU_FULL_IMAGE=1 RUNTIME_WINDOW=1)
+endif
+ifneq ($(filter-out build qualify synth-check show-settings startup-diagnostic-test,$(MAKECMDGOALS)),)
+$(error STARTUP_DIAG is limited to offline diagnostic build and qualification)
+endif
+endif
+FW_PROFILE := $(if $(filter 1,$(DFU_FULL_IMAGE)),FWTF,FWTN)$(if $(filter 1,$(RUNTIME_WINDOW)),-RUNTIME,)$(if $(filter 1,$(STARTUP_DIAG)),-STARTUP-DIAG,)
 # Set the top parameter before elaboration; a separate hierarchy -chparam
 # pass can collide with synth_gatemate hierarchy elaboration in Yosys.
-PRIMARY_DEFINE := -DULX5M_RUNTIME_WINDOW=$(RUNTIME_WINDOW)
+PRIMARY_DEFINE := -DULX5M_RUNTIME_WINDOW=$(RUNTIME_WINDOW) $(if $(filter 1,$(STARTUP_DIAG)),-DULX5M_STARTUP_DIAG=1,)
 NEXTPNR_EXTRA_ARGS ?=
 SERV_DIR ?= third_party/serv
 SERV_TAG := 1.4.0
 SERV_COMMIT := 7d9cde4
 OUT := build-ulx5m-gs
+ifeq ($(STARTUP_DIAG),1)
+RUN := $(OUT)/startup-diagnostic
+else
 RUN := $(OUT)/bootloader
+endif
 TOP := top_ulx5m_gs_bootloader
-CCF := data/ulx5m-gs.ccf
+BASE_CCF := data/ulx5m-gs.ccf
+DIAG_PINOUT := data/ulx5m-gs-startup-diagnostic.ccf
+CCF := $(if $(filter 1,$(STARTUP_DIAG)),$(RUN)/startup-diagnostic.ccf,$(BASE_CCF))
 SDC := data/ulx5m-gs.sdc
 MC := $(OUT)/usb_trans_mc.hex
 FW := $(RUN)/ulx5m_bootloader.hex
 CMD := $(RUN)/cmd.hex
 JSON := $(RUN)/$(TOP).json
 IMPL := $(RUN)/$(TOP).txt
+ifeq ($(STARTUP_DIAG),1)
+BIT := $(RUN)/$(TOP)-STARTUP-DIAGNOSTIC.bit
+else
 BIT := $(RUN)/$(TOP)-PACK-ONLY.bit
+endif
 LOG := $(RUN)/pnr.log
 SOURCE := $(RUN)/source.sha256
 STAMP := $(RUN)/build.ok
 SERV_STAMP := $(OUT)/serv-pinned.stamp
 CLI := tests/ulx5m_bootloader.py
+BRAM_CHECK := tests/check_ulx5m_bram.py
 
 # Independent, source-backed native LED secondary; never flash this target.
 NATIVE_TOP := top_ulx5m_gs_secondary
@@ -81,10 +104,13 @@ SRC := rtl/top_ulx5m_gs_bootloader.v rtl/soc_ulx5m_misc.v \
   rtl/ulx5m_btn2_boot_select.v rtl/ulx5m_normal_boot_reset.v \
   rtl/ulx5m_cfg_autoboot_25.v rtl/ulx5m_dfu_entry_window.v $(MISC_RTL) \
   $(wildcard cores/usb/rtl/*.v) $(SERV_RTL)
-FINGERPRINT := $(SRC) $(wildcard cores/usb/rtl/*.vh) \
+ifeq ($(STARTUP_DIAG),1)
+SRC += rtl/ulx5m_startup_diagnostic.v
+endif
+FINGERPRINT := $(BRAM_CHECK) $(SRC) $(wildcard cores/usb/rtl/*.vh) \
   $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
   fw/bin2hex.py fw/Makefile.ulx5m-gs $(FW) $(CMD) $(MC) \
-  $(CCF) $(SDC) $(CLI) tests/cfgcmd_codec.py \
+  $(CCF) $(if $(filter 1,$(STARTUP_DIAG)),$(BASE_CCF) $(DIAG_PINOUT),) $(SDC) $(CLI) tests/cfgcmd_codec.py \
   Makefile.ulx5m-gs
 
 .PHONY: help prepare test test-host test-rtl verify-serv synth-check show-settings build qualify clean force-generated native-secondary-test native-secondary-build native-secondary-qualify
@@ -96,7 +122,13 @@ help:
 	@echo 'Native source candidate: native-secondary-build SEED=160 | native-secondary-qualify SEED=160'
 	@echo 'Experimental USB runtime: runtime-host-test | runtime-secondary-test | runtime-secondary-build | runtime-secondary-qualify'
 	@echo 'Experimental primary: build RUNTIME_WINDOW=1 | qualify RUNTIME_WINDOW=1'
+	@echo 'Startup diagnostic only: build qualify STARTUP_DIAG=1 DFU_FULL_IMAGE=1 RUNTIME_WINDOW=1'
 	@echo 'SRAM maintenance (never flash): maintenance-host-test | maintenance-build SEED=160 | maintenance-qualify SEED=160'
+
+ifeq ($(STARTUP_DIAG),1)
+$(CCF): $(BASE_CCF) $(DIAG_PINOUT) | $(RUN)
+	cat $^ > $@
+endif
 
 $(OUT) $(RUN) $(NATIVE_RUN):
 	@mkdir -p $@
@@ -188,7 +220,15 @@ test-host: | $(OUT)
 	  tests/ulx5m-at25ql321-mock.c tests/test-ulx5m-serv-at25ql321-chain.c
 	$(OUT)/test-dfu-full-vendor
 
-test-rtl: prepare
+# The clock witnesses are deliberately independent of both observed resets.
+.PHONY: startup-diagnostic-test
+startup-diagnostic-test: | $(OUT)
+	$(PYTHON) tests/test_ulx5m_startup_diagnostic.py
+	$(IVERILOG) -g2012 -s tb_ulx5m_startup_diagnostic -o $(OUT)/startup-diagnostic-test.vvp \
+	  rtl/ulx5m_startup_diagnostic.v tests/tb_ulx5m_startup_diagnostic.v
+	$(VVP) $(OUT)/startup-diagnostic-test.vvp
+
+test-rtl: prepare startup-diagnostic-test
 	@command -v '$(IVERILOG)' >/dev/null || { echo '[FAIL] iverilog required' >&2; exit 1; }
 	@command -v '$(VVP)' >/dev/null || { echo '[FAIL] vvp required' >&2; exit 1; }
 	$(IVERILOG) -g2012 -s tb_ulx5m_cfg_autoboot_25 -o $(OUT)/cfg25.vvp \
@@ -224,6 +264,8 @@ show-settings:
 	@echo 'SEED=$(SEED)'
 	@echo 'DFU_FULL_IMAGE=$(DFU_FULL_IMAGE) ($(FW_PROFILE))'
 	@echo 'RUNTIME_WINDOW=$(RUNTIME_WINDOW)'
+	@echo 'STARTUP_DIAG=$(STARTUP_DIAG)'
+	@echo 'PRIMARY_BIT=$(BIT)'
 	@echo 'HEAP_BETA=$(HEAP_BETA)'
 	@echo 'NEXTPNR_EXTRA_ARGS=$(NEXTPNR_EXTRA_ARGS)'
 	@echo 'YOSYS=$(YOSYS)'
@@ -233,7 +275,12 @@ show-settings:
 # The embedded handoff command is derived from the actual packed image.
 # Repack deterministically until it agrees or fail closed. A failed route
 # cannot leave behind a stale, apparently qualified bitstream.
-build: test verify-serv $(SERV_RTL) $(MC) $(FW)
+ifeq ($(STARTUP_DIAG),1)
+build: startup-diagnostic-test verify-serv $(SERV_RTL) $(MC) $(FW) $(CCF)
+else
+build: test verify-serv $(SERV_RTL) $(MC) $(FW) $(CCF)
+endif
+build:
 	@set -eu; \
 	  for tool in '$(YOSYS)' '$(NEXTPNR)' '$(GMPACK)'; do \
 	    command -v "$$tool" >/dev/null || { echo "[FAIL] Missing $$tool" >&2; exit 1; }; \
@@ -252,12 +299,16 @@ build: test verify-serv $(SERV_RTL) $(MC) $(FW)
 	      -o ccf=$(abspath $(CCF)) -o out=$(abspath $(IMPL)) \
 	      --sdc $(abspath $(SDC)) --router router2 \
 	      --placer-heap-beta=$(HEAP_BETA) $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(LOG)); \
+	    $(PYTHON) ../scripts/check-ulx5m-por-pin.py --ccf $(CCF) --pnr-log $(LOG); \
 	    $(GMPACK) --reconfig --bootaddr 2101248 \
 	      $(abspath $(IMPL)) $(abspath $(BIT)); \
-	    if $(PYTHON) $(CLI) derive --bit $(BIT) --hex $(CMD) --check; then \
+	    if $(PYTHON) $(CLI) derive --bit $(BIT) --hex $(CMD) --check-convergence; then \
 	      $(PYTHON) $(CLI) fingerprint --output $(SOURCE) --inputs $(FINGERPRINT); \
 	      $(PYTHON) $(CLI) stamp --bit $(BIT) --output $(STAMP) --seed $(SEED) --profile $(FW_PROFILE); \
 	      echo '[PASS] Image-derived ROM matches packed primary'; exit 0; \
+	    else \
+	      rc=$$?; \
+	      if [ "$$rc" -ne 3 ]; then rm -f -- $(BIT) $(SOURCE) $(STAMP); exit "$$rc"; fi; \
 	    fi; \
 	    $(PYTHON) $(CLI) derive --bit $(BIT) --hex $(CMD) --write; \
 	  done; \
@@ -266,6 +317,7 @@ build: test verify-serv $(SERV_RTL) $(MC) $(FW)
 
 # Explicit, separate and repeatable verification of the completed build.
 qualify:
+	$(PYTHON) $(BRAM_CHECK) verify $(BIT) $(JSON) $(FW)
 	$(PYTHON) $(CLI) qualify --bit $(BIT) --hex $(CMD) \
 	  --json $(JSON) --pnr-log $(LOG) --source-sha $(SOURCE) \
 	  --stamp $(STAMP) --seed $(SEED) --profile $(FW_PROFILE) --inputs $(FINGERPRINT)
@@ -289,6 +341,7 @@ native-secondary-build: native-secondary-test
 	    -o ccf=$(abspath $(NATIVE_CCF)) -o out=$(abspath $(NATIVE_IMPL)) \
 	    --sdc $(abspath $(SDC)) --router router2 \
 	    --placer-heap-beta=$(HEAP_BETA) $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(NATIVE_LOG)); \
+	  $(PYTHON) ../scripts/check-ulx5m-por-pin.py --ccf $(NATIVE_CCF) --pnr-log $(NATIVE_LOG); \
 	  $(GMPACK) $(abspath $(NATIVE_IMPL)) $(abspath $(NATIVE_BIT)); \
 	  $(PYTHON) $(CLI) fingerprint --output $(NATIVE_SOURCE) --inputs $(NATIVE_INPUTS); \
 	  $(PYTHON) $(CLI) stamp --bit $(NATIVE_BIT) --output $(NATIVE_STAMP) --seed $(SEED); \
@@ -315,11 +368,11 @@ RUNTIME_BIT := $(RUNTIME_RUN)/$(RUNTIME_TOP)-SOURCE-CANDIDATE.bit
 RUNTIME_LOG := $(RUNTIME_RUN)/pnr.log
 RUNTIME_CCF := data/ulx5m-gs-runtime-secondary.ccf
 RUNTIME_CLI := tests/ulx5m_runtime.py
-RUNTIME_RTL := rtl/$(RUNTIME_TOP).v rtl/ulx5m_usb_dfu_runtime.v $(NATIVE_RTL) \
+RUNTIME_RTL := rtl/$(RUNTIME_TOP).v rtl/ulx5m_usb_dfu_runtime.v $(NATIVE_RTL) rtl/ulx5m_normal_boot_reset.v \
   rtl/sysmgr_gatemate.v rtl/soc_bridge.v rtl/soc_bram.v rtl/soc_mem_response_reg.v \
   rtl/soc_serv_cpu.v rtl/ulx5m_cfg_autoboot_25.v $(MISC_RTL) \
   $(wildcard cores/usb/rtl/*.v) $(SERV_RTL)
-RUNTIME_INPUTS := $(RUNTIME_RTL) $(wildcard cores/usb/rtl/*.vh) \
+RUNTIME_INPUTS := $(BRAM_CHECK) $(RUNTIME_RTL) $(wildcard cores/usb/rtl/*.vh) \
   $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
   fw/bin2hex.py fw/Makefile.ulx5m-gs $(RUNTIME_FW) $(RUNTIME_CMD) $(MC) \
   $(RUNTIME_CCF) $(SDC) $(RUNTIME_CLI) tests/cfgcmd_codec.py $(CLI) \
@@ -341,6 +394,7 @@ runtime-host-test: | $(RUNTIME_RUN)
 	  tests/test-ulx5m-dfu-runtime.c
 	$(RUNTIME_RUN)/test-runtime
 	$(PYTHON) tests/test_ulx5m_runtime.py
+	$(PYTHON) tests/test_ulx5m_usb_reliability.py
 
 runtime-secondary-test: runtime-host-test native-secondary-test | $(RUNTIME_RUN)
 	$(PYTHON) $(RUNTIME_CLI) bootstrap --hex $(RUNTIME_RUN)/return-test.hex
@@ -366,11 +420,15 @@ runtime-secondary-build: runtime-secondary-test verify-serv $(SERV_RTL) $(MC) $(
 	      -o ccf=$(abspath $(RUNTIME_CCF)) -o out=$(abspath $(RUNTIME_IMPL)) \
 	      --sdc $(abspath $(SDC)) --router router2 \
 	      --placer-heap-beta=$(HEAP_BETA) $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(RUNTIME_LOG)); \
+	    $(PYTHON) ../scripts/check-ulx5m-por-pin.py --ccf $(RUNTIME_CCF) --pnr-log $(RUNTIME_LOG); \
 	    $(GMPACK) --reconfig --bootaddr 0 $(abspath $(RUNTIME_IMPL)) $(abspath $(RUNTIME_BIT)); \
-	    if $(PYTHON) $(RUNTIME_CLI) derive --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD) --check; then \
+	    if $(PYTHON) $(RUNTIME_CLI) derive --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD) --check-convergence; then \
 	      $(PYTHON) $(CLI) fingerprint --output $(RUNTIME_RUN)/source.sha256 --inputs $(RUNTIME_INPUTS); \
 	      $(PYTHON) $(CLI) stamp --bit $(RUNTIME_BIT) --output $(RUNTIME_RUN)/build.ok --seed $(SEED); \
 	      $(MAKE) -f Makefile.ulx5m-gs runtime-secondary-qualify SEED=$(SEED); exit 0; \
+	    else \
+	      rc=$$?; \
+	      if [ "$$rc" -ne 3 ]; then rm -f -- $(RUNTIME_BIT) $(RUNTIME_RUN)/source.sha256 $(RUNTIME_RUN)/build.ok; exit "$$rc"; fi; \
 	    fi; \
 	    $(PYTHON) $(RUNTIME_CLI) derive --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD); \
 	  done; \
@@ -378,6 +436,7 @@ runtime-secondary-build: runtime-secondary-test verify-serv $(SERV_RTL) $(MC) $(
 	  echo '[FAIL] Return ROM did not converge in 3 passes' >&2; exit 1
 
 runtime-secondary-qualify:
+	$(PYTHON) $(BRAM_CHECK) verify $(RUNTIME_BIT) $(RUNTIME_JSON) $(RUNTIME_FW)
 	$(PYTHON) $(RUNTIME_CLI) qualify --bit $(RUNTIME_BIT) --hex $(RUNTIME_CMD) \
 	  --json $(RUNTIME_JSON) --pnr-log $(RUNTIME_LOG) \
 	  --source-sha $(RUNTIME_RUN)/source.sha256 --stamp $(RUNTIME_RUN)/build.ok \
@@ -391,7 +450,7 @@ MAINT_JSON := $(MAINT_RUN)/$(TOP).json
 MAINT_LOG := $(MAINT_RUN)/pnr.log
 MAINT_SOURCE := $(MAINT_RUN)/source.sha256
 MAINT_STAMP := $(MAINT_RUN)/build.ok
-MAINT_INPUTS := $(SRC) $(wildcard cores/usb/rtl/*.vh) \
+MAINT_INPUTS := $(BRAM_CHECK) $(SRC) $(wildcard cores/usb/rtl/*.vh) \
   $(wildcard fw/*.c) $(wildcard fw/*.h) fw/start.S fw/lnk-app.lds \
   fw/bin2hex.py fw/Makefile.ulx5m-gs $(MAINT_FW) $(MC) $(CCF) $(SDC) \
   $(CLI) tests/cfgcmd_codec.py Makefile.ulx5m-gs
@@ -425,12 +484,14 @@ maintenance-build: maintenance-host-test verify-serv $(SERV_RTL) $(MC) $(MAINT_F
 	    -o ccf=$(abspath $(CCF)) -o out=$(abspath $(MAINT_RUN)/$(TOP).txt) \
 	    --sdc $(abspath $(SDC)) --router router2 --placer-heap-beta=$(HEAP_BETA) \
 	    $(NEXTPNR_EXTRA_ARGS) --seed $(SEED) -l $(abspath $(MAINT_LOG)); \
+	  $(PYTHON) ../scripts/check-ulx5m-por-pin.py --ccf $(CCF) --pnr-log $(MAINT_LOG); \
 	  $(GMPACK) $(abspath $(MAINT_RUN)/$(TOP).txt) $(abspath $(MAINT_BIT)); \
 	  $(PYTHON) $(CLI) fingerprint --output $(MAINT_SOURCE) --inputs $(MAINT_INPUTS); \
 	  $(PYTHON) $(CLI) stamp --bit $(MAINT_BIT) --output $(MAINT_STAMP) --seed $(SEED) --profile FWPM; \
 	  $(MAKE) -f Makefile.ulx5m-gs maintenance-qualify SEED=$(SEED)
 
 maintenance-qualify:
+	$(PYTHON) $(BRAM_CHECK) verify $(MAINT_BIT) $(MAINT_JSON) $(MAINT_FW)
 	$(PYTHON) $(CLI) qualify-maintenance --bit $(MAINT_BIT) --json $(MAINT_JSON) \
 	  --pnr-log $(MAINT_LOG) --source-sha $(MAINT_SOURCE) --stamp $(MAINT_STAMP) \
 	  --seed $(SEED) --inputs $(MAINT_INPUTS)

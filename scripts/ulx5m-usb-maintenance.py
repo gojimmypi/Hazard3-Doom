@@ -6,6 +6,7 @@ The existing primary provides the native SPI reader. This utility never
 programs flash, sends DFU download requests, or uses the JTAG-SPI bypass.
 """
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import errno
 import hashlib
@@ -27,6 +28,9 @@ READ_SIZE = 32  # Existing firmware's vendor request limit, not EP0 packet size.
 SYNC = bytes.fromhex('d901ed96')
 JEDEC = b'A251\x1f\x42\x16'
 
+sys.path.insert(0, str(ROOT / 'bootloader-serv/tests'))
+from ulx5m_runtime import claim, control_transfer
+
 
 def require(condition, message):
     if not condition:
@@ -38,14 +42,14 @@ def digest(data):
 
 
 def status(device):
-    report = bytes(device.ctrl_transfer(0xc0, 0x5a, 0, 0, 8, timeout=30000))
+    report = bytes(control_transfer(device, 0xc0, 0x5a, 0, 0, 8, timeout=30000))
     require(len(report) == 8 and report[:7] == JEDEC,
             'Invalid native SPI JEDEC response: ' + report.hex(' '))
     require(not report[7] & 3, 'Flash is busy or write-enabled')
     return report
 
 
-def read_chunk(device, start, count):
+def read_chunk(device, start, count, *, retry=True):
     """Retry only idempotent vendor IN reads on the same open device.
 
     Never rediscover a disconnected device or retry a short/corrupt response.
@@ -54,10 +58,10 @@ def read_chunk(device, start, count):
     """
     for attempt in range(4):
         try:
-            chunk = bytes(device.ctrl_transfer(0xc0, 0x5b, start & 0xffff,
+            chunk = bytes(control_transfer(device, 0xc0, 0x5b, start & 0xffff,
                                               start >> 16, count, timeout=30000))
         except OSError as exc:
-            if exc.errno not in (errno.EIO, errno.ETIMEDOUT) or attempt == 3:
+            if not retry or exc.errno not in (errno.EIO, errno.ETIMEDOUT) or attempt == 3:
                 raise
             print('[RETRY] read 0x%06x (%d bytes), attempt %d/4: %s' %
                   (start, count, attempt + 2, exc), file=sys.stderr, flush=True)
@@ -67,7 +71,7 @@ def read_chunk(device, start, count):
         return chunk
 
 
-def read_flash(device, address, length, progress=None):
+def read_flash(device, address, length, progress=None, *, retry=True):
     require(0 <= address < FLASH_SIZE and 0 < length <= FLASH_SIZE - address,
             'Flash read is outside 4 MiB device')
     status(device)
@@ -75,7 +79,7 @@ def read_flash(device, address, length, progress=None):
     for offset in range(0, length, READ_SIZE):
         start = address + offset
         count = min(READ_SIZE, length - offset)
-        chunk = read_chunk(device, start, count)
+        chunk = read_chunk(device, start, count, retry=retry)
         data.extend(chunk)
         if progress and (len(data) % 0x40000 == 0 or len(data) == length):
             progress(len(data), length)
@@ -85,13 +89,13 @@ def read_flash(device, address, length, progress=None):
 
 def writer_identity(device):
     require(device.bcdDevice == 0x0003, 'Expected SRAM maintenance revision 0x0003')
-    report = bytes(device.ctrl_transfer(0xc0, 0x5d, 0, 0, 24, timeout=30000))
+    report = bytes(control_transfer(device, 0xc0, 0x5d, 0, 0, 24, timeout=30000))
     require(len(report) == 24 and report[:4] == b'FWPM', 'Unexpected maintenance identity')
     phase, size, crc, received, error = struct.unpack_from('<5I', report, 4)
     # A read-only probe must never accept an armed, failed or active writer.
     require((phase, size, crc, received, error) == (0, 0, 0, 0, 0),
             'Maintenance writer is not freshly disarmed')
-    layout = bytes(device.ctrl_transfer(0xc0, 0x58, 0, 0, 32, timeout=30000))
+    layout = bytes(control_transfer(device, 0xc0, 0x58, 0, 0, 32, timeout=30000))
     require(layout == b'FLM1' + struct.pack('<7I', FLASH_SIZE, 4096, 256,
                                            0x80000, FLASH_SIZE - 0x80000, 1, 0),
             'Maintenance protected range does not match 512 KiB primary-only policy')
@@ -130,26 +134,39 @@ def save_file(path, data):
         os.fsync(stream.fileno())
 
 
-def factory_read(device, output):
+def factory_read(device, output, *, require_idle=False):
     # A factory chip need not contain a sync word. Require the qualified
     # primary USB identity and independent native SPI JEDEC instead.
     require(device.bcdDevice == 0x0002, 'Expected claim-capable primary revision 0x0002')
     intf = device[0][(0, 0)]
     require((intf.bInterfaceClass, intf.bInterfaceSubClass,
              intf.bInterfaceProtocol) == (0xfe, 1, 2), 'Not a DFU-mode primary')
-    report = bytes(device.ctrl_transfer(0xc0, 0x5d, 0, 0, 24, timeout=30000))
+    # The factory launcher previously claimed in a different process.
+    # A re-enumeration can invalidate that claim. Admit this exact handle
+    # before any vendor traffic; never reclaim or rediscover after a failure.
+    print('[USB] factory-read bus=%s address=%s revision=%04x' %
+          (getattr(device, 'bus', None), getattr(device, 'address', None),
+           device.bcdDevice), flush=True)
+    state = claim(device, allow_download_idle=not require_idle)
+    report = bytes(control_transfer(device, 0xc0, 0x5d, 0, 0, 24, timeout=30000))
     require(len(report) == 24 and report[:4] == b'FWTF', 'Expected FWTF primary')
     phase, _, _, _, error = struct.unpack_from('<5I', report, 4)
-    require(phase in (0, 2) and error == 0, 'Primary writer is active or failed')
-    reference = read_flash(device, 0, SAMPLE_SIZE)
+    require(phase in ((0,) if require_idle else (0, 2)) and error == 0,
+            'Primary writer is active or failed, or not idle for update')
+    require(state == b'\x02' or phase == 2,
+            'DFU download-idle without verified writer completion')
+    print('[PASS] Same-session claim, DFU state and writer status verified', flush=True)
+    reference = read_flash(device, 0, SAMPLE_SIZE, retry=False)
     for _ in range(2):
-        require(read_flash(device, 0, SAMPLE_SIZE) == reference,
+        require(read_flash(device, 0, SAMPLE_SIZE, retry=False) == reference,
                 'Repeated native SPI flash samples differ')
     data = read_flash(device, 0, FLASH_SIZE,
-                      lambda done, total: print('[NATIVE READ] %d/%d bytes' % (done, total), flush=True))
+                      lambda done, total: print('[NATIVE READ] %d/%d bytes' % (done, total), flush=True),
+                      retry=False)
     require(data[:SAMPLE_SIZE] == reference, 'Native full dump differs from sample')
     save_file(output, data)
     print('[PASS] Independent native SPI full-chip read SHA256:', digest(data), flush=True)
+    return data
 
 
 def backup(device, directory, expected=None):
@@ -177,7 +194,8 @@ def is_wsl():
     return release.is_file() and 'microsoft' in release.read_text(encoding='ascii').lower()
 
 
-def native_usb(args):
+@contextmanager
+def native_device():
     # Keep the Windows DLL search path alive for the entire USB session.
     dll_handle = None
     if sys.platform == 'win32':
@@ -189,26 +207,33 @@ def native_usb(args):
         import usb.core
         import usb.util
         import usb.backend.libusb1
-        backend = usb.backend.libusb1.get_backend()
+        backend = (usb.backend.libusb1.get_backend(
+            find_library=lambda _: str(bin_dir / 'libusb-1.0.dll'))
+            if sys.platform == 'win32' else usb.backend.libusb1.get_backend())
         require(backend is not None, 'No native libusb backend')
         devices = list(usb.core.find(find_all=True, idVendor=VID, idProduct=PID, backend=backend))
         require(len(devices) == 1, 'Connect exactly one ULX5M primary; found %d' % len(devices))
         device = devices[0]
         try:
-            if args.mode == 'factory-read':
-                factory_read(device, args.output)
-            elif args.mode == 'backup':
-                stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
-                backup(device, ROOT / 'bootloader-serv/build-ulx5m-gs' /
-                       ('usb-maintenance-' + stamp), args.expected_sha256)
-            else:
-                probe(device, args.expected_sha256, sram=args.sram,
-                      writer=args.mode == 'writer-probe')
+            yield device
         finally:
             usb.util.dispose_resources(device)
     finally:
         if dll_handle is not None:
             dll_handle.close()
+
+
+def native_usb(args):
+    with native_device() as device:
+        if args.mode == 'factory-read':
+            factory_read(device, args.output)
+        elif args.mode == 'backup':
+            stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+            backup(device, ROOT / 'bootloader-serv/build-ulx5m-gs' /
+                   ('usb-maintenance-' + stamp), args.expected_sha256)
+        else:
+            probe(device, args.expected_sha256, sram=args.sram,
+                  writer=args.mode == 'writer-probe')
 
 
 def delegate(argv):

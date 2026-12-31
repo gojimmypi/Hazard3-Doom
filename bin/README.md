@@ -24,6 +24,7 @@ A prebuilt ULX3S-12F monitor ELF is included in `bin/`. For firmware loading, pr
 | `fpga_ulx5m_gs_bringup.bit` | ULX5M-GS V005 GateMate SRAM-only hardware test for JTAG configuration, PLL lock, and LED heartbeat. No CPU, USB DFU, or flash programming. |
 | `fpga_ulx5m_gs_flash_data.bit` | ULX5M-GS flash-content read diagnostic used for flash read verification and backup/recovery work. This is a bitstream, not a flash backup. |
 | `fpga_ulx5m_gs_flash_jedec.bit` | ULX5M-GS V005 SRAM-only, 25 MHz read-only SPI JEDEC-ID diagnostic. Displays the three flash ID bytes on D0-D7; no USB, DFU, flash erase, or programming. |
+| `fpga_ulx5m_gs_por_probe-SRAM-ONLY.bit` | Original ULX5M-GS V005 input-only POR_EN diagnostic. **SRAM only. Never install in flash.** See [POR probe evidence](../diagnostics/ulx5m-por-probe/README.md). |
 | `fpga_ulx5m_gs_runtime.bit` | ULX5M-GS walking-LED runtime secondary, USB revision `0100`. Supports USB DFU_DETACH to return to the primary. Intended for flash address `0x201000`. |
 | `fujprog-v48-win64.exe` | Windows FPGA programming utility commonly used with ULX3S boards. Source: https://github.com/kost/fujprog |
 | `gdb/` | Bundled RISC-V GDB executable and its runtime files. GDB connects to OpenOCD and loads a board-specific monitor ELF from the corresponding `build/<board>/monitor/` directory. |
@@ -72,12 +73,22 @@ The native Linux `openFPGALoader` executable is not included in the current inve
 
 ## ULX5M-GS bootloader and runtime images
 
+The [production pair tested on December 24, 2026](https://github.com/gojimmypi-test/Hazard3-Doom/blob/3c306c49f7a10452d6f329e184dbd6d33aa0008f/bin/ulx5m-gs/91444761/README.md)
+is now packaged under the canonical filenames listed below. The original
+checksums, build receipts, input manifests and cold-start evidence remain
+accessible in immutable Git history. The qualified source revision is
+`914447610b705d12c2132ba6f2cfd25785708761`.
+
+Physical qualification was performed on one ULX5M-GS V005 board with JP1
+closed. The primary flash extent is `0x000000-0x07FFFF` and the secondary
+flash extent is `0x201000-0x254FFF`, including erased padding.
+
 The packaged primary and runtime secondary target ULX5M-GS V005. Both were built with seed 160 and OSS CAD Suite `2026-12-05`. Use SPI-active mode (SW1 OFF/OFF) for normal cold boot.
 
 | Packaged image | Build output under `bootloader-serv/build-ulx5m-gs/` | Flash start | Bytes | SHA-256 |
 |---|---|---|---:|---|
-| `fpga_ulx5m_gs_bootloader.bit` | `bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit` | `0x000000` | 357524 | `449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4` |
-| `fpga_ulx5m_gs_runtime.bit` | `runtime-secondary/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit` | `0x201000` | 297018 | `285ebc693b9625e605240e5e917b0b5aeeb144859db3d361fc9fe3c62b7c7e0d` |
+| `fpga_ulx5m_gs_bootloader.bit` | `bootloader/top_ulx5m_gs_bootloader-PACK-ONLY.bit` | `0x000000` | 421539 | `a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5` |
+| `fpga_ulx5m_gs_runtime.bit` | `runtime-secondary/top_ulx5m_gs_runtime_secondary-SOURCE-CANDIDATE.bit` | `0x201000` | 340730 | `940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc` |
 | `fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit` | `maintenance/top_ulx5m_gs_bootloader-SRAM-MAINTENANCE.bit` | **SRAM only** | 361610 | `67276add53f7f57c8976efa83724aece4a5ad7c28b54b810f4e773ede9ccd627` |
 
 See the [release record](../bootloader-serv/ulx5m-gs-dfu-runtime.md#qualified-v005-release) for source commits, reproduction and physical results. FWPM runs from volatile SRAM but can program the primary partition when explicitly armed. Never pass it to a flash programmer or secondary updater.
@@ -87,6 +98,19 @@ The primary supports persistent DFU recovery and a host claim during its approxi
 Use [`scripts/factory-install-ulx5m-bootloader.py`](../scripts/README.md#programming-and-debugging) for guarded installation. The default command validates both packaged images offline; `install` requires separate flash-write authorizations and hardware checks. No FPGA toolchain is required for the packaged pair. Developers can select both locally qualified build outputs with `--from-build`. The new guided installation path is intended for new or erased boards and boards with an existing GateMate primary, including an absent secondary; end-to-end hardware qualification of this path remains pending. Use `test-factory-flash` for non-writing factory inspection with independent native SPI and JTAG reads. Do not pass the primary as a secondary DFU payload. The PicoRV32 USB probe is no longer packaged.
 
 For an existing USB-readable primary and runtime, the separate [guarded native USB primary installation](../scripts/README.md#guarded-native-usb-primary-installation) requires source-qualified artifacts and preserves the secondary.
+
+## Manual Build
+
+The following historical build commands were used for the qualified source revision above, with OSS CAD Suite `2026-12-05`. Run them from the repository root with the matching source, dependencies and toolchain. Building the latest `develop` is not guaranteed to reproduce the packaged hashes. No rebuild is required to use the packaged pair.
+
+```bash
+make -C bootloader-serv -f Makefile.ulx5m-gs \
+    build qualify DFU_FULL_IMAGE=1 RUNTIME_WINDOW=1 SEED=160
+
+make -C bootloader-serv -f Makefile.ulx5m-gs \
+    runtime-secondary-build runtime-secondary-qualify \
+    SEED=160 NEXTPNR_EXTRA_ARGS=--tmg-ripup
+```
 
 ## Examples
 

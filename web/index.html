@@ -204,6 +204,43 @@
                     </div>
                 </details>
 
+                <details id="dfuProbe" class="flasher-section">
+                    <summary>
+                        <span class="summary-title">FPGA USB DFU</span>
+                        <span class="summary-tag">ULX4M / ULX5M-GS</span>
+                        <span class="upload-expand-hint">Open USB DFU probe</span>
+                    </summary>
+                    <div class="flasher-body">
+                        <div class="flasher-intro">
+                            <div>
+                                <h3>Identify a USB DFU bootloader</h3>
+                                <p>Read-only browser detection for ULX4M and ULX5M-GS. Both use USB VID:PID 1d50:614b; the USB ID alone cannot identify the board.</p>
+                            </div>
+                            <div class="flasher-state">
+                                <span>USB DFU</span>
+                                <strong id="dfuProbeStatus" role="status">Not probed</strong>
+                            </div>
+                        </div>
+                        <div class="flasher-grid">
+                            <div class="svf-picker">
+                                <label for="dfuBoard">Board</label>
+                                <select id="dfuBoard">
+                                    <option value="ulx4m">ULX4M-LD / ULX4M-LS</option>
+                                    <option value="ulx5m">ULX5M-GS</option>
+                                </select>
+                                <button id="dfuProbeButton" type="button" class="secondary">Connect and probe USB DFU</button>
+                            </div>
+                            <div class="flasher-checklist">
+                                <strong>Before connecting</strong>
+                                <span id="dfuBoardGuidance"></span>
+                                <span>Close native DFU tools before connecting. On Windows, WebUSB requires WinUSB for the DFU interface.</span>
+                            </div>
+                        </div>
+                        <pre id="dfuProbeLog" class="flasher-log" tabindex="0" aria-live="polite" aria-label="USB DFU probe log"></pre>
+                        <p class="flasher-note"><strong>Read-only:</strong> this panel does not download, erase, program, or reboot any FPGA. Use the established native programming workflow for image installation.</p>
+                    </div>
+                </details>
+
                 <details id="consoleFirmwareUploader" class="flasher-section">
                     <summary>
                         <span class="summary-title" title="Click to toggle visibility of this entire section.">Console firmware uploader</span>
@@ -599,5 +636,6 @@
     <script src="generated/version.js" defer></script>
     <script src="app.js?v=20260920-r14" defer></script>
     <script src="flasher.js?v=20261209-r3" defer></script>
+    <script src="dfu-probe.js?v=20261230-r3" defer></script>
 </body>
 </html>

@@ -50,7 +50,8 @@ $(USB_JSON): $(USB_SRC) | $(BUILD_DIR)
 $(USB_IMPL): $(USB_JSON) $(USB_CCF) $(USB_SDC)
 	$(NEXTPNR) --device $(DEVICE) --json $(abspath $(USB_JSON)) -o ccf=$(abspath $(USB_CCF)) -o out=$(abspath $@) --sdc $(abspath $(USB_SDC)) --router router2 --placer-heap-beta=0.6 -l $(abspath $(BUILD_DIR)/usb-monitor-pnr.log)
 
-$(USB_BIT): $(USB_IMPL)
+$(USB_BIT): $(USB_IMPL) ../scripts/check-ulx5m-por-pin.py
+	python3 ../scripts/check-ulx5m-por-pin.py --ccf $(USB_CCF) --pnr-log $(BUILD_DIR)/usb-monitor-pnr.log
 	$(GMPACK) $(abspath $(USB_IMPL)) $(abspath $@)
 
 
@@ -97,7 +98,8 @@ $(PROBE_JSON): $(PROBE_SRC) $(PROBE_FW) $(PROBE_MC) $(PROBE_CCF) $(PROBE_SDC) | 
 $(PROBE_IMPL): $(PROBE_JSON) $(PROBE_CCF) $(PROBE_SDC)
 	$(NEXTPNR) --device $(DEVICE) --json $(abspath $(PROBE_JSON)) -o ccf=$(abspath $(PROBE_CCF)) -o out=$(abspath $@) --sdc $(abspath $(PROBE_SDC)) --router router2 --placer-heap-beta=0.6 -l $(abspath $(BUILD_DIR)/usb-probe-pnr.log)
 
-$(PROBE_BIT): $(PROBE_IMPL)
+$(PROBE_BIT): $(PROBE_IMPL) ../scripts/check-ulx5m-por-pin.py
+	python3 ../scripts/check-ulx5m-por-pin.py --ccf $(PROBE_CCF) --pnr-log $(BUILD_DIR)/usb-probe-pnr.log
 	$(GMPACK) $(abspath $(PROBE_IMPL)) $(abspath $@)
 
 
@@ -134,7 +136,8 @@ $(FLASH_JSON): $(FLASH_SRC) $(FLASH_FW) $(PROBE_MC) $(FLASH_CCF) $(FLASH_SDC) | 
 $(FLASH_IMPL): $(FLASH_JSON) $(FLASH_CCF) $(FLASH_SDC)
 	$(NEXTPNR) --device $(DEVICE) --json $(abspath $(FLASH_JSON)) -o ccf=$(abspath $(FLASH_CCF)) -o out=$(abspath $@) --sdc $(abspath $(FLASH_SDC)) --router router2 --placer-heap-beta=0.6 -l $(abspath $(BUILD_DIR)/flash-read-pnr.log)
 
-$(FLASH_BIT): $(FLASH_IMPL)
+$(FLASH_BIT): $(FLASH_IMPL) ../scripts/check-ulx5m-por-pin.py
+	python3 ../scripts/check-ulx5m-por-pin.py --ccf $(FLASH_CCF) --pnr-log $(BUILD_DIR)/flash-read-pnr.log
 	$(GMPACK) $(abspath $(FLASH_IMPL)) $(abspath $@)
 
 
@@ -161,7 +164,8 @@ $(JEDEC_JSON): $(JEDEC_SRC) $(JEDEC_CCF) $(JEDEC_SDC) | $(BUILD_DIR)
 $(JEDEC_IMPL): $(JEDEC_JSON) $(JEDEC_CCF) $(JEDEC_SDC)
 	$(NEXTPNR) --device $(DEVICE) --json $(abspath $(JEDEC_JSON)) -o ccf=$(abspath $(JEDEC_CCF)) -o out=$(abspath $@) --sdc $(abspath $(JEDEC_SDC)) --router router2 --placer-heap-beta=0.6 -l $(abspath $(BUILD_DIR)/flash-jedec-pnr.log)
 
-$(JEDEC_BIT): $(JEDEC_IMPL)
+$(JEDEC_BIT): $(JEDEC_IMPL) ../scripts/check-ulx5m-por-pin.py
+	python3 ../scripts/check-ulx5m-por-pin.py --ccf $(JEDEC_CCF) --pnr-log $(BUILD_DIR)/flash-jedec-pnr.log
 	$(GMPACK) $(abspath $(JEDEC_IMPL)) $(abspath $@)
 
 # Standalone 25 MHz SPI 0x03 content reader. JEDEC target unchanged.
@@ -189,7 +193,8 @@ $(FLASH_DATA_JSON): $(FLASH_DATA_SRC) $(FLASH_DATA_CCF) $(FLASH_DATA_SDC) | $(BU
 $(FLASH_DATA_IMPL): $(FLASH_DATA_JSON) $(FLASH_DATA_CCF) $(FLASH_DATA_SDC)
 	$(NEXTPNR) --device $(DEVICE) --json $(abspath $(FLASH_DATA_JSON)) -o ccf=$(abspath $(FLASH_DATA_CCF)) -o out=$(abspath $@) --sdc $(abspath $(FLASH_DATA_SDC)) --router router2 --placer-heap-beta=0.6 -l $(abspath $(BUILD_DIR)/flash-data-pnr.log)
 
-$(FLASH_DATA_BIT): $(FLASH_DATA_IMPL)
+$(FLASH_DATA_BIT): $(FLASH_DATA_IMPL) ../scripts/check-ulx5m-por-pin.py
+	python3 ../scripts/check-ulx5m-por-pin.py --ccf $(FLASH_DATA_CCF) --pnr-log $(BUILD_DIR)/flash-data-pnr.log
 	$(GMPACK) $(abspath $(FLASH_DATA_IMPL)) $(abspath $@)
 
 check:
@@ -204,7 +209,8 @@ $(JSON): $(SRC) | $(BUILD_DIR)
 $(IMPL): $(JSON) $(CCF) $(SDC)
 	$(NEXTPNR) --device $(DEVICE) --json $(abspath $(JSON)) -o ccf=$(abspath $(CCF)) -o out=$(abspath $@) --sdc $(abspath $(SDC)) --router router2 --placer-heap-beta=0.6 -l $(abspath $(BUILD_DIR)/pnr.log)
 
-$(BIT): $(IMPL)
+$(BIT): $(IMPL) ../scripts/check-ulx5m-por-pin.py
+	python3 ../scripts/check-ulx5m-por-pin.py --ccf $(CCF) --pnr-log $(BUILD_DIR)/pnr.log
 	$(GMPACK) $(abspath $(IMPL)) $(abspath $@)
 
 flash dfu:

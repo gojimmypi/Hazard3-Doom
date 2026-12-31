@@ -26,6 +26,7 @@ je cijeli Doom SoC kvalificiran za svaku populaciju.
 .. toctree::
    :maxdepth: 2
 
+   first-blinky
    overview-and-variants
    fpga-and-clocking
    memory

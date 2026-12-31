@@ -1,0 +1,4 @@
+# SRAM-only POR diagnostic: input only, never a production pin assignment.
+Pin_in "por_en" Loc = "IO_WA_A3";
+Pin_out "led0" Loc = "IO_SB_A0";
+Pin_out "led1" Loc = "IO_SB_B0";

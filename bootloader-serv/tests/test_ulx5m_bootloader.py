@@ -2,6 +2,7 @@
 """Pure-Python offline integrity and fail-closed qualification tests."""
 from pathlib import Path
 import json
+import zipfile
 import subprocess
 import unittest
 from unittest import mock
@@ -34,7 +35,7 @@ def sample_netlist():
         'clocks.cfg_clock_i': {'type': 'CC_BUFG',
                                'connections': {'I': [2], 'O': [3]}},
         'clocks.pll_i': {'type': 'CC_PLL_ADV',
-                         'parameters': {bank: format(0x01cb01106400140508103082, '096b')
+                         'parameters': {bank: format(0x01cb01106400640408206082, '096b')
                                         for bank in ('PLL_CFG_A', 'PLL_CFG_B')},
                          'connections': {'CLK_REF': [2], 'CLK0': [4]}},
         'clocks.bufg_i': {'type': 'CC_BUFG',
@@ -83,9 +84,12 @@ class BootloaderOffline(unittest.TestCase):
         self.assertNotIn('openFPGALoader', mk)
         self.assertNotIn('dfu-util', mk)
         self.assertNotIn('ULX5M_V79', top)
-        # The isolated maintenance profile is the only conditional top variant.
-        self.assertEqual(top.count('`ifdef'), 2)
+        # Only the isolated maintenance and opt-in startup diagnostic variants.
+        self.assertEqual(top.count('`ifdef'), 5)
         self.assertEqual(top.count('`ifdef ULX5M_PRIMARY_MAINTENANCE'), 2)
+        self.assertEqual(top.count('`ifdef ULX5M_STARTUP_DIAG'), 3)
+        self.assertEqual(top.count('`elsif'), 1)
+        self.assertEqual(top.count('`elsif ULX5M_STARTUP_DIAG'), 1)
         self.assertIn('PRIMARY_MAINTENANCE=0', mk)
         self.assertIn('MAINT_RUN := $(OUT)/maintenance', mk)
         self.assertIn('module top_ulx5m_gs_bootloader (', top)
@@ -217,13 +221,54 @@ class BootloaderOffline(unittest.TestCase):
         with self.assertRaises(ValueError):
             derive_image(packed[:-1])
 
+    def test_rom_convergence_status_is_distinct_from_failure(self):
+        import contextlib
+        import io
+        from ulx5m_bootloader import parser_main
+        from ulx5m_runtime import main as runtime_main
+        with tempfile.TemporaryDirectory() as td:
+            bit = Path(td) / 'packed.bit'
+            cmd = Path(td) / 'cmd.hex'
+            for main, address in ((parser_main, BOOTADDR), (runtime_main, 0)):
+                with self.subTest(address=address):
+                    packed = (packet(CMD_CHG_STATUS, bytes.fromhex('1F100821C300000000000000')) +
+                              packet(CMD_CFGRST, b'\x00') +
+                              packet(CMD_JUMP, address.to_bytes(4, 'little')))
+                    if address == 0:
+                        packed = bytes.fromhex('d901ed96104dd6') + bytes(256) + packed
+                    bit.write_bytes(packed)
+                    cmd.write_text('00\n', encoding='ascii')
+                    base = ['derive', '--bit', str(bit), '--hex', str(cmd)]
+                    out, err = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        self.assertEqual(main(base + ['--check-convergence']), 3)
+                        self.assertIn('[RETRY]', out.getvalue())
+                        self.assertNotIn('[FAIL]', err.getvalue())
+                        self.assertEqual(cmd.read_text(), '00\n')
+                        self.assertEqual(main(base + ['--check']), 1)
+                        self.assertIn('[FAIL]', err.getvalue())
+                        self.assertEqual(main(base + (['--write'] if address else [])), 0)
+                        self.assertEqual(main(base + ['--check-convergence']), 0)
+                        bit.write_bytes(b'invalid')
+                        self.assertEqual(main(base + ['--check-convergence']), 1)
+                        bit.write_bytes(packed)
+                        cmd.unlink()
+                        self.assertEqual(main(base + ['--check-convergence']), 1)
+
     def test_exact_usb_pll_guard(self):
-        for failure in ('legacy', 'wrong-a', 'wrong-b', 'missing', 'extra'):
+        for failure in ('legacy', 'old-a', 'old-b', 'old-both',
+                        'wrong-a', 'wrong-b', 'missing', 'extra'):
             data = sample_netlist()
             cells = data['modules']['top_ulx5m_gs_bootloader']['cells']
             pll = cells['clocks.pll_i']
             if failure == 'legacy':
                 pll['type'] = 'CC_PLL'
+            elif failure.startswith('old-'):
+                old = format(0x01cb01106400140508103082, '096b')
+                if failure in ('old-a', 'old-both'):
+                    pll['parameters']['PLL_CFG_A'] = old
+                if failure in ('old-b', 'old-both'):
+                    pll['parameters']['PLL_CFG_B'] = old
             elif failure == 'wrong-a':
                 pll['parameters']['PLL_CFG_A'] = '0' * 96
             elif failure == 'wrong-b':
@@ -333,6 +378,10 @@ class BootloaderOffline(unittest.TestCase):
             directory = root / 'bin'
             directory.mkdir()
             primary, secondary = (installer.packaged_image(role) for role in ('primary', 'secondary'))
+            self.assertEqual((len(primary), sha(primary)), (421539,
+                'a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5'))
+            self.assertEqual((len(secondary), sha(secondary)), (340730,
+                '940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc'))
             for role, data in (('primary', primary), ('secondary', secondary)):
                 name, _, expected = installer.PACKAGED[role]
                 (directory / name).write_bytes(data)
@@ -353,6 +402,9 @@ class BootloaderOffline(unittest.TestCase):
                 with self.assertRaises(OSError):
                     installer.packaged_image('primary')
                 # Wrong role, or a replacement plus regenerated inventory, cannot pass.
+                path.write_bytes(bytes([primary[0] ^ 1]) + primary[1:])
+                with self.assertRaisesRegex(ValueError, 'trusted release'):
+                    installer.packaged_image('primary')
                 path.write_bytes(secondary)
                 with self.assertRaisesRegex(ValueError, 'trusted release'):
                     installer.packaged_image('primary')
@@ -401,6 +453,57 @@ class BootloaderOffline(unittest.TestCase):
                 self.assertEqual(json.loads((session / 'manifest.json').read_text())['state'], 'RECOVERY_REQUIRED')
                 self.assertEqual((session / 'flash-before-a.bin').read_bytes(), original)
                 self.assertEqual((session / 'flash-before-b.bin').read_bytes(), original)
+
+    def test_diagnostic_install_pinned_artifact_and_full_reference(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            artifact = root / 'diagnostic.zip'
+            reference = root / 'original.bin'
+            image = bytes.fromhex('d901ed96') + b'D' * 9996
+            original = bytes.fromhex('d901ed96') + b'R' * (installer.FLASH_SIZE - 4)
+            reference.write_bytes(original)
+            wanted = installer.expected_flash(original, image)
+            with zipfile.ZipFile(artifact, 'w') as archive:
+                archive.writestr('top_ulx5m_gs_bootloader-STARTUP-DIAGNOSTIC.bit', image)
+                archive.writestr('build.ok', json.dumps({
+                    'seed': 160, 'profile': 'FWTF-RUNTIME-STARTUP-DIAG',
+                    'sha256': sha(image),
+                }))
+            def dump(path, reference=None):
+                value = wanted if path.name == 'flash-after.bin' else original
+                if reference is not None:
+                    self.assertEqual(value, reference)
+                path.write_bytes(value)
+                return value
+            with mock.patch.multiple(
+                    installer, DIAG_ARCHIVE_SHA256=sha(artifact.read_bytes()),
+                    DIAG_IMAGE_SHA256=sha(image), DIAG_IMAGE_BYTES=len(image),
+                    DIAG_ORIGINAL_SHA256=sha(original), BUILD=root), \
+                    mock.patch.object(installer, 'detect') as detect, \
+                    mock.patch.object(installer, 'dump', side_effect=dump), \
+                    mock.patch.object(installer, 'program') as program:
+                self.assertEqual(installer.diagnostic_candidate(artifact), (image, 160))
+                args = ['diagnostic-install', '--artifact', str(artifact),
+                        '--native-reference', str(reference), '--confirm']
+                self.assertEqual(installer.main(args + ['INVALID']), 1)
+                detect.assert_not_called()
+                program.assert_not_called()
+                reference.write_bytes(b'wrong')
+                self.assertEqual(installer.main(args + [installer.CONFIRM_DIAGNOSTIC]), 1)
+                detect.assert_not_called()
+                program.assert_not_called()
+                reference.write_bytes(original)
+                self.assertEqual(installer.main(args + [installer.CONFIRM_DIAGNOSTIC]), 0)
+                program.assert_called_once()
+                payload = program.call_args.args[0]
+                self.assertEqual(payload.read_bytes(), wanted[:installer.PRIMARY_SIZE])
+                session = payload.parent
+                self.assertEqual((session / 'flash-before-a.bin').read_bytes(), original)
+                self.assertEqual((session / 'flash-before-b.bin').read_bytes(), original)
+                self.assertEqual((session / 'flash-after.bin').read_bytes(), wanted)
+                artifact.write_bytes(b'wrong')
+                with self.assertRaisesRegex(ValueError, 'archive differs'):
+                    installer.diagnostic_candidate(artifact)
 
     def test_guarded_installer_preflight_and_stale_stamp(self):
         with tempfile.TemporaryDirectory() as td:

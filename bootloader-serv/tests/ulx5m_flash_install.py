@@ -9,6 +9,8 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import io
+import zipfile
 import os
 from pathlib import Path
 import shutil
@@ -32,6 +34,12 @@ SECONDARY = 0x201000
 CONFIRM_INSTALL = 'I_AUTHORIZE_ULX5M_PRIMARY_512K_WITH_VERIFIED_ROLLBACK'
 CONFIRM_RUNTIME_INSTALL = 'I_AUTHORIZE_ULX5M_RUNTIME_PRIMARY_512K_WITH_VERIFIED_ROLLBACK'
 CONFIRM_RESTORE = 'I_AUTHORIZE_ULX5M_PRIMARY_512K_ROLLBACK'
+CONFIRM_DIAGNOSTIC = 'I_AUTHORIZE_ULX5M_STARTUP_DIAGNOSTIC_PRIMARY_ONLY'
+# Temporary, independently qualified PR #30 CI artifact; never a release image.
+DIAG_ARCHIVE_SHA256 = 'f9793fc9d3795a8e8145a35838b5afa4c9cd3440c662275bd5f7aec5dc72a363'
+DIAG_IMAGE_SHA256 = '1d459278fba0358d701c7ae2d199d7d2d33f1088c3e3c5deae8d8608db71d114'
+DIAG_IMAGE_BYTES = 351120
+DIAG_ORIGINAL_SHA256 = 'eb0abc54e14def9d7f6e6390f5ecd07a8cf280055610ff2b117f921594c2e67d'
 
 
 def is_wsl():
@@ -69,10 +77,10 @@ def require(condition, message):
 # Release identities are independent of the editable inventory. A regenerated
 # manifest must not authorize a different image or the historical FWTN primary.
 PACKAGED = {
-    'primary': ('fpga_ulx5m_gs_bootloader.bit', 357524,
-                '449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4'),
-    'secondary': ('fpga_ulx5m_gs_runtime.bit', 297018,
-                  '285ebc693b9625e605240e5e917b0b5aeeb144859db3d361fc9fe3c62b7c7e0d'),
+    'primary': ('fpga_ulx5m_gs_bootloader.bit', 421539,
+                'a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5'),
+    'secondary': ('fpga_ulx5m_gs_runtime.bit', 340730,
+                  '940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc'),
 }
 
 
@@ -110,6 +118,22 @@ def candidate(runtime_primary=False):
     require(BIT.read_bytes() == image and json.loads(STAMP.read_text(encoding='ascii')) == stamp,
             'primary image or receipt changed during qualification')
     return image, seed
+
+
+def diagnostic_candidate(artifact):
+    data = Path(artifact).read_bytes()
+    require(digest(data) == DIAG_ARCHIVE_SHA256,
+            'diagnostic archive differs from independently verified CI artifact')
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        image = archive.read('top_ulx5m_gs_bootloader-STARTUP-DIAGNOSTIC.bit')
+        receipt = json.loads(archive.read('build.ok'))
+    require(len(image) == DIAG_IMAGE_BYTES and digest(image) == DIAG_IMAGE_SHA256 and
+            image.startswith(bytes.fromhex('d901ed96')),
+            'diagnostic image identity invalid')
+    require(receipt == {'seed': 160, 'profile': 'FWTF-RUNTIME-STARTUP-DIAG',
+                        'sha256': DIAG_IMAGE_SHA256},
+            'diagnostic build receipt mismatch')
+    return image, 160
 
 
 def expected_flash(original, image, factory=False):
@@ -258,7 +282,7 @@ def detect():
             'incorrect/missing GateMate JTAG IDCODE; do not write flash')
 
 
-def dump(path, reference=None):
+def dump(path, reference=None, *, require_geometry=False):
     # openFPGALoader v1.2.0 uses two variable-length stack buffers for a
     # single SPI read. A full-chip dump can exhaust the Windows stack.
     # Read bounded, offset-addressed chunks and publish the result only
@@ -282,6 +306,13 @@ def dump(path, reference=None):
                     output = jtag('--dump-flash', '--file-size', str(length), '-o',
                                   str(offset), toolpath(chunk), capture=True, log=log)
                     require_flash_id(output, offset)
+                    if require_geometry:
+                        geometry = re.findall(r'^\s*(?:Read Flash\s+)?Detected:[ \t]*(.+?)[ \t]*$',
+                                              clean_programmer_output(output), re.MULTILINE | re.IGNORECASE)
+                        require(geometry and all(re.fullmatch(r'Renesas\s+AT25QL321\s+64\s+sectors'
+                                                              r'\s+size:\s+32Mb', value, re.IGNORECASE)
+                                                 for value in geometry),
+                                'Expected AT25QL321 with 64 sectors and 4 MiB at offset 0x%06x' % offset)
                 except subprocess.CalledProcessError as exc:
                     raise ValueError('flash dump failed at offset 0x%06x (exit %d)' %
                                      (offset, exc.returncode)) from exc
@@ -383,8 +414,15 @@ def state(session, record, value):
 
 
 def install(runtime_primary=False, packaged=False, expected_sha256=None, auto_rollback=True,
-            native_reference=None, native_sha256=None, inspect_only=False):
-    if packaged:
+            native_reference=None, native_sha256=None, inspect_only=False,
+            startup_diagnostic=None):
+    if startup_diagnostic is not None:
+        require(runtime_primary and not packaged and not auto_rollback and not inspect_only and
+                expected_sha256 == DIAG_IMAGE_SHA256 and native_reference is not None and
+                native_sha256 == DIAG_ORIGINAL_SHA256,
+                'diagnostic requires exact candidate, verified original full flash and explicit recovery')
+        image, seed = diagnostic_candidate(startup_diagnostic)
+    elif packaged:
         require(runtime_primary, 'packaged primary requires FWTF-RUNTIME profile')
         image, seed = packaged_image('primary'), 160
     else:
@@ -403,7 +441,7 @@ def install(runtime_primary=False, packaged=False, expected_sha256=None, auto_ro
     session = unique_session()
     print('[RECOVERY] Session:', session, flush=True)
     original = backup(session, native)
-    expected = expected_flash(original, image, factory=native is not None)
+    expected = expected_flash(original, image, factory=native is not None and startup_diagnostic is None)
     record = save_manifest(session, original, image, seed, native)
     # Verify the retained files, not just the in-memory readbacks, before any write.
     retained, _ = load_backups(session)
@@ -492,6 +530,12 @@ def main(argv=None):
     install_parser.add_argument('--native-reference', type=Path, help='independent full-chip native SPI read')
     install_parser.add_argument('--native-sha256', help='SHA256 of independent native SPI read')
     install_parser.add_argument('--inspect-only', action='store_true', help='verify factory backups without writing')
+    diagnostic_preflight = modes.add_parser('diagnostic-preflight', help='Verify exact CI diagnostic artifact offline')
+    diagnostic_preflight.add_argument('--artifact', type=Path, required=True)
+    diagnostic_install = modes.add_parser('diagnostic-install', help='Temporarily replace only the primary from pinned CI artifact')
+    diagnostic_install.add_argument('--artifact', type=Path, required=True)
+    diagnostic_install.add_argument('--native-reference', type=Path, required=True)
+    diagnostic_install.add_argument('--confirm', required=True)
     restore_parser = modes.add_parser('restore', help='Restore from retained full-chip backups')
     restore_parser.add_argument('--session', required=True)
     restore_parser.add_argument('--confirm', required=True)
@@ -508,6 +552,16 @@ def main(argv=None):
             print('[PASS] Offline-qualified seed %d: %d bytes; SHA256 %s' %
                   (seed, len(image), digest(image)))
             print('[SAFETY] No hardware was accessed')
+        elif args.mode == 'diagnostic-preflight':
+            image, seed = diagnostic_candidate(args.artifact)
+            print('[PASS] Diagnostic seed %d: %d bytes; SHA256 %s' %
+                  (seed, len(image), digest(image)))
+            print('[SAFETY] No hardware was accessed')
+        elif args.mode == 'diagnostic-install':
+            require(args.confirm == CONFIRM_DIAGNOSTIC, 'explicit diagnostic authorization missing')
+            install(runtime_primary=True, expected_sha256=DIAG_IMAGE_SHA256,
+                    auto_rollback=False, native_reference=args.native_reference,
+                    native_sha256=DIAG_ORIGINAL_SHA256, startup_diagnostic=args.artifact)
         elif args.mode == 'install':
             expected = CONFIRM_RUNTIME_INSTALL if args.runtime_primary else CONFIRM_INSTALL
             require(args.confirm == expected or (args.inspect_only and args.confirm == 'READ-ONLY'),

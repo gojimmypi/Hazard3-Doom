@@ -8,6 +8,7 @@ Default preflight is offline. No flash writes without separate authorization.
 
 import argparse
 import hashlib
+import importlib.util
 from functools import partial
 import json
 import os
@@ -32,6 +33,7 @@ FROM_BUILD = False
 WRITE_POSSIBLE = False
 PRIMARY_CONFIRM = 'I_AUTHORIZE_ULX5M_RUNTIME_PRIMARY_512K_WITH_VERIFIED_ROLLBACK'
 SECONDARY_CONFIRM = 'REPLACE-SECONDARY-0x201000'
+BOOTSTRAP_CONFIRM = 'WRITE-BLANK-ULX5M-PRIMARY-512K'
 
 # Only these existing host utilities can be delegated to Windows Python.
 USB_HELPERS = ('ulx5m_runtime.py', 'ulx5m_dfu_update.py')
@@ -61,7 +63,8 @@ def windows_usb(script=None, *args):
     os.environ['PATH'] = str(bin_dir) + os.pathsep + os.environ.get('PATH', '')
     with os.add_dll_directory(str(bin_dir)):
         import usb.backend.libusb1
-        if usb.backend.libusb1.get_backend() is None:
+        if usb.backend.libusb1.get_backend(
+                find_library=lambda _: str(bin_dir / 'libusb-1.0.dll')) is None:
             raise ValueError('No Windows libusb backend; check repository DLL and PyUSB.')
         if script:
             if script not in USB_HELPERS:
@@ -338,6 +341,67 @@ def resume_primary(digest):
     install_tested_primary(digest)
 
 
+def bootstrap_blank():
+    global WRITE_POSSIBLE
+    sys.path.insert(0, str(BOOT / 'tests'))
+    from ulx5m_flash_install import (PRIMARY_SIZE, detect, dump, expected_flash,
+                                      factory_flash_kind, packaged_image, program)
+
+    image = packaged_image('primary')
+    digest = hashlib.sha256(image).hexdigest()
+    prompt('Connect only the designated already-erased ULX5M. Do not erase a provisioned board.\n'
+           'Set SW1 ON/ON before power-up; '
+           'keep this same board connected until the command finishes.', 'READY')
+    detect()
+    BUILD.mkdir(parents=True, exist_ok=True)
+    session = Path(tempfile.mkdtemp(prefix='factory-bootstrap-', dir=BUILD))
+    print('[RECOVERY] Bootstrap session:', session, flush=True)
+    backup = session / 'flash-before.bin'
+    check = session / 'flash-before-confirmed.bin'
+    original = dump(backup, require_geometry=True)
+    if factory_flash_kind(original) != 'ERASED':
+        raise ValueError('Flash is not entirely erased; use the existing maintenance routes')
+    if dump(check, require_geometry=True) != original:
+        raise ValueError('The two blank-board reads differ')
+    expected = expected_flash(original, image, factory=True)
+    payload = session / 'primary-new.bin'
+    payload.write_bytes(expected[:PRIMARY_SIZE])
+    print('[BACKUP] Blank 4 MiB SHA256:', hashlib.sha256(original).hexdigest(), flush=True)
+    prompt('Program packaged primary SHA256 ' + digest + ' on the same blank board.\n'
+           'Only 0x000000–0x07FFFF may change. Keep board and Tigard powered and connected.',
+           BOOTSTRAP_CONFIRM)
+    if (packaged_image('primary') != image or backup.read_bytes() != original or
+            check.read_bytes() != original or payload.read_bytes() != expected[:PRIMARY_SIZE]):
+        raise ValueError('Primary or retained bootstrap evidence changed after authorization')
+    WRITE_POSSIBLE = True
+    program(payload)
+    after = dump(session / 'flash-after-jtag.bin', reference=expected, require_geometry=True)
+    if after != expected:
+        raise ValueError('Complete JTAG bootstrap readback differs; keep the recovery session')
+    print('[PASS] Primary-only JTAG readback matches all 4 MiB. Independent USB verification pending.')
+    print('[NEXT] finish-bootstrap --bootstrap-session', session, flush=True)
+
+
+def finish_bootstrap(session, verify_only=False, already_running=False):
+    sys.path.insert(0, str(BOOT / 'tests'))
+    from ulx5m_flash_install import expected_flash, factory_flash_kind, packaged_image
+
+    session = session.resolve()
+    if session.parent != BUILD.resolve() or not session.name.startswith('factory-bootstrap-'):
+        raise ValueError('Expected a factory-bootstrap session directly under build-ulx5m-gs')
+    original = (session / 'flash-before.bin').read_bytes()
+    if (factory_flash_kind(original) != 'ERASED' or
+            (session / 'flash-before-confirmed.bin').read_bytes() != original):
+        raise ValueError('Bootstrap session does not contain two matching blank backups')
+    expected = expected_flash(original, packaged_image('primary'), factory=True)
+    if (session / 'flash-after-jtag.bin').read_bytes() != expected:
+        raise ValueError('Bootstrap session has no matching full JTAG readback')
+    if already_running:
+        continue_secondary(expected, verify_only=verify_only)
+    else:
+        install_secondary(expected_before=expected, verify_only=verify_only)
+
+
 def verify_secondary_flash(before, after, image):
     # The firmware erases only sectors touched by the image. The remainder
     # of the last sector must be erased; all other bytes must be unchanged.
@@ -348,23 +412,85 @@ def verify_secondary_flash(before, after, image):
         raise ValueError('Secondary full-chip verification mismatch; retain recovery files')
 
 
-def install_secondary():
+def maintenance_module():
+    path = ROOT / 'scripts/ulx5m-usb-maintenance.py'
+    spec = importlib.util.spec_from_file_location('ulx5m_usb_maintenance', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def continue_secondary(expected_before, *, verify_only=False):
+    """Continue a verified blank bootstrap on one native USB handle."""
     global WRITE_POSSIBLE
-    digest = qualify_secondary()
+    from ulx5m_dfu_update import update
+    from ulx5m_runtime import control_transfer
+
+    digest = None if verify_only else qualify_secondary()
+    if not verify_only:
+        image = SECONDARY.read_bytes()
+        if hashlib.sha256(image).hexdigest() != digest:
+            raise ValueError('Secondary image changed after qualification')
+    maintenance = maintenance_module()
+    prompt('Keep the already-running primary powered in DFU mode (SW1 OFF/OFF). No write authorized yet.'
+           '\nLeave Tigard disconnected. Do not reset or reconnect the board.', 'READY')
+    BUILD.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix='factory-secondary-', dir=BUILD))
+    print('[RECOVERY] Secondary flash reference:', directory, flush=True)
+    before_path = directory / 'flash-before-secondary.bin'
+    with maintenance.native_device() as device:
+        # The backup, authorization, programming and postverify use the same
+        # handle. Any failure stops this invocation; never rediscover or retry.
+        before = maintenance.factory_read(device, before_path,
+                                          require_idle=not verify_only)
+        if before != expected_before:
+            raise ValueError('Native USB full-chip read differs from expected primary-only bootstrap')
+        print('[PASS] Flash-booted primary and untouched tail verified independently over native USB.')
+        if verify_only:
+            return
+        prompt('Replace secondary at 0x201000 (not atomic). SHA256: ' + digest + '\n'
+               'Keep power connected; on failure recover with BTN2, not normal boot.', SECONDARY_CONFIRM)
+        if image_digest(SECONDARY) != digest or before_path.read_bytes() != before:
+            raise ValueError('Secondary image or retained native backup changed after authorization')
+        # Recheck state on the existing claim; do not reconfigure or reclaim.
+        state = bytes(control_transfer(device, 0xa1, 5, 0, 0, 1, timeout=1000))
+        if state != bytes([2]):
+            raise ValueError('Primary no longer in dfuIDLE after authorization')
+        WRITE_POSSIBLE = True
+        update(device, image, progress=print, runtime_image=True)
+        after = maintenance.read_flash(device, 0, maintenance.FLASH_SIZE,
+                                       lambda done, total: print('[NATIVE READ] %d/%d bytes' %
+                                                                 (done, total), flush=True),
+                                       retry=False)
+        maintenance.save_file(directory / 'flash-after-secondary.bin', after)
+        verify_secondary_flash(before, after, image)
+        print('[PASS] Secondary and entire 4 MiB flash verified; bytes outside touched sectors unchanged.')
+
+
+def install_secondary(*, expected_before=None, verify_only=False):
+    global WRITE_POSSIBLE
+    digest = None if verify_only else qualify_secondary()
     usb_command()
     prompt('Power off both boards; set SW1 OFF/OFF. Leave Tigard off.\n'
            'Hold BTN2 before powering ULX5M, release after D4 lights.\n'
            'Connect native USB and keep the board powered.', 'READY')
     claim()
-    if image_digest(SECONDARY) != digest:
-        raise ValueError('Secondary image changed after qualification')
-    image = SECONDARY.read_bytes()
-    if hashlib.sha256(image).hexdigest() != digest:
-        raise ValueError('Secondary image changed before native SPI backup')
+    if not verify_only:
+        if image_digest(SECONDARY) != digest:
+            raise ValueError('Secondary image changed after qualification')
+        image = SECONDARY.read_bytes()
+        if hashlib.sha256(image).hexdigest() != digest:
+            raise ValueError('Secondary image changed before native SPI backup')
     BUILD.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix='factory-secondary-', dir=BUILD))
     print('[RECOVERY] Secondary flash reference:', directory, flush=True)
     _, before = native_snapshot(directory, 'flash-before-secondary.bin')
+    if expected_before is not None:
+        if before != expected_before:
+            raise ValueError('Native USB full-chip read differs from expected primary-only bootstrap')
+        print('[PASS] Flash-booted primary and untouched tail verified independently over native USB.')
+    if verify_only:
+        return
     prompt('Replace secondary at 0x201000 (not atomic). SHA256: ' + digest + '\n'
            'Keep power connected; on failure recover with BTN2, not normal boot.', SECONDARY_CONFIRM)
     # The updater independently checks this hash, firmware profile and JEDEC.
@@ -421,13 +547,24 @@ def main(argv=None, legacy=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', nargs='?', default='preflight', choices=(
         'preflight', 'build', 'claim', 'test-primary', 'test-jtag-flash', 'test-factory-flash', 'install-primary',
-        'resume-primary', 'install-secondary', 'test-return', 'enter-dfu', 'install'),
+        'resume-primary', 'install-secondary', 'test-return', 'enter-dfu', 'install',
+        'bootstrap-blank', 'finish-bootstrap'),
         help='install guides both writes; other modes allow safe stage-by-stage use')
     parser.add_argument('--from-build', action='store_true', help='use both locally qualified build outputs')
     parser.add_argument('--seed', type=int, help='build only; default 160, existing receipts used otherwise')
     parser.add_argument('--tested-primary-sha256', help='resume-primary only; SHA256 from a successful physical SRAM/USB test on this board')
     parser.add_argument('--verbose', action='store_true', help='enter-dfu only; trace USB discovery and claim attempts')
+    parser.add_argument('--bootstrap-session', type=Path, help='finish-bootstrap only; retained JTAG session')
+    parser.add_argument('--verify-only', action='store_true', help='finish-bootstrap only; native readback without writing runtime')
+    parser.add_argument('--already-running', action='store_true',
+                        help='finish-bootstrap only; keep the running primary powered and use one native USB handle')
     args = parser.parse_args(argv)
+    if args.already_running and args.mode != 'finish-bootstrap':
+        parser.error('--already-running is only valid with finish-bootstrap')
+    if (args.mode == 'finish-bootstrap') != (args.bootstrap_session is not None):
+        parser.error('finish-bootstrap requires --bootstrap-session; other modes do not accept it')
+    if args.verify_only and args.mode != 'finish-bootstrap':
+        parser.error('--verify-only is only valid with finish-bootstrap')
     if args.verbose and args.mode != 'enter-dfu':
         parser.error('--verbose is only valid with enter-dfu')
     if args.mode == 'resume-primary':
@@ -457,6 +594,26 @@ def main(argv=None, legacy=False):
             build(args.seed if args.seed is not None else 160)
         elif args.mode == 'resume-primary':
             resume_primary(args.tested_primary_sha256)
+        elif args.mode == 'bootstrap-blank':
+            bootstrap_blank()
+        elif args.mode == 'finish-bootstrap':
+            if args.already_running and is_wsl():
+                # Native Windows owns the complete session including the
+                # interactive write authorization. Preserve its exit status.
+                launcher = shutil.which('py.exe')
+                if launcher is None:
+                    raise ValueError('Windows py.exe not found on WSL PATH')
+                command = [launcher, '-3', winpath(Path(__file__)), 'finish-bootstrap',
+                           '--bootstrap-session', winpath(args.bootstrap_session),
+                           '--already-running']
+                if args.verify_only:
+                    command.append('--verify-only')
+                # If interrupted, the parent cannot know whether the child
+                # reached its separate authorization. Report conservatively.
+                WRITE_POSSIBLE = not args.verify_only
+                return subprocess.run(command, cwd=BOOT).returncode
+            finish_bootstrap(args.bootstrap_session, verify_only=args.verify_only,
+                             already_running=args.already_running)
         elif args.mode == 'enter-dfu':
             usb_command('ulx5m_runtime.py', 'enter-dfu', *(['--verbose'] if args.verbose else []))
         else:

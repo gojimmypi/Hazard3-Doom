@@ -1,0 +1,7 @@
+Pin_in  "clk25"    Loc = "IO_SB_A8" | SCHMITT_TRIGGER=true;
+Pin_out "startup_diag[0]" Loc = "IO_NA_A6";
+Pin_out "startup_diag[1]" Loc = "IO_NA_A8";
+Pin_out "startup_diag[2]" Loc = "IO_NA_B8";
+Pin_out "startup_diag[3]" Loc = "IO_NA_B7";
+Pin_out "startup_diag[4]" Loc = "IO_NB_B0";
+Pin_out "startup_diag[5]" Loc = "IO_NB_A0";

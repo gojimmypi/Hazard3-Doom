@@ -2815,6 +2815,16 @@ Terms
       and rewritten through normal operation; permanent provisioning requires
       special care.
 
+   OD1
+      Onboard green status LED on the ULX5M-GS. See :term:`OD2`.
+
+   OD2
+      Onboard red status LED on the ULX5M-GS. The proposal to rename the
+      duplicated D1/D2 silkscreen labels on V005 and potentially earlier
+      revisions is tracked as a suggestion in the `upstream hardware wishlist
+      <https://github.com/intergalaktik/ulx5m-gs/issues/36>`_. It is not a
+      confirmed change for any board revision.
+
    Out-of-tree build
       Generating build output outside the source directory, which helps isolate
       generated files and separate configurations.

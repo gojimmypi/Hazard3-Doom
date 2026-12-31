@@ -12,9 +12,9 @@ Project version: v0.2.1
 
 Git source: current index (`git ls-files --cached`)
 
-Files inventoried: 40
+Files inventoried: 41
 
-Total bytes: 52517543
+Total bytes: 52628074
 
 ## Verification
 
@@ -27,7 +27,7 @@ should be identified before a public release.
 
 | Path | Bytes | SHA-256 | Component | Kind |
 |---|---:|---|---|---|
-| `README.md` | 16506 | `dfd69047be43c631558170940b12641b8923933c37ddc62e595e412a2b4509d1` | REVIEW | Markdown documentation |
+| `README.md` | 17991 | `94109ba1acae76da04826647febd8ad82f5362fd49d9e5f77bed3a40d4e549af` | REVIEW | Markdown documentation |
 | `dfu-prefix.exe` | 178765 | `96f1d24e00d1772e2c2721e100d86da4f7489af82fef1481819705bd0636d42e` | REVIEW | Windows executable |
 | `dfu-suffix.exe` | 179276 | `22946fa4cea2fd1396d5716af43b40e89e0096245135ae8080a09309880e4f0c` | REVIEW | Windows executable |
 | `dfu-util-static.exe` | 799602 | `1f4687d0f11f0eede72d582fb5174537d5820de515862a8041ac9506b4a6fa1e` | REVIEW | Windows executable |
@@ -38,11 +38,12 @@ should be identified before a public release.
 | `fpga_ulx4m_ld.bit` | 993246 | `1e7be30f31f6aefc4c4c3aff67b6614b27221e627012404cd9863a7b531badb7` | Hazard3-Doom project output | FPGA bitstream |
 | `fpga_ulx5m_gs_FWPM-SRAM-ONLY.bit` | 361610 | `67276add53f7f57c8976efa83724aece4a5ad7c28b54b810f4e773ede9ccd627` | Hazard3-Doom project output | SRAM-only FWPM maintenance writer |
 | `fpga_ulx5m_gs_blinky.bit` | 7096 | `25334f8fb384c413ee192d1ceab8b4940604eb53972217fbb232baba33e507f5` | Hazard3-Doom project output | FPGA bitstream |
-| `fpga_ulx5m_gs_bootloader.bit` | 357524 | `449bedd8475ca2f0f9c5d2ad528fcd975bca8fe0ae1d899195b41166f0c938a4` | Hazard3-Doom project output | FPGA bitstream |
+| `fpga_ulx5m_gs_bootloader.bit` | 421539 | `a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5` | Hazard3-Doom project output | FPGA bitstream |
 | `fpga_ulx5m_gs_bringup.bit` | 9868 | `dc28bb1ea52a979e285bd498cac8ec9cef7c413123c5be0c6ae98e02195e9be1` | Hazard3-Doom project output | FPGA bitstream |
 | `fpga_ulx5m_gs_flash_data.bit` | 58769 | `9523c0e752424faeb59551dda812ef8b3250f066f9a49a33de52f2731bbd7f69` | Hazard3-Doom project output | FPGA bitstream |
 | `fpga_ulx5m_gs_flash_jedec.bit` | 27396 | `27fe241b5bbe0879e59168297d3d97a6e1850355f8dd1cf116c737181c928556` | Hazard3-Doom project output | FPGA bitstream |
-| `fpga_ulx5m_gs_runtime.bit` | 297018 | `285ebc693b9625e605240e5e917b0b5aeeb144859db3d361fc9fe3c62b7c7e0d` | Hazard3-Doom project output | FPGA bitstream |
+| `fpga_ulx5m_gs_por_probe-SRAM-ONLY.bit` | 1319 | `6f4b0299eb43e7947e16d1d4948c5e9384b1c4f44088e58f7651ac5213bac857` | Hazard3-Doom project output | SRAM-only POR diagnostic; never install in flash |
+| `fpga_ulx5m_gs_runtime.bit` | 340730 | `940224921daf7de0eabb9bf421d85641fce1659481208a60694de8d069bf92dc` | Hazard3-Doom project output | FPGA bitstream |
 | `fujprog-v48-win64.exe` | 212992 | `376be3f349c5cac35496f6cb8eaf75867e7f1ab3d8ecf7e5ddb43040eec272d5` | fujprog | Windows executable |
 | `gdb/README.md` | 217 | `2b83faba2c959cf9cc8180176279792e1185723f120bbfaeb54d9689eeb58f47` | xPack GNU RISC-V Embedded GCC/GDB runtime | Markdown documentation |
 | `gdb/libgcc_s_seh-1.dll` | 184227 | `61252331a388c1092649b561555f815e3a93175f8c33f819f6e09a1f0e3039c7` | xPack GNU RISC-V Embedded GCC/GDB runtime | Windows DLL |
