@@ -834,8 +834,8 @@ the descriptors instead (with appropriate USB permissions).
 See Microsoft's `USBView source (DisplayHidDescriptor) <https://github.com/microsoft/Windows-driver-samples/blob/main/usb/usbview/display.c>`_
 for the HID decoding implementation.
 
-Qualification reference
------------------------
+Historical qualification reference (October 2026)
+-------------------------------------------------
 
 .. list-table:: Reference configuration and image checksums
    :header-rows: 1
@@ -849,7 +849,7 @@ Qualification reference
      - 420,175 bytes; SHA-256 ``c73b8d6fe1ac1150ad3e3bba72c6d64664ee495185fade339f188f628dcfe167``
    * - Known-good native walking-LED secondary
      - 3,026 bytes; SHA-256 ``68e15779871aa50d23ccb9cd52d458d072c0ca963310b2c74a96bde2861489dd``
-   * - Two matching current pre-write 4 MiB backups
+   * - Two matching historical pre-write 4 MiB backups
      - SHA-256 ``3aa6280fd96de3c00ef844a2f0298a919f7cea9311d5a267ee0be85bc4375c78``; ``../ulx5m-prewrite-readonly-20261030-FN1nVy/``
    * - Two matching post-write 4 MiB JTAG dumps
      - Same SHA-256; ``../ulx5m-postwrite-readonly-20261030-fiHyVE/``
@@ -869,3 +869,87 @@ Related documentation
 * :doc:`multiboot-v72` - historical isolated secondary-boot experiment.
 * :doc:`../../user-guide/bootloader` - ULX3S/ULX4M DFU documentation and
   older ULX5M development context; do not apply their flash addresses to V005.
+
+V005 clean-start JTAG and volatile primary
+------------------------------------------
+
+GateMate DS1001 section 3.4.1 (repository copy
+``docs/ds1001-gatemate1-datasheet-latest.pdf``) specifies that global reset
+restores JTAG and switching the configuration bank to user I/O removes it.
+The packaged primary and SRAM maintenance images decode with
+``GPIO.BANK_CFG 1`` (gmunpack 1.15). The blinky control omits it.
+See the West-A flash pins in ``bootloader-serv/data/ulx5m-gs.ccf``.
+Bank takeover is the leading explanation for a dead TAP after configuration.
+All ones alone cannot distinguish it from cabling or power loss. A TMS TAP
+reset does not establish a global device reset. Require a fresh power-up
+before another programming session. Do not retry a failed scan or load.
+
+On the V005 schematic (``docs/ulx5m-gs.pdf``, sheet 5, 2025-06-24), D1
+(green, U6/U7) latches a high CFG_DONE and D2 (red, U8) latches a low
+CFG_FAILED_N. Both NAND latches share active-low RST_N. Match indicators
+called OD1/OD2 by color and circuit, separately from fabric LEDs. Both
+can retain events from different times. DS1001 Table 3.3 discounts short
+failure pulses and cautions about CFG_DONE in user mode. LED history
+cannot qualify a transfer or diagnose supply, strap or backfeed faults.
+
+The wrapper pins the packaged FWTF-RUNTIME primary (421,539 bytes):
+
+* ``bin/fpga_ulx5m_gs_bootloader.bit``: SHA-256
+  ``a757e0378cd7975d165644e0cf19a297996faab348507fc7080ae87f093ce2c5``.
+
+The source-qualified pair is recorded in
+`the immutable release archive <https://github.com/gojimmypi-test/Hazard3-Doom/tree/3c306c49f7a10452d6f329e184dbd6d33aa0008f/bin/ulx5m-gs/91444761>`_.
+The prior primary hash is superseded. PR 33 uses the same pair and
+requires revision 0002, dfuIDLE and a disarmed FWTF writer. Its persistent
+boot evidence and read-only stress requirements do not qualify this
+volatile loading path.
+
+The general SRAM loader (``openocd/ulx5m-sram.cfg``, PR 41) checks the
+setup event; the primary wrapper also requires the exact versioned TAP,
+one initialization attempt and a recognized transcript. It does not
+use the generic GateMate configuration's ignore-version option.
+Windows OpenOCD from WSL1 passed the general BRAM diagnostic, not this
+native Linux PyUSB procedure.
+
+.. warning::
+
+   This is a proposed, separately authorized volatile-only experiment,
+   not a completed physical qualification or a flash installation.
+   Stop on any unexpected result; do not relax the guard or retry.
+
+Follow :doc:`hardware-test-preflight`. Use native Linux with PyUSB,
+the reviewed GateMate-capable OpenOCD, JP1 closed, Tigard at 1.8 V,
+VTGT disconnected, common ground and four JTAG signals (no reset wiring).
+Disconnect Saleae and unnecessary probes. With both devices unpowered,
+set SW1 ON/ON; power the board first, then Tigard. Leave BTN2 released.
+Record the actual physical USB path before the experiment (1-1 below).
+
+#. From the repository root, run once:
+   ``python3 -B openocd/ulx5m-primary.py --volatile-primary-at 1-1``.
+   The wrapper checks the image hash, requires the exact TAP and clean
+   setup at 1 MHz in the same process as the sole SRAM transfer, and
+   checks USB once four seconds after OpenOCD exits. It claims revision
+   0002 at the specified physical port, checks freshly disarmed FWTF,
+   then requires retained dfuIDLE and idle FWTF after 16 seconds on
+   the same handle. No USB retries or flash-writing requests are used.
+   A transfer message alone is not a USB PASS.
+#. With power unchanged, run ``python3 -B openocd/ulx5m-primary.py``
+   once. Record the exit status and complete log. A rejected TAP/IR scan
+   supports bank takeover; a valid ID challenges it. An unrelated
+   adapter or tool error ends the experiment.
+#. Fully remove power from both devices, avoiding residual probe power.
+   Keep SW1 unchanged. Restore board then Tigard and run the ID-only
+   command once. Require the exact ID and clean setup; otherwise stop.
+   Do not load again.
+#. After successful recovery, power both off, physically disconnect
+   Tigard, set SW1 OFF/OFF and cold boot with BTN2 released. Record
+   walking LEDs and runtime revision 0100. This is a normal SPI boot,
+   not a flash write. Stop on any unexpected result.
+
+The project guard deliberately rejects unfamiliar initialization output.
+It overrides OpenOCD's fallback reset and checks setup because the tested
+build can return success after bypassing setup. A possible upstream change
+to propagate chain and IR errors is independent of this safeguard.
+Run ``python3 -B openocd/test-ulx5m-primary.py Host`` offline for mocked
+USB tests, or omit ``Host`` to also exercise a synthetic TAP using an
+OpenOCD build with Unix-socket remote_bitbang support.
