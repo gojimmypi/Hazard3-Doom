@@ -176,6 +176,7 @@ Za instalaciju, rad i oporavak pogledajte :doc:`serv-bootloader`.
    :maxdepth: 1
 
    serv-bootloader
+   blank-evidence
    hardware-test-preflight
    por-probe
 
