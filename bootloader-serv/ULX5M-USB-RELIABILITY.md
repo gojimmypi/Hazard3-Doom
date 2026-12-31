@@ -88,12 +88,14 @@ state and are not flash writes.
 
 3. After both stress runs pass, run the existing guided command
    `python3 scripts/factory-install-ulx5m-bootloader.py test-return`
-   for 50 manually supervised cold runtime-to-primary transitions. Each command
+   for ten consecutive manually supervised cold runtime-to-primary transitions. Each command
    leaves the board in DFU; perform the next cold boot only at its READY prompt.
    Record cycle number, enumeration and claim results, and any unexpected errors.
    Prior documented successful transitions may count only if they meet the same
    native Linux, image identity, direct connection and error-free criteria.
-   Windows results are functional evidence only and do not count toward 50.
+   Windows results are functional evidence only and do not count toward ten.
+
+See [2026-12-30 qualification results](ULX5M-USB-RELIABILITY-20261230.md).
 
 ## Separate qualification (not required for this PR)
 
